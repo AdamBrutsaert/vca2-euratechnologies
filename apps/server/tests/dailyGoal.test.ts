@@ -107,6 +107,23 @@ test("a Session finished at 23:30 counts for the Learner's local day, not the UT
   expect(nextMorning).toEqual({ finishedToday: 0, goal: 2, streak: 1 });
 });
 
+test("an unknown time zone counts the Learner's days in UTC", async () => {
+  const unknown = "Mars/Olympus_Mons";
+  const nextDay = await runScenario((client) =>
+    Effect.gen(function* () {
+      // 23:30 UTC on 15 January: already the 16th east of UTC, still the 15th west of it.
+      yield* TestClock.setTime(Date.UTC(2026, 0, 15, 23, 30));
+      yield* finishSession(client, "learner", unknown);
+      yield* finishSession(client, "learner", unknown);
+      // 00:30 UTC on 16 January.
+      yield* TestClock.setTime(Date.UTC(2026, 0, 16, 0, 30));
+      return yield* dailyGoalOf(client, "learner", unknown);
+    }),
+  );
+
+  expect(nextDay).toEqual({ finishedToday: 0, goal: 2, streak: 1 });
+});
+
 test("a Weak spots Session counts toward the Daily goal like a regular one", async () => {
   const dailyGoal = await runScenario(
     (client) =>
