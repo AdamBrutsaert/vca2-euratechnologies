@@ -23,6 +23,7 @@ test("location Concepts are introduced in Course order with a map Introduction, 
     fact: { _tag: "Map", countryCode: "FR" },
     subject: { _tag: "Text", text: "France" },
     context: { _tag: "Flag", countryCode: "FR" },
+    description: "À l’ouest de l’Europe, entre l’Atlantique et la Méditerranée.",
   });
   const locationTurn = turns.find(({ exercise }) => exercise.introductions.length > 0)!;
   expect(locationTurn.answered.feedback.masteryChanges).toEqual([

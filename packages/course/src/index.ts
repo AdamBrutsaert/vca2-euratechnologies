@@ -3,12 +3,16 @@
  *
  * Each country gives one Fact Concept per Fact kind. Lessons are regions,
  * listed in Course order: well-known regions first. The countries of each
- * group of regions live in their own file under `content/`.
+ * region live in their own file under `content/`, written with the shared
+ * `country` helper, each with the Descriptions of its Facts.
  */
 
-import { africa, middleEast } from "./content/africaAndMiddleEast.ts";
-import { americas, asia, oceania } from "./content/americasAsiaOceania.ts";
+import { africa } from "./content/africa.ts";
+import { americas } from "./content/americas.ts";
+import { asia } from "./content/asia.ts";
 import { europe } from "./content/europe.ts";
+import { middleEast } from "./content/middleEast.ts";
+import { oceania } from "./content/oceania.ts";
 
 /** ISO 3166-1 alpha-2 code, upper case, such as `"FR"`. */
 export type CountryCode = string;
@@ -37,6 +41,12 @@ export interface Country {
   readonly alternativeNames: ReadonlyArray<string>;
   /** Every official capital; the first is the one shown to the Learner. */
   readonly capitals: readonly [Capital, ...Array<Capital>];
+  /**
+   * The Description of each of its Facts: why the flag looks the way it does,
+   * something memorable about the capital, a way to place the country.
+   * Optional until every region has its Descriptions.
+   */
+  readonly descriptions?: Readonly<Record<FactKind, string>>;
 }
 
 export interface Lesson {

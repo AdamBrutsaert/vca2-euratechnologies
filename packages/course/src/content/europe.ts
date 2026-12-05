@@ -1,16 +1,5 @@
-import type { Capital, Country, Lesson } from "../index.ts";
-
-const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
-  name,
-  alternativeNames,
-});
-
-const country = (
-  code: string,
-  name: string,
-  capitals: readonly [Capital, ...Array<Capital>],
-  alternativeNames: ReadonlyArray<string> = [],
-): Country => ({ code, name, alternativeNames, capitals });
+import type { Lesson } from "../index.ts";
+import { capital, country } from "./country.ts";
 
 /**
  * Europe's Lessons, in Course order: the countries of the UN geoscheme's
@@ -26,7 +15,7 @@ export const europe: ReadonlyArray<Lesson> = [
       country("DE", "Allemagne", [capital("Berlin")]),
       country("BE", "Belgique", [capital("Bruxelles", "Brussel")]),
       country("CH", "Suisse", [capital("Berne", "Bern")]),
-      country("NL", "Pays-Bas", [capital("Amsterdam")], ["Hollande"]),
+      country("NL", "Pays-Bas", [capital("Amsterdam")], { alternativeNames: ["Hollande"] }),
       country("AT", "Autriche", [capital("Vienne", "Wien")]),
       country("LU", "Luxembourg", [capital("Luxembourg")]),
       country("MC", "Monaco", [capital("Monaco")]),
@@ -44,13 +33,12 @@ export const europe: ReadonlyArray<Lesson> = [
       country("GR", "Grèce", [capital("Athènes")]),
       country("MT", "Malte", [capital("La Valette", "Valletta")]),
       country("AD", "Andorre", [capital("Andorre-la-Vieille", "Andorra la Vella")]),
-      country("SM", "Saint-Marin", [capital("Saint-Marin", "San Marino")], ["San Marino"]),
-      country(
-        "VA",
-        "Vatican",
-        [capital("Cité du Vatican", "Vatican")],
-        ["Saint-Siège", "Cité du Vatican"],
-      ),
+      country("SM", "Saint-Marin", [capital("Saint-Marin", "San Marino")], {
+        alternativeNames: ["San Marino"],
+      }),
+      country("VA", "Vatican", [capital("Cité du Vatican", "Vatican")], {
+        alternativeNames: ["Saint-Siège", "Cité du Vatican"],
+      }),
     ],
   },
   {
@@ -58,7 +46,9 @@ export const europe: ReadonlyArray<Lesson> = [
     title: "Europe du Nord",
     prerequisites: ["western-europe"],
     countries: [
-      country("GB", "Royaume-Uni", [capital("Londres", "London")], ["Grande-Bretagne", "UK"]),
+      country("GB", "Royaume-Uni", [capital("Londres", "London")], {
+        alternativeNames: ["Grande-Bretagne", "UK"],
+      }),
       country("IE", "Irlande", [capital("Dublin")]),
       country("DK", "Danemark", [capital("Copenhague", "København")]),
       country("SE", "Suède", [capital("Stockholm")]),
@@ -76,15 +66,21 @@ export const europe: ReadonlyArray<Lesson> = [
     prerequisites: ["northern-europe"],
     countries: [
       country("PL", "Pologne", [capital("Varsovie", "Warszawa")]),
-      country("CZ", "Tchéquie", [capital("Prague", "Praha")], ["République tchèque"]),
+      country("CZ", "Tchéquie", [capital("Prague", "Praha")], {
+        alternativeNames: ["République tchèque"],
+      }),
       country("HU", "Hongrie", [capital("Budapest")]),
       country("SK", "Slovaquie", [capital("Bratislava")]),
-      country("RU", "Russie", [capital("Moscou", "Moskva")], ["Fédération de Russie"]),
+      country("RU", "Russie", [capital("Moscou", "Moskva")], {
+        alternativeNames: ["Fédération de Russie"],
+      }),
       country("UA", "Ukraine", [capital("Kyiv", "Kiev")]),
       country("RO", "Roumanie", [capital("Bucarest", "București")]),
       country("BG", "Bulgarie", [capital("Sofia")]),
-      country("BY", "Biélorussie", [capital("Minsk")], ["Bélarus"]),
-      country("MD", "Moldavie", [capital("Chisinau", "Chișinău")], ["Moldova"]),
+      country("BY", "Biélorussie", [capital("Minsk")], { alternativeNames: ["Bélarus"] }),
+      country("MD", "Moldavie", [capital("Chisinau", "Chișinău")], {
+        alternativeNames: ["Moldova"],
+      }),
     ],
   },
   {
@@ -95,9 +91,9 @@ export const europe: ReadonlyArray<Lesson> = [
       country("HR", "Croatie", [capital("Zagreb")]),
       country("SI", "Slovénie", [capital("Ljubljana")]),
       country("RS", "Serbie", [capital("Belgrade", "Beograd")]),
-      country("BA", "Bosnie-Herzégovine", [capital("Sarajevo")], ["Bosnie"]),
+      country("BA", "Bosnie-Herzégovine", [capital("Sarajevo")], { alternativeNames: ["Bosnie"] }),
       country("ME", "Monténégro", [capital("Podgorica")]),
-      country("MK", "Macédoine du Nord", [capital("Skopje")], ["Macédoine"]),
+      country("MK", "Macédoine du Nord", [capital("Skopje")], { alternativeNames: ["Macédoine"] }),
       country("AL", "Albanie", [capital("Tirana", "Tirane")]),
     ],
   },

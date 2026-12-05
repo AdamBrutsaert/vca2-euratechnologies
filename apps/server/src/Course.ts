@@ -79,10 +79,10 @@ export interface CourseShape {
   readonly subject: (conceptId: string) => string;
   readonly introduction: (conceptId: string) => Introduction;
   /**
-   * The Concept's Description, shown with its Introduction. Absent while the
-   * Course doesn't give its Descriptions yet.
+   * The Concept's Description, shown with its Introduction. Absent, or
+   * undefined for a Concept, while the Course doesn't give them all yet.
    */
-  readonly description?: (conceptId: string) => string;
+  readonly description?: (conceptId: string) => string | undefined;
   /** Every way an Exercise can ask about the Concept, for any Game. */
   readonly exerciseTemplates: (conceptId: string) => ReadonlyArray<ExerciseTemplate>;
 }

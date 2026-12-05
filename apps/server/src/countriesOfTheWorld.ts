@@ -195,6 +195,10 @@ export const countriesOfTheWorldCourse = (content: CountriesOfTheWorld): CourseS
       const { country, kind } = factOf(id);
       return { conceptId: id, ...adapters[kind].introduction(country) };
     },
+    description: (id) => {
+      const { country, kind } = factOf(id);
+      return country.descriptions?.[kind];
+    },
     exerciseTemplates: (id) => {
       const { country, kind } = factOf(id);
       return adapters[kind].exerciseTemplates(country);
