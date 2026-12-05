@@ -8,6 +8,7 @@ import {
   playSession,
   runScenario,
   storedMastery,
+  fixtureCourseId,
 } from "./harness.ts";
 
 const everyFlag = ["FR", "DE", "BE", "CH", "ES", "IT", "PT"];
@@ -21,7 +22,9 @@ test("each answer is saved right away: correct gives +1, wrong gives -1, never b
   const changes = await runScenario(
     (client) =>
       Effect.gen(function* () {
-        const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+        });
         const changes: Array<{ correct: boolean; before: number; after: number }> = [];
         let exercise = started.exercise;
         // Wrong, wrong, right, repeated: some Concepts go down to 0 and stay there.
@@ -49,7 +52,9 @@ test("each answer is saved right away: correct gives +1, wrong gives -1, never b
 test("a wrong Exercise comes back after the remaining ones until it is answered correctly, and the Session waits for it", async () => {
   const turns = await runScenario((client) =>
     Effect.gen(function* () {
-      const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+      const started = yield* client.sessions.start({
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+      });
       const turns: Array<{ exercise: Exercise; correct: boolean; progress: Progress }> = [];
       let exercise = started.exercise;
       while (turns.length < 50) {
@@ -82,7 +87,9 @@ test("wrong, then correct on the Retry, leaves Mastery where it was", async () =
   const { before, after, finished } = await runScenario(
     (client) =>
       Effect.gen(function* () {
-        const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+        });
         const concept = conceptOf(started.exercise);
         const before = yield* storedMastery("learner", concept);
         const wrong = yield* answerExercise(client, started.sessionId, started.exercise, false);
@@ -106,7 +113,9 @@ test("wrong, then correct on the Retry, leaves Mastery where it was", async () =
 test("starting a new Session halfway keeps the Mastery from the answers already given", async () => {
   const { expected, stored } = await runScenario((client) =>
     Effect.gen(function* () {
-      const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+      const started = yield* client.sessions.start({
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+      });
       const expected = new Map<string, number>();
       let exercise = started.exercise;
       for (let index = 0; index < 4; index++) {
@@ -116,7 +125,9 @@ test("starting a new Session halfway keeps the Mastery from the answers already 
         exercise = answered.next.exercise;
       }
       // The Learner quits and comes back.
-      yield* client.sessions.start({ payload: { learnerId: "learner" } });
+      yield* client.sessions.start({
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+      });
       const stored = new Map<string, number | undefined>();
       for (const concept of expected.keys()) {
         stored.set(concept, yield* storedMastery("learner", concept));

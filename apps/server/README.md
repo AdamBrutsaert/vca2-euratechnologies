@@ -9,7 +9,16 @@ vp run start
 
 ## Stores
 
-Learner progress (the Progress store) and the Sessions in play (the Session store) are kept in memory without `DATABASE_URL`, and lost on restart (the server logs a warning). With `DATABASE_URL`, both are stored in Postgres (ADR 0002). A Session untouched for 24 hours expires.
+The server keeps its data in stores:
+
+- the Progress store: Learner progress (Mastery and finished Sessions);
+- the Session store: the Sessions in play;
+- the XP store: every XP earned, with when;
+- the Achievement store: the Achievements each Learner unlocked;
+- the Account store: which Learner IDs belong to which Account;
+- the League store: the week's Leagues, their members and last week's results.
+
+Without `DATABASE_URL` they are kept in memory, and lost on restart (the server logs a warning); Accounts then use Better Auth's in-memory adapter. With `DATABASE_URL`, all are stored in Postgres (ADR 0002), next to Better Auth's tables (ADR 0006). A Session untouched for 24 hours expires.
 
 The server reads `DATABASE_URL` from the environment or from `apps/server/.env`. `.env` is git-ignored: never commit a connection string.
 
@@ -53,7 +62,7 @@ localStorage.setItem("vca2.learnerId", "demo-learner");
 
 ### Testing against Postgres
 
-The Postgres Progress store and Session store tests are skipped unless `TEST_DATABASE_URL` points to a throwaway database. It runs the migrations and writes rows for random Learner IDs. For example:
+The Postgres store tests (Progress, Session, XP, Achievement and League stores) are skipped unless `TEST_DATABASE_URL` points to a throwaway database. It runs the migrations and writes rows for random Learner IDs. For example:
 
 ```sh
 docker run -d --rm --name vca2-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17-alpine
@@ -65,6 +74,10 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres vp test
 Pushing to `main` runs `.github/workflows/deploy.yml`: it builds the web app, runs the migrations against the `DATABASE_URL` secret, and deploys the Worker with `wrangler deploy`. Cloudflare serves the files in `apps/web/dist` and runs the Worker for `/api/*`. The Worker reaches Supabase through Hyperdrive (the `HYPERDRIVE` binding in `wrangler.jsonc`), not through `DATABASE_URL`. Hyperdrive's query caching must stay off: with it on, reading a Learner's Mastery right after an answer returns the value from before it.
 
 For the one-time setup (Cloudflare token, Hyperdrive config, GitHub secrets), run `scripts/setup-deploy.sh` from the repo root.
+
+### Google sign-in
+
+Google sign-in is optional and off unless the Worker has both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (repo secrets the deploy workflow uploads; stage 8 of the setup script sets them). Without them, "Continuer avec Google" tells the Learner to use their e‑mail instead. Create a "Web application" OAuth client in the Google Cloud console and add the redirect URI `https://<worker>.workers.dev/api/auth/callback/google`. To try it locally, also add `http://localhost:5173/api/auth/callback/google` and put both values in `apps/server/.env`. Signing in with Google takes over or merges the device's progress exactly like e‑mail sign-in.
 
 The Supabase free project pauses after about a week with no visitors: resume it from the Supabase dashboard.
 

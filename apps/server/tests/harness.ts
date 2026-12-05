@@ -8,15 +8,28 @@ import {
   type SessionKind,
 } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
-import { Duration, Effect, Layer, Random } from "effect";
+import { Context, Duration, Effect, Layer, Option, Random, Ref } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
-import { ProgressLive, SessionsLive } from "../src/app.ts";
-import { Course } from "../src/Course.ts";
+import { AccountNames } from "../src/AccountNames.ts";
+import { AccountStore } from "../src/AccountStore.ts";
+import {
+  AchievementsLive,
+  CoursesLive,
+  LeaguesLive,
+  ProgressLive,
+  SessionsLive,
+} from "../src/app.ts";
+import { AchievementStore } from "../src/AchievementStore.ts";
+import { type Course, Courses } from "../src/Course.ts";
+import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
+import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
+import { LeagueStore } from "../src/LeagueStore.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
+import { XpStore } from "../src/XpStore.ts";
 
 /**
  * A small Course: three Lessons, nine countries, each with a flag, a capital,
@@ -122,6 +135,16 @@ export const fixtureCourse: FlagsAndCapitals = {
   ],
 };
 
+/** The fixture Course's ID in the catalogue. */
+export const fixtureCourseId = "flags-and-capitals";
+
+/** The fixture Course, as the catalogue lists it. */
+export const fixtureCatalogueCourse: Course = {
+  id: fixtureCourseId,
+  title: "Drapeaux et capitales",
+  ...flagsAndCapitalsCourse(fixtureCourse),
+};
+
 const fixtureCountries = fixtureCourse.lessons.flatMap((lesson) => lesson.countries);
 
 export const fixtureNames = fixtureCountries.map((country) => country.name);
@@ -132,7 +155,13 @@ export const countryName = (code: string): string => {
   return country.name;
 };
 
-const makeClient = HttpApiTest.groups(Api, ["sessions", "progress"]);
+const makeClient = HttpApiTest.groups(Api, [
+  "sessions",
+  "progress",
+  "courses",
+  "achievements",
+  "leagues",
+]);
 export type Client = Effect.Success<typeof makeClient>;
 
 /**
@@ -151,7 +180,43 @@ export interface Scenario {
   readonly seed?: string;
   /** Overrides some tuning numbers. */
   readonly tuning?: Partial<TuningShape>;
+  /** The Course catalogue; only the fixture Course by default. */
+  readonly courses?: ReadonlyArray<Course>;
 }
+
+/** The Account the fake {@link CurrentAccount} says every request is signed in to; none at first. */
+class SignedIn extends Context.Service<SignedIn, Ref.Ref<Option.Option<string>>>()(
+  "tests/SignedIn",
+) {
+  static readonly layer = Layer.effect(SignedIn, Ref.make(Option.none<string>()));
+}
+
+/** The fake current Account: whatever the scenario last signed in to, whatever the request. */
+const CurrentAccountFake = Layer.effect(
+  CurrentAccount,
+  Effect.gen(function* () {
+    const signedIn = yield* SignedIn;
+    return CurrentAccount.of({ accountId: Ref.get(signedIn) });
+  }),
+);
+
+/** The fake Account names: every Account goes by its ID, e.g. "ada". */
+const AccountNamesFake = Layer.succeed(
+  AccountNames,
+  AccountNames.of({
+    namesOf: (accountIds) => Effect.succeed(new Map(accountIds.map((id) => [id, id] as const))),
+  }),
+);
+
+/** From now on, every request of the scenario is signed in to this Account (Better Auth's user ID). */
+export const signInAs = Effect.fn("signInAs")(function* (accountId: string) {
+  yield* Ref.set(yield* SignedIn, Option.some(accountId));
+});
+
+/** From now on, every request of the scenario is anonymous. */
+export const signOut = Effect.gen(function* () {
+  yield* Ref.set(yield* SignedIn, Option.none());
+});
 
 /**
  * Match pairs is off unless a scenario turns it on, so Sessions stay made of
@@ -160,22 +225,39 @@ export interface Scenario {
 const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
 /**
- * Runs a test program against the sessions and progress API, with the fixture Course, an
- * in-memory Progress store, a seeded Random and a `TestClock` set to
+ * Runs a test program against the sessions, progress, courses and
+ * achievements API, with a catalogue holding the fixture Course, in-memory
+ * Progress, Session, XP and Achievement stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
+ * Requests are anonymous until the program calls {@link signInAs}.
  */
 export const runScenario = <A, E>(
-  program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
+  program: (client: Client) => Effect.Effect<A, E, ProgressStore | SignedIn>,
   scenario: Scenario = {},
 ): Promise<A> =>
   Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
     Effect.provide(
-      Layer.mergeAll(SessionsLive, ProgressLive, HttpServer.layerServices).pipe(
+      Layer.mergeAll(
+        SessionsLive,
+        ProgressLive,
+        CoursesLive,
+        AchievementsLive,
+        LeaguesLive,
+        HttpServer.layerServices,
+      ).pipe(
+        Layer.provide(CurrentLearner.layer),
+        Layer.provide(
+          Layer.mergeAll(CurrentAccountFake, AccountStore.layerMemory, AccountNamesFake),
+        ),
         Layer.provideMerge(
           Layer.mergeAll(
-            Course.layer(fixtureCourse),
+            Courses.layer(scenario.courses ?? [fixtureCatalogueCourse]),
             ProgressStore.layerMemory(scenario.mastery ?? {}),
             SessionStore.layerMemory,
+            XpStore.layerMemory,
+            AchievementStore.layerMemory,
+            LeagueStore.layerMemory,
+            SignedIn.layer,
           ),
         ),
       ),
@@ -371,12 +453,16 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       const other = fixtureCountries.find((candidate) => candidate.code !== country)!;
       return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
     }
+    case "PlaceInPeriodicTable":
+      throw new Error("Flags & capitals has no periodic table");
     case "MatchPairs": {
       const items = Object.values(matchItems(exercise));
       const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));
       if (!correct) attempts.unshift({ first: items[0]!.prompt, second: items[1]!.answer });
       return { _tag: "MatchPairs", attempts };
     }
+    case "PlaceOnTimeline":
+      throw new Error("Flags & capitals has no timeline");
   }
 };
 
@@ -388,18 +474,27 @@ export interface Turn {
 /**
  * Starts a Session of `options.kind` (Regular by default) and answers every
  * Exercise until it finishes, picking with what `pick` returns (the right
- * answer by default). Sends `options.timeZone` when given.
+ * answer by default), in the fixture Course. A Regular Session is played in
+ * `options.lessonId`, the first Lesson ("west") by default. Sends
+ * `options.timeZone` when given.
  */
 export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
-  options: { readonly kind?: SessionKind; readonly timeZone?: string | undefined } = {},
+  options: {
+    readonly kind?: SessionKind;
+    readonly lessonId?: string;
+    readonly timeZone?: string | undefined;
+  } = {},
 ) =>
   Effect.gen(function* () {
-    const { kind = "Regular", timeZone } = options;
+    const { kind = "Regular", lessonId = "west", timeZone } = options;
     const zone = timeZone === undefined ? {} : { timeZone };
-    const started = yield* client.sessions.start({ payload: { learnerId, kind, ...zone } });
+    const lesson = kind === "Regular" ? { lessonId } : {};
+    const started = yield* client.sessions.start({
+      payload: { learnerId, courseId: fixtureCourseId, kind, ...lesson, ...zone },
+    });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;
     while (turns.length < 100) {

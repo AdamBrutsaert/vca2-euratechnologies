@@ -26,16 +26,14 @@ test("a language Concept is introduced right after its country's location Concep
   });
 
   const introductions = turns.flatMap(({ exercise }) => exercise.introductions);
-  expect(introductions.map(({ conceptId }) => conceptId)).toEqual([
-    "CH/location",
-    "CH/language",
-    "ES/flag",
-  ]);
+  // Switzerland is the last country of the Lesson.
+  expect(introductions.map(({ conceptId }) => conceptId)).toEqual(["CH/location", "CH/language"]);
   expect(introductions[1]).toEqual({
     conceptId: "CH/language",
     heading: "Nouvelles langues officielles",
     fact: { _tag: "Languages", names: ["allemand", "français", "italien", "romanche"] },
     subject: { _tag: "Text", text: "Suisse" },
+    context: { _tag: "Flag", countryCode: "CH" },
   });
   const languageTurn = turns.find(({ exercise }) =>
     exercise.introductions.some(({ conceptId }) => conceptId === "CH/language"),
@@ -63,7 +61,10 @@ const swissLanguageExercises = async (tuning: Partial<TuningShape> = {}) => {
         ],
       },
     });
-    exercises.push(...turns.map(({ exercise }) => exercise));
+    // Leaves out the Review from another Lesson, of an already Mastered flag.
+    exercises.push(
+      ...turns.filter(({ exercise }) => !exercise.review).map(({ exercise }) => exercise),
+    );
   }
   return exercises;
 };

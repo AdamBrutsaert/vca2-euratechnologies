@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { choose, playSession, read, runScenario, type Turn } from "./harness.ts";
+import { choose, fixtureCourseId, playSession, read, runScenario, type Turn } from "./harness.ts";
 
 /** The Session summary, from the answer that finished the Session. */
 const summaryOf = (turns: ReadonlyArray<Turn>) => {
@@ -24,7 +24,11 @@ test("first-try accuracy ignores Retries: one wrong answer out of 10 is 90%", as
 
 test("Course progress counts Mastered, In progress and Unseen Concepts, overall and per Lesson", async () => {
   const progress = await runScenario(
-    (client) => client.progress.course({ params: { learnerId: "learner" }, query: {} }),
+    (client) =>
+      client.progress.course({
+        params: { learnerId: "learner", courseId: fixtureCourseId },
+        query: {},
+      }),
     {
       mastery: {
         learner: [
@@ -54,6 +58,8 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
     ],
     // Checked in dailyGoal.test.ts.
     dailyGoal: expect.anything(),
+    // Checked in xp.test.ts.
+    xp: expect.anything(),
   });
 });
 
@@ -70,7 +76,7 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
           return choose(exercise, correct);
         });
         const progress = yield* client.progress.course({
-          params: { learnerId: "learner" },
+          params: { learnerId: "learner", courseId: fixtureCourseId },
           query: {},
         });
         return { turns, progress };

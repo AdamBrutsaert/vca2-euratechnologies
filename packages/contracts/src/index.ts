@@ -13,7 +13,8 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 
 /**
  * Something the web app shows the Learner: a piece of text, a flag, a country
- * highlighted on a map, or every official language of a country.
+ * highlighted on a map, every official language of a country, or an
+ * element's cell highlighted in the periodic table.
  */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
@@ -21,6 +22,8 @@ export const Face = Schema.TaggedUnion({
   Map: { countryCode: Schema.String },
   /** A country's official languages, as French names in lower case, the main one first. */
   Languages: { names: Schema.Array(Schema.String) },
+  /** The periodic table, which comes from the Course package, with one element's cell highlighted: its atomic number. */
+  PeriodicTable: { number: Schema.Int },
 });
 export type Face = typeof Face.Type;
 
@@ -33,11 +36,20 @@ export const Introduction = Schema.Struct({
   fact: Face,
   /** What the Fact belongs to, e.g. the country's name. */
   subject: Face,
+  /**
+   * A small picture beside the subject that helps place it, e.g. the country's
+   * flag beside its capital. Absent when the Fact is that picture already.
+   */
+  context: Schema.optionalKey(Face),
 });
 export type Introduction = typeof Introduction.Type;
 
 export const Option = Schema.Struct({ id: Schema.String, face: Face });
 export type Option = typeof Option.Type;
+
+/** An event shown on a timeline, with its date. */
+export const TimelineEvent = Schema.Struct({ face: Face, date: Face });
+export type TimelineEvent = typeof TimelineEvent.Type;
 
 /** The Game an Exercise uses, with its Game-specific data. */
 export const Game = Schema.TaggedUnion({
@@ -72,6 +84,26 @@ export const Game = Schema.TaggedUnion({
     instruction: Schema.String,
     prompt: Face,
   },
+  /**
+   * A Recall Game: the Learner places the event named in the prompt, whose
+   * date is not shown, among other events shown with their dates.
+   */
+  PlaceOnTimeline: {
+    /** What the Learner is asked to do, e.g. "Place cet événement sur la frise". */
+    instruction: Schema.String,
+    prompt: Face,
+    /** The other events, oldest first. */
+    timeline: Schema.Array(TimelineEvent),
+  },
+  /**
+   * A Recall Game: the Learner taps the cell of the element named in the
+   * prompt in an empty periodic table, which comes from the Course package.
+   */
+  PlaceInPeriodicTable: {
+    /** What the Learner is asked to do, e.g. "Où se trouve cet élément dans le tableau périodique ?". */
+    instruction: Schema.String,
+    prompt: Face,
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -97,6 +129,10 @@ export const Answer = Schema.TaggedUnion({
   TypeAnswer: { text: Schema.String },
   /** The ISO code of the country tapped on the map. */
   PickOnMap: { countryCode: Schema.String },
+  /** How many of the timeline's events come before the prompt's: 0 places it first. */
+  PlaceOnTimeline: { position: Schema.Int },
+  /** The cell tapped in the periodic table: the atomic number of the element that belongs there. */
+  PlaceInPeriodicTable: { number: Schema.Int },
 });
 export type Answer = typeof Answer.Type;
 
@@ -156,7 +192,18 @@ export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
 export type SessionKind = typeof SessionKind.Type;
 
 export const StartSessionRequest = Schema.Struct({
+  /**
+   * The device's Learner ID. Whose progress is played is the signed-in
+   * Account's, if any (see {@link LearnerBelongsToAccount}); else this one's.
+   */
   learnerId: Schema.String,
+  /** The Course to play: a Course ID from the Course list. */
+  courseId: Schema.String,
+  /**
+   * The Lesson of the Course to play (ADR 0004): required for a `Regular`
+   * Session. A `WeakSpots` Session draws from the whole Course, whatever it says.
+   */
+  lessonId: Schema.optionalKey(Schema.String),
   /** `Regular` when missing. */
   kind: Schema.optionalKey(SessionKind),
   timeZone: Schema.optionalKey(TimeZone),
@@ -202,12 +249,17 @@ export const DailyGoal = Schema.Struct({
 });
 export type DailyGoal = typeof DailyGoal.Type;
 
-/** Where a Learner stands in the whole Course, and in each Lesson, and on their Daily goal. */
+/**
+ * Where a Learner stands in the whole Course, and in each Lesson; and, across
+ * Courses, on their Daily goal and XP.
+ */
 export const CourseProgress = Schema.Struct({
   ...ConceptCounts.fields,
   /** In Course order. */
   lessons: Schema.Array(LessonProgress),
   dailyGoal: DailyGoal,
+  /** Every XP the Learner has earned, in every Course; never decreases. */
+  xp: Schema.Int,
 });
 export type CourseProgress = typeof CourseProgress.Type;
 
@@ -218,6 +270,29 @@ export const ConceptName = Schema.Struct({
   name: Schema.String,
 });
 export type ConceptName = typeof ConceptName.Type;
+
+// ---------------------------------------------------------------------------
+// Achievements
+// ---------------------------------------------------------------------------
+
+/** An Achievement of the catalogue, as the Learner reads it. */
+export const AchievementListing = Schema.Struct({
+  /** Stable, e.g. "streak-7". */
+  achievementId: Schema.String,
+  /** E.g. "Une semaine sans couler". */
+  title: Schema.String,
+  /** What earns it, e.g. "Atteins ton objectif du jour 7 jours de suite.". */
+  description: Schema.String,
+});
+export type AchievementListing = typeof AchievementListing.Type;
+
+/** An Achievement with where the Learner stands on it. */
+export const AchievementState = Schema.Struct({
+  ...AchievementListing.fields,
+  /** Whether the Learner has unlocked it; once unlocked, it stays so. */
+  unlocked: Schema.Boolean,
+});
+export type AchievementState = typeof AchievementState.Type;
 
 /** How the Session went, shown when it ends. */
 export const SessionSummary = Schema.Struct({
@@ -232,10 +307,14 @@ export const SessionSummary = Schema.Struct({
   introduced: Schema.Array(ConceptName),
   /** The Concepts that were not Mastered when the Session started and are now. */
   newlyMastered: Schema.Array(ConceptName),
-  /** Course progress and the Daily goal, this Session included. */
+  /** Course progress, the Daily goal and the XP total, this Session included. */
   courseProgress: CourseProgress,
   /** Whether finishing this Session is what met today's Daily goal. */
   dailyGoalJustMet: Schema.Boolean,
+  /** XP this Session earned: per Exercise right the first time, plus the finishing and perfect bonuses. */
+  xpEarned: Schema.Int,
+  /** The Achievements this Session unlocked, in catalogue order; each unlocks only once. */
+  achievementsUnlocked: Schema.Array(AchievementListing),
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
@@ -271,12 +350,39 @@ export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
   { httpApiStatus: 409 },
 ) {}
 
+/** No Course has this Course ID. */
+export class CourseNotFound extends Schema.TaggedError<CourseNotFound>()(
+  "CourseNotFound",
+  { courseId: Schema.String },
+  { httpApiStatus: 404 },
+) {}
+
+/**
+ * The Course has no Lesson with this Lesson ID, or a Regular Session was asked
+ * for without one (`lessonId` missing).
+ */
+export class LessonNotFound extends Schema.TaggedError<LessonNotFound>()(
+  "LessonNotFound",
+  { courseId: Schema.String, lessonId: Schema.optionalKey(Schema.String) },
+  { httpApiStatus: 404 },
+) {}
+
+/**
+ * This Learner ID's progress belongs to an Account: it can only be reached by
+ * signing in to that Account. The device should make itself a new Learner ID.
+ */
+export class LearnerBelongsToAccount extends Schema.TaggedError<LearnerBelongsToAccount>()(
+  "LearnerBelongsToAccount",
+  { learnerId: Schema.String },
+  { httpApiStatus: 403 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
-      error: NothingInProgress,
+      error: [CourseNotFound, LessonNotFound, NothingInProgress, LearnerBelongsToAccount],
     }),
   )
   .add(
@@ -290,11 +396,134 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   .prefix("/sessions");
 
 export const ProgressGroup = HttpApiGroup.make("progress").add(
-  HttpApiEndpoint.get("course", "/learners/:learnerId/progress", {
-    params: { learnerId: Schema.String },
+  /**
+   * `learnerId` is the device's Learner ID: when signed in, the progress read
+   * is the Account's, whichever device asks.
+   */
+  HttpApiEndpoint.get("course", "/learners/:learnerId/courses/:courseId/progress", {
+    params: { learnerId: Schema.String, courseId: Schema.String },
     query: { timeZone: Schema.optionalKey(TimeZone) },
     success: CourseProgress,
+    error: [CourseNotFound, LearnerBelongsToAccount],
   }),
+);
+
+// ---------------------------------------------------------------------------
+// Courses
+// ---------------------------------------------------------------------------
+
+/** A Course as the Course list shows it. */
+export const CourseListing = Schema.Struct({
+  /** Stable, e.g. "flags-and-capitals": what starting a Session and reading progress take. */
+  courseId: Schema.String,
+  /** As the Learner reads it, e.g. "Drapeaux et capitales". */
+  title: Schema.String,
+});
+export type CourseListing = typeof CourseListing.Type;
+
+export const CoursesGroup = HttpApiGroup.make("courses").add(
+  /** Every Course, in the order the home page shows them. */
+  HttpApiEndpoint.get("list", "/courses", { success: Schema.Array(CourseListing) }),
+);
+
+export const AchievementsGroup = HttpApiGroup.make("achievements").add(
+  /**
+   * Every Achievement of the catalogue, in catalogue order, with the Learner's
+   * state on each. `learnerId` is the device's Learner ID: when signed in, the
+   * Achievements read are the Account's, whichever device asks.
+   */
+  HttpApiEndpoint.get("list", "/learners/:learnerId/achievements", {
+    params: { learnerId: Schema.String },
+    success: Schema.Array(AchievementState),
+    error: LearnerBelongsToAccount,
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Leagues
+// ---------------------------------------------------------------------------
+
+/** The Divisions of Leagues, lowest first: every Account starts in Bronze. */
+export const divisions = [
+  "Bronze",
+  "Silver",
+  "Gold",
+  "Sapphire",
+  "Ruby",
+  "Emerald",
+  "Amethyst",
+  "Pearl",
+  "Obsidian",
+  "Diamond",
+] as const;
+export const Division = Schema.Literals(divisions);
+export type Division = typeof Division.Type;
+
+/**
+ * Where a place in the League leads at the end of the week: up a Division,
+ * down one, or staying.
+ */
+export const LeagueZone = Schema.Literals(["promotion", "stay", "demotion"]);
+export type LeagueZone = typeof LeagueZone.Type;
+
+/** One Account in its League's ranking. */
+export const LeagueStanding = Schema.Struct({
+  /** 1 for the most XP this week. */
+  place: Schema.Int,
+  /** The Account's name, as its owner gave it. */
+  name: Schema.String,
+  /** XP earned this week. */
+  xp: Schema.Int,
+  /** Whether this is the Account that asked. */
+  you: Schema.Boolean,
+  zone: LeagueZone,
+});
+export type LeagueStanding = typeof LeagueStanding.Type;
+
+/** How a League ended for an Account: up a Division, the same one, or down. */
+export const LeagueOutcome = Schema.Literals(["promoted", "stayed", "demoted"]);
+export type LeagueOutcome = typeof LeagueOutcome.Type;
+
+/** How the Account's last League ended, told once on the League page. */
+export const LeagueWeekResult = Schema.Struct({
+  /** Final place in that League, from 1. */
+  place: Schema.Int,
+  outcome: LeagueOutcome,
+  /** That League's Division. */
+  from: Division,
+  /** The Division the Account is in now. */
+  to: Division,
+});
+export type LeagueWeekResult = typeof LeagueWeekResult.Type;
+
+/**
+ * The signed-in Account's League this week: none when anonymous (Leagues need
+ * an Account), not joined until it earns XP this week, else its ranking.
+ */
+export const LeagueStatus = Schema.TaggedUnion({
+  NoAccount: {},
+  NotJoined: {
+    division: Division,
+    /** When this week ends, in epoch milliseconds (server clock, UTC weeks from Monday). */
+    weekEndsAt: Schema.Number,
+    /** How the Account's last League ended: only the first time the page asks after it ended. */
+    lastWeek: Schema.optionalKey(LeagueWeekResult),
+  },
+  Ranked: {
+    division: Division,
+    weekEndsAt: Schema.Number,
+    lastWeek: Schema.optionalKey(LeagueWeekResult),
+    /** The Account's own place in `standings`. */
+    place: Schema.Int,
+    /** Every Account of the League, by XP earned this week, most first. */
+    standings: Schema.Array(LeagueStanding),
+  },
+});
+export type LeagueStatus = typeof LeagueStatus.Type;
+
+export const LeaguesGroup = HttpApiGroup.make("leagues").add(
+  /** The League of the Account the request is signed in to. */
+  HttpApiEndpoint.get("current", "/league", { success: LeagueStatus }),
 );
 
 // Single source of truth: the server implements it, the web app derives a client from it.
@@ -302,4 +531,7 @@ export const Api = HttpApi.make("api")
   .add(HealthGroup)
   .add(SessionsGroup)
   .add(ProgressGroup)
+  .add(CoursesGroup)
+  .add(AchievementsGroup)
+  .add(LeaguesGroup)
   .prefix("/api");

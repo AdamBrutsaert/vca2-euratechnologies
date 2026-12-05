@@ -29,6 +29,8 @@ export interface TuningShape {
   readonly matchPairsSize: { readonly min: number; readonly max: number };
   /** Options in a multiple choice Exercise, the right one included. */
   readonly optionCount: number;
+  /** Other events shown on a place on a timeline Exercise's timeline. */
+  readonly timelineLength: number;
   /** Typed names from this many letters (once normalized) forgive one typo. */
   readonly typoMinLength: number;
   /** In a Weak spots Session, how much a Concept just answered wrong outranks one never answered wrong, counted in Mastery. */
@@ -37,6 +39,18 @@ export interface TuningShape {
   readonly weakSpotsRecencyWindow: Duration.Duration;
   /** Sessions a Learner must finish in one local day to meet their Daily goal. */
   readonly dailyGoal: number;
+  /** XP for each Exercise answered right the first time; Retries earn nothing. */
+  readonly xpPerFirstTry: number;
+  /** XP for finishing a Session. */
+  readonly xpSessionFinished: number;
+  /** XP on top of that for a perfect Session: every Exercise right the first time. */
+  readonly xpPerfectSession: number;
+  /** Most Accounts in one League. */
+  readonly leagueSize: number;
+  /** Most Accounts of a League moving up a Division at the end of the week. */
+  readonly promotedPerLeague: number;
+  /** Most Accounts of a League moving down a Division at the end of the week. */
+  readonly demotedPerLeague: number;
 }
 
 export const defaultTuning: TuningShape = {
@@ -50,13 +64,29 @@ export const defaultTuning: TuningShape = {
   matchPairsShare: 0.25,
   matchPairsSize: { min: 4, max: 5 },
   optionCount: 4,
+  timelineLength: 3,
   typoMinLength: 5,
   weakSpotsRecencyWeight: 3,
   weakSpotsRecencyWindow: Duration.days(7),
   dailyGoal: 2,
+  xpPerFirstTry: 1,
+  xpSessionFinished: 5,
+  xpPerfectSession: 5,
+  leagueSize: 30,
+  promotedPerLeague: 7,
+  demotedPerLeague: 5,
 };
 
 /** Defaults to {@link defaultTuning}; provide another value to override it. */
 export const Tuning = Context.Reference<TuningShape>("server/Tuning", {
   defaultValue: () => defaultTuning,
 });
+
+/**
+ * The XP a finished Session earns: some for each Exercise right the first
+ * time, some for finishing it, and more when every Exercise was.
+ */
+export const xpOfSession = (firstTriesCorrect: number, total: number, tuning: TuningShape) =>
+  firstTriesCorrect * tuning.xpPerFirstTry +
+  tuning.xpSessionFinished +
+  (firstTriesCorrect === total ? tuning.xpPerfectSession : 0);

@@ -9,7 +9,10 @@ import { ProgressStore } from "../src/ProgressStore.ts";
  * The behaviour every Progress store shares, so the Postgres store can be
  * checked against the in-memory one.
  */
-const behavesLikeAProgressStore = (layer: Layer.Layer<ProgressStore, unknown>) => {
+const behavesLikeAProgressStore = (
+  layer: Layer.Layer<ProgressStore, unknown>,
+  kind: "memory" | "Postgres",
+) => {
   const start = Date.UTC(2026, 0, 15, 12);
   const later = (hours: number) => start + Duration.toMillis(Duration.hours(hours));
   /**
@@ -111,10 +114,53 @@ const behavesLikeAProgressStore = (layer: Layer.Layer<ProgressStore, unknown>) =
     ]);
     expect(theirs).toEqual([{ date: "2026-01-15", count: 1 }]);
   });
+
+  // In memory, accounts.test.ts checks this through the HTTP API already.
+  test.skipIf(kind === "memory")(
+    "merge keeps per Concept the higher Mastery and later times, and adds up finished Sessions per date",
+    async () => {
+      const device = crypto.randomUUID();
+      const account = crypto.randomUUID();
+      const { merged, finished, deviceAfter } = await run(
+        Effect.gen(function* () {
+          const store = yield* ProgressStore;
+          yield* store.upsert(account, [
+            { conceptId: "FR:flag", mastery: 5, wrong: true },
+            { conceptId: "DE:capital", mastery: 1 },
+          ]);
+          yield* store.finishSession(account, "2026-01-15");
+          yield* TestClock.adjust(Duration.hours(1));
+          yield* store.upsert(device, [
+            { conceptId: "FR:flag", mastery: 2 },
+            { conceptId: "DE:capital", mastery: 4, wrong: true },
+            { conceptId: "IT:location", mastery: 3 },
+          ]);
+          yield* store.finishSession(device, "2026-01-14");
+          yield* store.finishSession(device, "2026-01-15");
+          yield* store.merge(device, account);
+          return {
+            merged: yield* store.read(account),
+            finished: yield* store.finishedSessions(account),
+            deviceAfter: yield* store.read(device),
+          };
+        }),
+      );
+      expect([...merged].sort(byConcept)).toEqual([
+        { conceptId: "DE:capital", mastery: 4, lastAnsweredAt: later(1), lastWrongAt: later(1) },
+        { conceptId: "FR:flag", mastery: 5, lastAnsweredAt: later(1), lastWrongAt: start },
+        { conceptId: "IT:location", mastery: 3, lastAnsweredAt: later(1), lastWrongAt: null },
+      ]);
+      expect(finished).toEqual([
+        { date: "2026-01-14", count: 1 },
+        { date: "2026-01-15", count: 2 },
+      ]);
+      expect(deviceAfter).toHaveLength(3);
+    },
+  );
 };
 
 describe("in-memory Progress store", () => {
-  behavesLikeAProgressStore(ProgressStore.layerMemory());
+  behavesLikeAProgressStore(ProgressStore.layerMemory(), "memory");
 });
 
 // Opt-in: needs a throwaway Postgres, e.g.
@@ -128,5 +174,6 @@ describe.skipIf(testDatabaseUrl === undefined)("Postgres Progress store", () => 
       Layer.provide(Layer.effectDiscard(migrate)),
       Layer.provide(client),
     ),
+    "Postgres",
   );
 });

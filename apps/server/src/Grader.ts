@@ -41,6 +41,14 @@ const gradeOne = (
       const correct = solution._tag === "PickOnMap" && answer.countryCode === solution.countryCode;
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
     }
+    case "PlaceOnTimeline": {
+      const correct = solution._tag === "PlaceOnTimeline" && answer.position === solution.position;
+      return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
+    }
+    case "PlaceInPeriodicTable": {
+      const correct = solution._tag === "PlaceInPeriodicTable" && answer.number === solution.number;
+      return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
+    }
     case "MatchPairs":
       return { verdict: "wrong", correctAnswer, solution };
   }
@@ -93,7 +101,8 @@ const gradeMatchPairs = (
 /**
  * Accepts a typed name forgivingly: any accepted name, ignoring case,
  * accents, hyphens, spaces, apostrophes and a leading article; and with one
- * typo on a longer name, in which case the feedback gives the spelling to watch.
+ * typo on a longer name, in which case the feedback gives the spelling to
+ * watch. An exact Exercise, such as a date, forgives no typo.
  */
 const gradeTyped = (
   planned: PlannedExercise,
@@ -107,6 +116,7 @@ const gradeTyped = (
   if (typed !== "" && accepted.some((name) => normalize(name) === typed)) {
     return { verdict: "correct", correctAnswer, solution };
   }
+  if (planned.exact === true) return { verdict: "wrong", correctAnswer, solution };
   const meant = accepted.find((name) => {
     const target = normalize(name);
     return target.length >= typoMinLength && withinOneEdit(typed, target);

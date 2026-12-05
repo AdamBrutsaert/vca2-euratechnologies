@@ -9,6 +9,7 @@ import {
   daysAgo,
   playSession,
   runScenario,
+  fixtureCourseId,
 } from "./harness.ts";
 
 /** Every Concept an Exercise asks about: one, or each one paired in match pairs. */
@@ -56,7 +57,7 @@ const firstWeakSpot = (rows: ReadonlyArray<SeededRow>) =>
   runScenario(
     (client) =>
       client.sessions
-        .start({ payload: { learnerId: "learner", kind: "WeakSpots" } })
+        .start({ payload: { learnerId: "learner", courseId: fixtureCourseId, kind: "WeakSpots" } })
         .pipe(Effect.map(({ exercise }) => conceptOf(exercise))),
     { mastery: { learner: rows } },
   );
@@ -97,7 +98,11 @@ test("with few In progress Concepts the Session is shorter, and none goes past t
 test("starting a Weak spots Session with nothing In progress is refused", async () => {
   const error = await runScenario(
     (client) =>
-      Effect.flip(client.sessions.start({ payload: { learnerId: "learner", kind: "WeakSpots" } })),
+      Effect.flip(
+        client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId, kind: "WeakSpots" },
+        }),
+      ),
     { mastery: { learner: [mastered("FR/flag")] } },
   );
 
@@ -109,7 +114,9 @@ test("a wrong answer in a quit Session still counts as a recent mistake in the n
     (client) =>
       Effect.gen(function* () {
         // A regular Session: FR/flag is introduced and answered right, then DE/flag answered wrong.
-        const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+        });
         let exercise = started.exercise;
         while (true) {
           const wrong = conceptOf(exercise) === "DE/flag";
@@ -119,7 +126,7 @@ test("a wrong answer in a quit Session still counts as a recent mistake in the n
         }
         // Quit: the Session is left unfinished.
         const weakSpots = yield* client.sessions.start({
-          payload: { learnerId: "learner", kind: "WeakSpots" },
+          payload: { learnerId: "learner", courseId: fixtureCourseId, kind: "WeakSpots" },
         });
         return conceptOf(weakSpots.exercise);
       }),

@@ -1,6 +1,6 @@
 import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
 import { Duration, Effect, Random } from "effect";
-import type { CourseShape, ExerciseTemplate } from "./Course.ts";
+import type { CourseLesson, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 import type { TuningShape } from "./Tuning.ts";
 
@@ -13,6 +13,8 @@ export interface PlannedExercise {
   readonly solution: Answer;
   /** For Games where the Learner types: every name accepted. */
   readonly accepted?: ReadonlyArray<string>;
+  /** For Games where the Learner types: whether no typo is forgiven. */
+  readonly exact?: boolean;
   /** In a match pairs Exercise: each Concept paired, its two items, and the Exercise it comes back as when mismatched. */
   readonly matchPairs?: ReadonlyArray<MatchedConcept>;
 }
@@ -28,7 +30,12 @@ export interface MatchedConcept {
  * Recall Games: the Learner produces the answer with no options shown. Every
  * other Game is a Recognition Game.
  */
-const recallGames: ReadonlySet<Game["_tag"]> = new Set(["TypeAnswer", "PickOnMap"]);
+const recallGames: ReadonlySet<Game["_tag"]> = new Set([
+  "TypeAnswer",
+  "PickOnMap",
+  "PlaceOnTimeline",
+  "PlaceInPeriodicTable",
+]);
 
 const pick = <A>(items: ReadonlyArray<A>) =>
   Random.nextIntBetween(0, items.length, { halfOpen: true }).pipe(
@@ -73,26 +80,34 @@ interface Slot {
 }
 
 /**
- * Plans a Session from the Learner's Mastery rows (ADR 0001): Unseen
- * Concepts are introduced in Course order, one every other Exercise, while
- * fewer than the cap are In progress; the other Exercises practice In-progress
- * Concepts, weighted toward the lowest Mastery; and a few Reviews of the Mastered Concepts
- * answered longest ago are mixed in.
+ * Plans a Session in one Lesson from the Learner's Mastery rows (ADR 0004):
+ * the Lesson's Unseen Concepts are introduced in Course order, one every other
+ * Exercise, while fewer than the cap of the Lesson's Concepts are In progress;
+ * the other Exercises practice the Lesson's In-progress Concepts, weighted
+ * toward the lowest Mastery; and a few Reviews of the Lesson's Mastered
+ * Concepts answered longest ago are mixed in, plus one Review of the Mastered
+ * Concept of another Lesson of the Course answered longest ago, when there is one.
+ * With nothing left to practice in the Lesson, the whole Session is Reviews.
  * Recall Games are used only for Concepts whose Mastery has reached the unlock level.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
   course: CourseShape,
+  lesson: CourseLesson,
   rows: ReadonlyArray<MasteryRow>,
   tuning: TuningShape,
 ) {
-  const inCourse = course.lessons.flatMap((lesson) => lesson.conceptIds);
+  const inCourse = course.lessons.flatMap((other) => other.conceptIds);
+  const inLesson = new Set(lesson.conceptIds);
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
   const lastAnsweredAt = new Map(rows.map((row) => [row.conceptId, row.lastAnsweredAt]));
   const seen = inCourse.filter((id) => masteryOf.has(id));
-  const mastered = seen.filter((id) => masteryOf.get(id)! >= tuning.masteryThreshold);
-  const inProgress = seen.filter((id) => masteryOf.get(id)! < tuning.masteryThreshold);
+  const isMastered = (id: string) => masteryOf.get(id)! >= tuning.masteryThreshold;
+  const mastered = seen.filter((id) => inLesson.has(id) && isMastered(id));
+  const masteredElsewhere = seen.filter((id) => !inLesson.has(id) && isMastered(id));
+  const inProgress = seen.filter((id) => inLesson.has(id) && !isMastered(id));
+  // The cap counts the Lesson's own In progress Concepts only.
   const freeSlots = Math.max(0, tuning.inProgressCap - inProgress.length);
-  const toIntroduce = inCourse
+  const toIntroduce = lesson.conceptIds
     .filter((id) => !masteryOf.has(id))
     .slice(0, Math.min(tuning.newConceptsPerSession, freeSlots));
 
@@ -100,6 +115,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
     mastered.length === 0
       ? 0
       : yield* Random.nextIntBetween(tuning.reviewsPerSession.min, tuning.reviewsPerSession.max);
+  const otherReviewCount = masteredElsewhere.length === 0 ? 0 : 1;
   // The lower a Concept's Mastery, the more often it is practiced.
   const weight = (id: string) => Math.max(1, tuning.masteryThreshold - (masteryOf.get(id) ?? 0));
   const slot = (conceptId: string, introduce: boolean, review: boolean): Slot => ({
@@ -112,7 +128,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
   const practiced = [...inProgress];
   const { use, canUse } = exerciseCounter(tuning);
   let previous: string | undefined;
-  for (let index = 0; index < tuning.sessionLength - reviewCount; index++) {
+  for (let index = 0; index < tuning.sessionLength - reviewCount - otherReviewCount; index++) {
     const practicable = practiced.filter(canUse);
     const introduce = toIntroduce.length > 0 && (practicable.length === 0 || index % 2 === 0);
     let conceptId: string;
@@ -131,17 +147,22 @@ export const buildSession = Effect.fn("buildSession")(function* (
   }
 
   // Reviews take the Mastered Concepts answered longest ago, ties in random order.
-  const reviewLine = [...(yield* Random.shuffle(mastered))].sort(
-    (a, b) => lastAnsweredAt.get(a)! - lastAnsweredAt.get(b)!,
-  );
-  // With nothing left to practice, the whole Session reviews Mastered Concepts.
-  const reviews =
-    slots.length === 0
+  const reviewLine = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
+    return [...(yield* Random.shuffle(ids))].sort(
+      (a, b) => lastAnsweredAt.get(a)! - lastAnsweredAt.get(b)!,
+    );
+  });
+  const lessonLine = yield* reviewLine(mastered);
+  const otherLine = yield* reviewLine(masteredElsewhere);
+  // With nothing left to practice, the whole Session reviews the Lesson's Mastered Concepts.
+  const lessonReviews =
+    slots.length === 0 && lessonLine.length > 0
       ? Array.from(
-          { length: tuning.sessionLength },
-          (_, index) => reviewLine[index % reviewLine.length]!,
+          { length: tuning.sessionLength - otherReviewCount },
+          (_, index) => lessonLine[index % lessonLine.length]!,
         )
-      : reviewLine.slice(0, reviewCount);
+      : lessonLine.slice(0, reviewCount);
+  const reviews = [...lessonReviews, ...otherLine.slice(0, otherReviewCount)];
   for (const conceptId of yield* Random.shuffle(reviews)) {
     const at = yield* Random.nextIntBetween(0, slots.length);
     slots.splice(at, 0, slot(conceptId, false, true));
@@ -318,6 +339,10 @@ const planExercise = Effect.fn("planExercise")(function* (
       return planTypeAnswer(slot, template, exercise);
     case "PickOnMap":
       return planPickOnMap(slot, template, exercise);
+    case "PlaceOnTimeline":
+      return planPlaceOnTimeline(course, tuning, candidates, slot, template, exercise);
+    case "PlaceInPeriodicTable":
+      return planPlaceInPeriodicTable(slot, template, exercise);
   }
 });
 
@@ -381,6 +406,7 @@ const planTypeAnswer = (
   correctAnswer: template.answer,
   solution: { _tag: "TypeAnswer", text: template.accepted[0] },
   accepted: template.accepted,
+  ...(template.exact === true ? { exact: true } : {}),
 });
 
 const planPickOnMap = (
@@ -395,6 +421,73 @@ const planPickOnMap = (
   conceptId,
   correctAnswer: template.answer,
   solution: { _tag: "PickOnMap", countryCode: template.answer.countryCode },
+});
+
+const overlapping = (a: Years, b: Years) => a.from <= b.to && b.from <= a.to;
+
+/**
+ * Plans a place on a timeline Exercise: other Concepts asked the same way,
+ * taken in candidate order, make up the timeline, as long as no two of them,
+ * the slot's Concept included, could have happened in the same year.
+ */
+const planPlaceOnTimeline = (
+  course: CourseShape,
+  { timelineLength }: TuningShape,
+  candidates: ReadonlyArray<string>,
+  { conceptId }: Slot,
+  template: Template<"PlaceOnTimeline">,
+  exercise: ExerciseBase,
+): PlannedExercise => {
+  const timeline: Array<Template<"PlaceOnTimeline">> = [];
+  for (const otherId of candidates) {
+    if (timeline.length === timelineLength) break;
+    if (otherId === conceptId) continue;
+    const other = course
+      .exerciseTemplates(otherId)
+      .find(
+        (candidate): candidate is Template<"PlaceOnTimeline"> =>
+          candidate.game === "PlaceOnTimeline" && candidate.key === template.key,
+      );
+    if (other === undefined) continue;
+    if ([template, ...timeline].some((shown) => overlapping(shown.years, other.years))) continue;
+    timeline.push(other);
+  }
+  timeline.sort((a, b) => a.years.from - b.years.from);
+  return {
+    exercise: {
+      ...exercise,
+      game: {
+        _tag: "PlaceOnTimeline",
+        instruction: template.instruction,
+        prompt: template.prompt,
+        timeline: timeline.map((other) => ({ face: other.prompt, date: other.answer })),
+      },
+    },
+    conceptId,
+    correctAnswer: template.answer,
+    solution: {
+      _tag: "PlaceOnTimeline",
+      position: timeline.filter((other) => other.years.to < template.years.from).length,
+    },
+  };
+};
+
+const planPlaceInPeriodicTable = (
+  { conceptId }: Slot,
+  template: Template<"PlaceInPeriodicTable">,
+  exercise: ExerciseBase,
+): PlannedExercise => ({
+  exercise: {
+    ...exercise,
+    game: {
+      _tag: "PlaceInPeriodicTable",
+      instruction: template.instruction,
+      prompt: template.prompt,
+    },
+  },
+  conceptId,
+  correctAnswer: template.answer,
+  solution: { _tag: "PlaceInPeriodicTable", number: template.answer.number },
 });
 
 /**

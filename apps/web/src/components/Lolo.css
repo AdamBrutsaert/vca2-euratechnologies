@@ -1,0 +1,226 @@
+/* ==========================================================================
+   Lolo the axolotl, see Lolo.ts
+   Lolo's own palette is scoped to `.lolo`; confetti reuse the app's tokens.
+   ========================================================================== */
+
+.lolo {
+  --lolo-body: oklch(0.85 0.08 5);
+  --lolo-belly: oklch(0.93 0.04 15);
+  --lolo-outline: oklch(0.68 0.12 5);
+  --lolo-gill: oklch(0.66 0.17 10);
+  --lolo-ink: oklch(0.25 0.03 10);
+  --lolo-cheek: oklch(0.76 0.13 15);
+  --lolo-tongue: oklch(0.68 0.17 20);
+  --lolo-tear: oklch(0.76 0.1 230);
+
+  display: block;
+  flex: none;
+  width: 6rem;
+  height: 6rem;
+  overflow: visible;
+}
+
+.lolo[data-size="small"] {
+  width: 3rem;
+  height: 3rem;
+}
+
+.lolo[data-size="large"] {
+  width: 9rem;
+  height: 9rem;
+}
+
+.lolo-tail,
+.lolo-body,
+.lolo-head {
+  fill: var(--lolo-body);
+  stroke: var(--lolo-outline);
+  stroke-width: 2;
+}
+
+.lolo-belly {
+  fill: var(--lolo-belly);
+}
+
+.lolo-gill path {
+  fill: none;
+  stroke: var(--lolo-gill);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.lolo-arm {
+  fill: none;
+  stroke: var(--lolo-outline);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.lolo-cheek {
+  fill: var(--lolo-cheek);
+  opacity: 0.6;
+}
+
+.lolo-ink {
+  fill: var(--lolo-ink);
+}
+
+.lolo-shine,
+.lolo-sclera {
+  fill: oklch(1 0 0);
+}
+
+.lolo-sclera {
+  stroke: var(--lolo-ink);
+  stroke-width: 1.5;
+}
+
+.lolo-line {
+  fill: none;
+  stroke: var(--lolo-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lolo-tongue {
+  fill: var(--lolo-tongue);
+}
+
+.lolo-tear {
+  fill: var(--lolo-tear);
+}
+
+.lolo-thought {
+  fill: var(--color-bg-surface);
+  stroke: var(--color-border-control);
+  stroke-width: 1.5;
+}
+
+.lolo-confetti[data-tone="accent"] {
+  fill: var(--color-accent-solid);
+}
+.lolo-confetti[data-tone="streak"] {
+  fill: var(--color-streak);
+}
+.lolo-confetti[data-tone="success"] {
+  fill: var(--color-success-border);
+}
+
+/* Each gill turns around where it joins the head (set inline in Lolo.ts). */
+.lolo-gill {
+  --side: -1;
+  transform-box: view-box;
+}
+.lolo-gill[data-side="right"] {
+  --side: 1;
+}
+
+/* Gills droop when sad and flare when shocked, even with motion reduced. */
+.lolo[data-expression="sad"] .lolo-gill {
+  rotate: calc(var(--side) * 14deg);
+}
+.lolo[data-expression="shocked"] .lolo-gill {
+  rotate: calc(var(--side) * -12deg);
+}
+
+.lolo-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lolo-eye {
+    animation: lolo-blink 4.5s infinite;
+  }
+
+  .lolo-gill {
+    animation: lolo-wave 2.4s ease-in-out infinite alternate;
+    animation-delay: calc(var(--gill) * -0.4s);
+  }
+
+  .lolo[data-expression="celebrating"] .lolo-gill {
+    animation-duration: 0.5s;
+  }
+
+  .lolo[data-expression="sad"] .lolo-gill {
+    animation: none;
+  }
+
+  .lolo[data-expression="shocked"] .lolo-gill {
+    animation: lolo-quiver 0.15s linear infinite alternate;
+  }
+
+  .lolo[data-expression="celebrating"] {
+    animation: lolo-hop 0.9s var(--ease-out) infinite;
+  }
+
+  .lolo-confetti,
+  .lolo-thought {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lolo-twinkle 1.2s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * -0.5s);
+  }
+}
+
+@keyframes lolo-blink {
+  0%,
+  92%,
+  100% {
+    scale: 1 1;
+  }
+  95% {
+    scale: 1 0.1;
+  }
+}
+
+@keyframes lolo-wave {
+  from {
+    rotate: calc(var(--side) * -8deg);
+  }
+  to {
+    rotate: calc(var(--side) * 8deg);
+  }
+}
+
+@keyframes lolo-quiver {
+  from {
+    rotate: calc(var(--side) * -14deg);
+  }
+  to {
+    rotate: calc(var(--side) * -10deg);
+  }
+}
+
+@keyframes lolo-hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -8%;
+  }
+}
+
+@keyframes lolo-twinkle {
+  from {
+    opacity: 0.4;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1.1;
+  }
+}
+
+/* Wide-open eyes stay open. */
+.lolo[data-expression="shocked"] .lolo-eye {
+  animation: none;
+}
+
+/* Lolo stands right above the summary title, closer than the sections below. */
+.summary-body > .lolo {
+  margin-block-end: calc(var(--space-4) - var(--space-8));
+}

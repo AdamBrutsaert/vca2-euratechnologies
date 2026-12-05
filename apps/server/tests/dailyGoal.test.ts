@@ -1,12 +1,19 @@
 import { Duration, Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, test } from "vite-plus/test";
-import { answerExercise, type Client, playSession, runScenario, type Turn } from "./harness.ts";
+import {
+  answerExercise,
+  type Client,
+  fixtureCourseId,
+  playSession,
+  runScenario,
+  type Turn,
+} from "./harness.ts";
 
 const dailyGoalOf = (client: Client, learnerId: string, timeZone?: string) =>
   Effect.map(
     client.progress.course({
-      params: { learnerId },
+      params: { learnerId, courseId: fixtureCourseId },
       query: timeZone === undefined ? {} : { timeZone },
     }),
     (progress) => progress.dailyGoal,
@@ -51,7 +58,9 @@ test("finishing two Sessions meets the Daily goal and starts a Streak; Sessions 
 test("a Session quit before its summary doesn't count toward the Daily goal", async () => {
   const dailyGoal = await runScenario((client) =>
     Effect.gen(function* () {
-      const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+      const started = yield* client.sessions.start({
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+      });
       yield* answerExercise(client, started.sessionId, started.exercise, true);
       return yield* dailyGoalOf(client, "learner");
     }),

@@ -64,7 +64,7 @@ _Avoid_: Tutorial, lesson card, explanation
 
 **Mastery**:
 A **Learner**'s score on one **Concept**. A correct answer raises it and a wrong one lowers it, between zero and the score at which the Concept is **Mastered**, so a wrong answer on a Mastered Concept always drops it back.
-_Avoid_: XP, points, strength
+_Avoid_: points, strength. Not **XP**, which only ever goes up.
 
 **Unseen**:
 A **Concept** the **Learner** has not had an **Introduction** to yet.

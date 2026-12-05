@@ -7,6 +7,13 @@ import type { PlannedExercise } from "./SessionBuilder.ts";
 export interface LiveSession {
   readonly learnerId: string;
   /**
+   * The Course the Session is played in. Missing from Sessions started before
+   * the Course catalogue: those can't be continued.
+   */
+  readonly courseId: string;
+  /** The Lesson a Regular Session is played in (ADR 0004); missing for Weak spots and older Sessions. */
+  readonly lessonId?: string;
+  /**
    * The Learner's time zone, as last sent: it decides their local day. Its
    * IANA name, or an offset such as "+00:00" when they sent none or an unknown one.
    */

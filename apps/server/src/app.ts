@@ -1,26 +1,43 @@
 import { Api } from "@vca2/contracts";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { Course } from "./Course.ts";
+import { AchievementStore } from "./AchievementStore.ts";
+import { achievements, listingOf } from "./Achievements.ts";
+import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
+import { CurrentAccount, CurrentLearner } from "./CurrentLearner.ts";
 import { today } from "./DailyGoal.ts";
+import { Leagues } from "./League.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
 import { timeZoneOf } from "./timeZone.ts";
+import { XpStore } from "./XpStore.ts";
 
 export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs a Course, a Progress store and a Session store. */
+/**
+ * Needs the Courses, a Progress store, a Session store, an XP store, an
+ * Achievement store, the current Learner, and what the Leagues need.
+ */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",
   Effect.fn(function* (handlers) {
     const runner = yield* SessionRunner;
+    const current = yield* CurrentLearner;
     return handlers
       .handle("start", ({ payload }) =>
-        runner.start(payload.learnerId, payload.kind ?? "Regular", timeZoneOf(payload.timeZone)),
+        Effect.flatMap(current.resolve(payload.learnerId), ({ learnerId }) =>
+          runner.start({
+            learnerId,
+            courseId: payload.courseId,
+            lessonId: payload.lessonId,
+            kind: payload.kind ?? "Regular",
+            timeZone: timeZoneOf(payload.timeZone),
+          }),
+        ),
       )
       .handle("answer", ({ params, payload }) =>
         runner.answer(
@@ -31,24 +48,78 @@ export const SessionsLive = HttpApiBuilder.group(
         ),
       );
   }),
-).pipe(Layer.provide(SessionRunner.layer));
+).pipe(Layer.provide(SessionRunner.layer), Layer.provide(Leagues.layer));
 
-/** Needs a Course and a Progress store. */
+/** Needs the Courses, a Progress store, an XP store and the current Learner. */
 export const ProgressLive = HttpApiBuilder.group(
   Api,
   "progress",
   Effect.fn(function* (handlers) {
-    const course = yield* Course;
+    const courses = yield* Courses;
     const store = yield* ProgressStore;
+    const current = yield* CurrentLearner;
+    const xpStore = yield* XpStore;
     return handlers.handle("course", ({ params, query }) =>
       Effect.gen(function* () {
+        const course = yield* courses.get(params.courseId);
+        const { learnerId } = yield* current.resolve(params.learnerId);
         const date = yield* today(timeZoneOf(query.timeZone));
-        return yield* progressOn(course, store, params.learnerId, date);
+        return yield* progressOn(course, store, xpStore, learnerId, date);
       }),
     );
   }),
 );
 
+/** Needs the Courses. */
+export const CoursesLive = HttpApiBuilder.group(
+  Api,
+  "courses",
+  Effect.fn(function* (handlers) {
+    const courses = yield* Courses;
+    return handlers.handle("list", () =>
+      Effect.succeed(courses.list.map(({ id, title }) => ({ courseId: id, title }))),
+    );
+  }),
+);
+
+/** Needs an Achievement store and the current Learner. */
+export const AchievementsLive = HttpApiBuilder.group(
+  Api,
+  "achievements",
+  Effect.fn(function* (handlers) {
+    const store = yield* AchievementStore;
+    const current = yield* CurrentLearner;
+    return handlers.handle("list", ({ params }) =>
+      Effect.gen(function* () {
+        const { learnerId } = yield* current.resolve(params.learnerId);
+        const unlocked = yield* store.unlocked(learnerId);
+        return achievements.map((achievement) => ({
+          ...listingOf(achievement),
+          unlocked: unlocked.has(achievement.achievementId),
+        }));
+      }),
+    );
+  }),
+);
+
+/** Needs the current Account, a League store, an XP store, the Account store and the Account names. */
+export const LeaguesLive = HttpApiBuilder.group(
+  Api,
+  "leagues",
+  Effect.fn(function* (handlers) {
+    const leagues = yield* Leagues;
+    const current = yield* CurrentAccount;
+    return handlers.handle("current", () => Effect.flatMap(current.accountId, leagues.current));
+  }),
+).pipe(Layer.provide(Leagues.layer));
+
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([HealthLive, SessionsLive, ProgressLive]),
+  Layer.provide([
+    HealthLive,
+    SessionsLive,
+    ProgressLive,
+    CoursesLive,
+    AchievementsLive,
+    LeaguesLive,
+  ]),
 );

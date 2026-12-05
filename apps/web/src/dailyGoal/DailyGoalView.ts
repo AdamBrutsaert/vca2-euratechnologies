@@ -5,8 +5,25 @@ import { plural } from "../progress/CourseProgressView.ts";
 
 const streakText = (streak: number) => plural(streak, "jour de série", "jours de série");
 
-/** The Streak, with its flame, and today's Sessions out of the Daily goal ("1/2"). */
-export const DailyGoalView = <M>(h: Html.H<M>, dailyGoal: DailyGoal) =>
+/**
+ * The Streak flame. When `celebrate` is set (the Streak just went up), it grows
+ * and bursts once, as it mounts.
+ */
+const StreakFlame = <M>(h: Html.H<M>, celebrate: boolean) =>
+  h.span
+    .class("streak-flame")
+    .attr("data-celebrate", celebrate ? "" : undefined)
+    .children(Icon(h, "flame"));
+
+/**
+ * The Streak, with its flame, and today's Sessions out of the Daily goal ("1/2").
+ * `streakWentUp` celebrates a Streak that went up with the Session just finished.
+ */
+export const DailyGoalView = <M>(
+  h: Html.H<M>,
+  dailyGoal: DailyGoal,
+  options: { readonly streakWentUp?: boolean } = {},
+) =>
   h.section
     .class("daily-goal")
     .attr("aria-label", "Objectif du jour et série")
@@ -16,7 +33,7 @@ export const DailyGoalView = <M>(h: Html.H<M>, dailyGoal: DailyGoal) =>
         .class("streak")
         .attr("data-active", dailyGoal.streak > 0 ? "" : undefined)
         .children(
-          Icon(h, "flame"),
+          StreakFlame(h, options.streakWentUp === true && dailyGoal.streak > 0),
           h.span.class("streak-count").children(String(dailyGoal.streak)),
           h.span.class("streak-label").children(streakText(dailyGoal.streak)),
         ),
@@ -31,13 +48,17 @@ export const DailyGoalView = <M>(h: Html.H<M>, dailyGoal: DailyGoal) =>
         ),
     );
 
-/** The moment the Session just finished met today's Daily goal, with the new Streak. */
+/**
+ * The moment the Session just finished met today's Daily goal, with the new
+ * Streak. Meeting the Daily goal is what makes the Streak go up, so the flame
+ * celebrates.
+ */
 export const DailyGoalMetView = <M>(h: Html.H<M>, dailyGoal: DailyGoal) =>
   h.section
     .class("daily-goal-met")
     .attr("aria-labelledby", "daily-goal-met-heading")
     .children(
-      Icon(h, "flame"),
+      StreakFlame(h, true),
       h.div
         .class("daily-goal-met-text")
         .children(

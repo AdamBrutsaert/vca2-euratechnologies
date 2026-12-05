@@ -1,13 +1,15 @@
 import { BrowserHost } from "@effect/ui/html";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
+import { readResetLink } from "./account/Account.ts";
 import { App } from "./App.ts";
 import { loadLearnerId } from "./learner.ts";
+import { loadMuted } from "./sound.ts";
 import "./style.css";
 
 const Main = BrowserHost.mount(
   App,
-  { learnerId: loadLearnerId() },
+  { learnerId: loadLearnerId(), muted: loadMuted(), resetLink: readResetLink() },
   document.getElementById("app")!,
 ).pipe(Layer.provide(FetchHttpClient.layer));
 

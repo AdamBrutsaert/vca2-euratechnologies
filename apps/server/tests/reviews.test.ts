@@ -32,10 +32,14 @@ test("Reviews pick the Mastered Concept answered longest ago, and a reviewed one
           mastered("BE/flag", 10),
           mastered("FR/flag", 30),
           mastered("DE/flag", 20),
-          ...["CH", "ES", "IT", "PT", "US", "BO"].map((code) => ({
-            conceptId: `${code}/flag`,
-            mastery: 0,
-          })),
+          // Plenty to practise in the same Lesson.
+          ...["FR", "DE", "BE", "CH"].flatMap((code) =>
+            ["capital", "location", "language"].map((kind) => ({
+              conceptId: `${code}/${kind}`,
+              mastery: 0,
+            })),
+          ),
+          { conceptId: "CH/flag", mastery: 0 },
         ],
       },
     },
@@ -56,6 +60,6 @@ test("a Session with nothing left to practise reviews the Mastered Concepts answ
     mastery: { learner: rows },
   });
 
-  // Answered 12, 11, 10 and 9 days ago.
+  // The first Lesson's answered 12, 11 and 9 days ago, and the other Lessons' answered longest ago (10).
   expect(reviewedIn(turns).sort()).toEqual(["BE/flag", "CH/capital", "DE/flag", "ES/capital"]);
 });
