@@ -23,6 +23,20 @@ describe("the History Course", () => {
     }
   });
 
+  it("describes every event in a sentence or two, without giving its date away", () => {
+    for (const { id, description, date } of events) {
+      expect(description?.trim(), id).toBeTruthy();
+      expect(description.length, id).toBeLessThanOrEqual(200);
+      const value = Math.abs("year" in date ? date.year : date.century);
+      // The number alone, so "1789" and "XVIIIe siècle" are both caught, as are "18e" and "XVIIIe".
+      expect(description, id).not.toMatch(new RegExp(`(?<![0-9])${value}(?![0-9])`));
+      expect(description, id).not.toContain(dateLabel(date));
+      if ("century" in date) {
+        expect(description, id).not.toMatch(/siècle/i);
+      }
+    }
+  });
+
   it("dates every event with a past year, or a century, never 0", () => {
     for (const { id, date } of events) {
       const value = "year" in date ? date.year : date.century;

@@ -12,18 +12,48 @@ const fixtureHistory: History = {
       id: "ancient",
       title: "Antiquité",
       events: [
-        { id: "pyramid", name: "Construction de la pyramide de Khéops", date: { century: -26 } },
-        { id: "alesia", name: "Bataille d’Alésia", date: { year: -52 } },
-        { id: "vesuvius", name: "Éruption du Vésuve", date: { year: 79 } },
+        {
+          id: "pyramid",
+          name: "Construction de la pyramide de Khéops",
+          date: { century: -26 },
+          description: "Le tombeau du pharaon Khéops, la plus grande des pyramides d’Égypte.",
+        },
+        {
+          id: "alesia",
+          name: "Bataille d’Alésia",
+          date: { year: -52 },
+          description: "César assiège Vercingétorix, qui se rend.",
+        },
+        {
+          id: "vesuvius",
+          name: "Éruption du Vésuve",
+          date: { year: 79 },
+          description: "Le volcan ensevelit Pompéi sous ses cendres.",
+        },
       ],
     },
     {
       id: "modern",
       title: "Époque contemporaine",
       events: [
-        { id: "bastille", name: "Prise de la Bastille", date: { year: 1789 } },
-        { id: "waterloo", name: "Bataille de Waterloo", date: { year: 1815 } },
-        { id: "moon", name: "Premiers pas sur la Lune", date: { year: 1969 } },
+        {
+          id: "bastille",
+          name: "Prise de la Bastille",
+          date: { year: 1789 },
+          description: "Le peuple de Paris prend la prison royale.",
+        },
+        {
+          id: "waterloo",
+          name: "Bataille de Waterloo",
+          date: { year: 1815 },
+          description: "La dernière défaite de Napoléon.",
+        },
+        {
+          id: "moon",
+          name: "Premiers pas sur la Lune",
+          date: { year: 1969 },
+          description: "Neil Armstrong marche sur la Lune.",
+        },
       ],
     },
   ],
@@ -141,6 +171,25 @@ test("History is listed, in Lessons by period, and its first Session introduces 
     heading: "Nouvel événement",
     fact: { _tag: "Text", text: "XXVIe siècle av. J.-C." },
     subject: { _tag: "Text", text: "Construction de la pyramide de Khéops" },
+    description: expect.stringContaining("Khéops"),
+  });
+});
+
+test("a History Introduction carries its event's Description", async () => {
+  const introduction = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId, lessonId: "ancient" },
+        });
+        return started.exercise.introductions[0];
+      }),
+    { courses: catalogue },
+  );
+
+  expect(introduction).toMatchObject({
+    conceptId: "history/pyramid",
+    description: "Le tombeau du pharaon Khéops, la plus grande des pyramides d’Égypte.",
   });
 });
 

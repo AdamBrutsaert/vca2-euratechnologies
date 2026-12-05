@@ -105,6 +105,7 @@ export const historyCourse = (content: History): CourseShape => {
     // Each event is its own subject.
     subject: (id) => id,
     introduction: (id) => introduction(eventOf(id)),
+    description: (id) => eventOf(id).description,
     exerciseTemplates: (id) => exerciseTemplates(eventOf(id)),
   };
 };

@@ -1,4 +1,10 @@
-import { type Answer, type Exercise, type Face, recallGames } from "@vca2/contracts";
+import {
+  type Answer,
+  type Exercise,
+  type Face,
+  type Introduction,
+  recallGames,
+} from "@vca2/contracts";
 import { Duration, Effect, Random } from "effect";
 import type { CourseLesson, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
@@ -286,6 +292,14 @@ const planSlots = Effect.fn("planSlots")(function* (
   return planned;
 });
 
+/** The Concept's Introduction, with its Description when the Course gives one. */
+const introductionOf = (course: CourseShape, conceptId: string): Introduction => {
+  const introduction = course.introduction(conceptId);
+  return course.description === undefined
+    ? introduction
+    : { ...introduction, description: course.description(conceptId) };
+};
+
 const planExercise = Effect.fn("planExercise")(function* (
   course: CourseShape,
   tuning: TuningShape,
@@ -304,7 +318,7 @@ const planExercise = Effect.fn("planExercise")(function* (
   const exercise = {
     id: exerciseId,
     review: slot.review,
-    introductions: slot.introduce ? [course.introduction(slot.conceptId)] : [],
+    introductions: slot.introduce ? [introductionOf(course, slot.conceptId)] : [],
   };
   switch (template.game) {
     case "MultipleChoice":

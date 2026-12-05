@@ -39,6 +39,11 @@ export const Introduction = Schema.Struct({
    * flag beside its capital. Absent when the Fact is that picture already.
    */
   context: Schema.optionalKey(Face),
+  /**
+   * A sentence or two that gives the Concept meaning, shown under the Fact.
+   * Absent while some Courses don't give their Descriptions yet.
+   */
+  description: Schema.optionalKey(Schema.String),
 });
 export type Introduction = typeof Introduction.Type;
 
