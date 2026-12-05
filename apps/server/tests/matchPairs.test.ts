@@ -4,6 +4,7 @@ import { expect, test } from "vite-plus/test";
 import {
   answerExercise,
   conceptOf,
+  descriptionOf,
   type Client,
   playSession,
   runScenario,
@@ -67,6 +68,17 @@ test("a pairing log scores +1 for each Concept paired right first time and -1 fo
       answered.feedback.masteryChanges.map(({ conceptId, mastery }) => [conceptId, mastery]),
     ),
   ).toEqual({ "FR/flag": 1, "DE/flag": 3, "BE/flag": 1, "CH/flag": 3 });
+});
+
+test("a wrong match pairs answer carries the Descriptions of the wrong pairs only", async () => {
+  const { answered } = await runScenario(pairWithTwoMistakes, scenario);
+
+  expect(answered.feedback.descriptions).toEqual(
+    ["FR/flag", "BE/flag"].map((conceptId) => ({
+      conceptId,
+      description: descriptionOf(conceptId),
+    })),
+  );
 });
 
 test("only the mismatched Concepts come back as Retries", async () => {
