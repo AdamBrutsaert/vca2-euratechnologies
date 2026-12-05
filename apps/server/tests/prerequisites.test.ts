@@ -13,6 +13,7 @@ import {
   flagOf,
   playSession,
   runScenario,
+  signInAs,
 } from "./harness.ts";
 
 const startIn = (client: Parameters<Parameters<typeof runScenario>[0]>[0], lessonId: string) =>
@@ -185,6 +186,58 @@ test("a Weak spots Session whose only In progress Concepts are in Locked Lessons
   );
 
   expect(error).toMatchObject({ _tag: "NothingInProgress" });
+});
+
+/** The Account's Lesson path, after signing in on the laptop then on the phone. */
+const pathAfterSigningInOnBoth = (scenario: Parameters<typeof runScenario>[1]) =>
+  runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        yield* signInAs("ada");
+        const read = (learnerId: string) =>
+          client.progress.course({ params: { learnerId, courseId: fixtureCourseId }, query: {} });
+        yield* read("laptop"); // The Account takes over the laptop's progress.
+        const merged = yield* read("phone");
+        const again = yield* read("phone");
+        return { merged: pathOf(merged), again: pathOf(again) };
+      }),
+    scenario,
+  );
+
+test("signing in on a second device keeps the Lessons Completed on either device", async () => {
+  const { merged, again } = await pathAfterSigningInOnBoth({
+    mastery: {
+      laptop: [{ conceptId: "FR/flag", mastery: 1 }],
+      phone: [{ conceptId: "FR/flag", mastery: 1 }],
+    },
+    // Seeded as is: Completed records are kept, whatever the Mastery says now.
+    completed: { laptop: ["west"], phone: ["south"] },
+  });
+
+  expect(merged).toEqual([
+    { lessonId: "west", prerequisites: [], locked: false, completed: true },
+    { lessonId: "south", prerequisites: ["west"], locked: false, completed: true },
+    { lessonId: "americas", prerequisites: ["west", "south"], locked: false, completed: false },
+  ]);
+  expect(again).toEqual(merged);
+});
+
+test("signing in records as Completed a Lesson that only the merged Mastery fully Masters", async () => {
+  const [firstHalf, secondHalf] = [conceptsOf("west").slice(0, 4), conceptsOf("west").slice(4)];
+  const { merged } = await pathAfterSigningInOnBoth({
+    mastery: {
+      laptop: conceptsOf("west").map((conceptId) => ({
+        conceptId,
+        mastery: firstHalf.includes(conceptId) ? 5 : 1,
+      })),
+      phone: secondHalf.map((conceptId) => ({ conceptId, mastery: 5 })),
+    },
+  });
+
+  expect(merged.slice(0, 2)).toEqual([
+    { lessonId: "west", prerequisites: [], locked: false, completed: true },
+    { lessonId: "south", prerequisites: ["west"], locked: false, completed: false },
+  ]);
 });
 
 /** The fixture Course, with West's Prerequisites replaced. */
