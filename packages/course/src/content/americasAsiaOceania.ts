@@ -314,3 +314,42 @@ export const oceania: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const {
+  bichelamar,
+  fidjien,
+  gilbertin,
+  hindiFidjien,
+  hiriMotu,
+  maori,
+  marshallais,
+  nauruan,
+  paluan,
+  samoan,
+  tokPisin,
+  tongien,
+  tuvaluan,
+} = languages;
+
+/**
+ * The official languages of Oceania's countries: those official at national
+ * level, or the de facto national language where none is official de jure
+ * (Australie, anglais in Nouvelle-Zélande). Sign languages and languages
+ * official only in a state, as in Micronesia, are left out.
+ */
+export const oceaniaLanguages: OfficialLanguages = {
+  AU: [anglais],
+  NZ: [anglais, maori],
+  PG: [anglais, tokPisin, hiriMotu],
+  FJ: [anglais, fidjien, hindiFidjien],
+  SB: [anglais],
+  VU: [bichelamar, anglais, français],
+  WS: [samoan, anglais],
+  TO: [tongien, anglais],
+  KI: [anglais, gilbertin],
+  TV: [tuvaluan, anglais],
+  NR: [nauruan, anglais],
+  PW: [paluan, anglais],
+  FM: [anglais],
+  MH: [marshallais, anglais],
+};

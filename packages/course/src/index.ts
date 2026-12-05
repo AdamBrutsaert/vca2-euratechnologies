@@ -18,6 +18,7 @@ import {
   asia,
   asiaLanguages,
   oceania,
+  oceaniaLanguages,
 } from "./content/americasAsiaOceania.ts";
 import { europe, europeLanguages } from "./content/europe.ts";
 
@@ -81,6 +82,7 @@ const officialLanguages: OfficialLanguages = {
   ...asiaLanguages,
   ...middleEastLanguages,
   ...africaLanguages,
+  ...oceaniaLanguages,
 };
 
 const withLanguages = (lesson: Lesson): Lesson => ({
