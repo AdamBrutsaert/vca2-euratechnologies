@@ -1,10 +1,184 @@
-import type { Lesson } from "../index.ts";
+import type { Capital, Country, Lesson } from "../index.ts";
 
-/** The Americas' Lessons, in Course order. Filled in by ticket #12. */
-export const americas: ReadonlyArray<Lesson> = [];
+/** A capital with the other names a Learner may type for it. */
+const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
+  name,
+  alternativeNames,
+});
 
-/** Asia's Lessons, in Course order. Filled in by ticket #12. */
-export const asia: ReadonlyArray<Lesson> = [];
+/**
+ * A country with its capitals, the canonical one first. A capital given as a
+ * plain string has no alternative names.
+ */
+const country = (
+  code: string,
+  name: string,
+  capitals: string | Capital | readonly [Capital, ...Array<Capital>],
+  alternativeNames: ReadonlyArray<string> = [],
+): Country => ({
+  code,
+  name,
+  alternativeNames,
+  capitals:
+    typeof capitals === "string" ? [capital(capitals)] : "name" in capitals ? [capitals] : capitals,
+});
 
-/** Oceania's Lessons, in Course order. Filled in by ticket #12. */
-export const oceania: ReadonlyArray<Lesson> = [];
+/** The Americas' Lessons, in Course order. */
+export const americas: ReadonlyArray<Lesson> = [
+  {
+    id: "north-america",
+    title: "Amérique du Nord",
+    countries: [
+      country("US", "États-Unis", capital("Washington", "Washington DC"), [
+        "USA",
+        "US",
+        "États-Unis d’Amérique",
+      ]),
+      country("CA", "Canada", "Ottawa"),
+      country("MX", "Mexique", capital("Mexico", "Mexico City", "Ciudad de México")),
+    ],
+  },
+  {
+    id: "south-america",
+    title: "Amérique du Sud",
+    countries: [
+      country("BR", "Brésil", capital("Brasilia", "Brasília")),
+      country("AR", "Argentine", "Buenos Aires"),
+      country("CL", "Chili", capital("Santiago", "Santiago du Chili", "Santiago de Chile")),
+      country("PE", "Pérou", "Lima"),
+      country("CO", "Colombie", "Bogota"),
+      country("VE", "Venezuela", "Caracas"),
+      // Sucre is the constitutional capital; La Paz is the seat of government.
+      country("BO", "Bolivie", [capital("Sucre"), capital("La Paz")]),
+      country("EC", "Équateur", "Quito"),
+      country("UY", "Uruguay", "Montevideo"),
+      country("PY", "Paraguay", "Asuncion"),
+      country("GY", "Guyana", "Georgetown"),
+      country("SR", "Suriname", "Paramaribo", ["Surinam"]),
+    ],
+  },
+  {
+    id: "central-america",
+    title: "Amérique centrale",
+    countries: [
+      country("GT", "Guatemala", capital("Guatemala", "Ciudad de Guatemala", "Guatemala City")),
+      country("BZ", "Belize", "Belmopan"),
+      country("HN", "Honduras", "Tegucigalpa"),
+      country("SV", "Salvador", "San Salvador", ["El Salvador"]),
+      country("NI", "Nicaragua", "Managua"),
+      country("CR", "Costa Rica", "San José"),
+      country("PA", "Panama", capital("Panama", "Panama City", "Ciudad de Panamá")),
+    ],
+  },
+  {
+    id: "caribbean",
+    title: "Caraïbes",
+    countries: [
+      country("CU", "Cuba", capital("La Havane", "La Habana")),
+      country("JM", "Jamaïque", "Kingston"),
+      country("HT", "Haïti", "Port-au-Prince"),
+      country("DO", "République dominicaine", capital("Saint-Domingue", "Santo Domingo")),
+      country("BS", "Bahamas", "Nassau"),
+      country("BB", "Barbade", "Bridgetown"),
+      country("TT", "Trinité-et-Tobago", capital("Port-d’Espagne", "Port of Spain")),
+      country("AG", "Antigua-et-Barbuda", "Saint John’s"),
+      country("DM", "Dominique", "Roseau"),
+      country("GD", "Grenade", capital("Saint-Georges", "Saint George’s")),
+      country("KN", "Saint-Christophe-et-Niévès", "Basseterre", [
+        "Saint-Kitts-et-Nevis",
+        "Saint-Kitts-et-Niévès",
+      ]),
+      country("LC", "Sainte-Lucie", "Castries"),
+      country("VC", "Saint-Vincent-et-les-Grenadines", "Kingstown"),
+    ],
+  },
+];
+
+/**
+ * Asia's Lessons, in Course order. Western Asia (Turkey, Iran, the Arabian
+ * Peninsula, the Levant and the Caucasus) is in the Middle East's Lessons.
+ */
+export const asia: ReadonlyArray<Lesson> = [
+  {
+    id: "east-asia",
+    title: "Asie de l’Est",
+    countries: [
+      country("CN", "Chine", capital("Pékin", "Beijing")),
+      country("JP", "Japon", "Tokyo"),
+      country("KR", "Corée du Sud", "Séoul", ["République de Corée"]),
+      country("KP", "Corée du Nord", "Pyongyang", ["République populaire démocratique de Corée"]),
+      country("MN", "Mongolie", capital("Oulan-Bator", "Ulaanbaatar")),
+    ],
+  },
+  {
+    id: "southeast-asia",
+    title: "Asie du Sud-Est",
+    countries: [
+      country("TH", "Thaïlande", "Bangkok"),
+      country("VN", "Vietnam", capital("Hanoï"), ["Viêt Nam"]),
+      country("ID", "Indonésie", "Jakarta"),
+      country("PH", "Philippines", capital("Manille", "Manila")),
+      country("MY", "Malaisie", "Kuala Lumpur"),
+      country("SG", "Singapour", "Singapour"),
+      country("KH", "Cambodge", "Phnom Penh"),
+      country("LA", "Laos", "Vientiane"),
+      country("MM", "Birmanie", capital("Naypyidaw", "Nay Pyi Taw"), ["Myanmar"]),
+      country("BN", "Brunei", "Bandar Seri Begawan"),
+      country("TL", "Timor oriental", "Dili", ["Timor-Leste"]),
+    ],
+  },
+  {
+    id: "south-asia",
+    title: "Asie du Sud",
+    countries: [
+      country("IN", "Inde", "New Delhi"),
+      country("PK", "Pakistan", "Islamabad"),
+      country("BD", "Bangladesh", capital("Dacca", "Dhaka")),
+      // Kotte is the legislative capital; Colombo is the executive and judicial one.
+      country("LK", "Sri Lanka", [
+        capital("Sri Jayawardenapura Kotte", "Kotte", "Sri Jayawardenepura Kotte"),
+        capital("Colombo"),
+      ]),
+      country("NP", "Népal", capital("Katmandou", "Kathmandu")),
+      country("BT", "Bhoutan", capital("Thimphou", "Thimphu")),
+      country("MV", "Maldives", "Malé"),
+      country("AF", "Afghanistan", capital("Kaboul", "Kabul")),
+    ],
+  },
+  {
+    id: "central-asia",
+    title: "Asie centrale",
+    countries: [
+      country("KZ", "Kazakhstan", "Astana"),
+      country("UZ", "Ouzbékistan", capital("Tachkent", "Tashkent")),
+      country("TM", "Turkménistan", capital("Achgabat", "Ashgabat", "Achkhabad")),
+      country("KG", "Kirghizistan", capital("Bichkek", "Bishkek"), ["Kirghizstan", "Kyrgyzstan"]),
+      country("TJ", "Tadjikistan", capital("Douchanbé", "Dushanbe")),
+    ],
+  },
+];
+
+/** Oceania's Lessons, in Course order. */
+export const oceania: ReadonlyArray<Lesson> = [
+  {
+    id: "oceania",
+    title: "Océanie",
+    countries: [
+      country("AU", "Australie", "Canberra"),
+      country("NZ", "Nouvelle-Zélande", "Wellington"),
+      country("PG", "Papouasie-Nouvelle-Guinée", "Port Moresby"),
+      country("FJ", "Fidji", "Suva"),
+      country("SB", "Îles Salomon", "Honiara", ["Salomon"]),
+      country("VU", "Vanuatu", "Port-Vila"),
+      country("WS", "Samoa", "Apia"),
+      country("TO", "Tonga", capital("Nuku’alofa", "Nukualofa")),
+      country("KI", "Kiribati", capital("Tarawa-Sud", "Tarawa", "South Tarawa")),
+      country("TV", "Tuvalu", "Funafuti"),
+      // Nauru has no official capital; Yaren is the seat of government.
+      country("NR", "Nauru", "Yaren"),
+      country("PW", "Palaos", "Ngerulmud", ["Palau"]),
+      country("FM", "Micronésie", "Palikir", ["États fédérés de Micronésie"]),
+      country("MH", "Îles Marshall", "Majuro", ["Marshall"]),
+    ],
+  },
+];
