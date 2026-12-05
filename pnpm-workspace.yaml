@@ -7,6 +7,7 @@ catalogMode: prefer
 
 catalog:
   "@effect/platform-node": ^4.2.0
+  "@effect/ui-kit": https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@main
   "@types/node": ^26
   effect: ^4.2.0
   typescript: ^7.0.2
