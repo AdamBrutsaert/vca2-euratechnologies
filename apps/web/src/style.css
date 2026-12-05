@@ -1683,3 +1683,95 @@ button:disabled {
 .map-confirm-note {
   color: var(--color-text-secondary);
 }
+
+/* ---------------------------------------------------------------------------
+   Account: the entry point on the Course list, and the sign in / up screen
+   --------------------------------------------------------------------------- */
+
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  /* Pushes the mute toggle to the end of the page toolbar. */
+  margin-inline-end: auto;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  max-width: 14rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  font: var(--text-caption);
+  color: var(--color-text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: background-color 150ms ease-out;
+}
+
+.account-button .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.account-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.account-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.account-label {
+  font: var(--text-label);
+}
+
+.account-input {
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  font: var(--text-body);
+  color: inherit;
+}
+
+.account-hint {
+  margin: 0;
+  font: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+
+.account-error {
+  margin: 0;
+  color: var(--color-danger-text);
+}
+
+.account-error:empty {
+  display: none;
+}
+
+.account-switch {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-underline-position: from-font;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .account-button:hover {
+    background: var(--color-bg-subtle);
+  }
+}
