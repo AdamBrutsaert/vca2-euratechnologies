@@ -13,6 +13,10 @@ export const grade = (planned: PlannedExercise, answer: Answer): Graded => {
     }
     case "TypeAnswer":
       return gradeTyped(planned, answer.text);
+    case "PickOnMap": {
+      const correct = solution._tag === "PickOnMap" && answer.countryCode === solution.countryCode;
+      return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
+    }
   }
 };
 

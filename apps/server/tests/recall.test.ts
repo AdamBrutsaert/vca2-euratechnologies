@@ -2,11 +2,11 @@ import { expect, test } from "vite-plus/test";
 import { playSession, read, runScenario } from "./harness.ts";
 
 /** The Recall Games: the Learner produces the answer, with no options shown. */
-const recallGames = ["TypeAnswer"];
+const recallGames = ["TypeAnswer", "PickOnMap"];
 
 test("Recall Games never appear for a Concept below Mastery 2, and do appear from Mastery 2", async () => {
-  const low = ["FR/flag", "DE/capital"];
-  const high = ["BE/flag", "CH/capital"];
+  const low = ["FR/flag", "DE/capital", "IT/location"];
+  const high = ["BE/flag", "CH/capital", "PT/location"];
   const recalled = new Set<string>();
   for (let seed = 0; seed < 8; seed++) {
     const turns = await runScenario((client) => playSession(client, "learner"), {

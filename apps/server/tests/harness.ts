@@ -194,7 +194,9 @@ export const read = (exercise: Exercise): Reading => {
   const { prompt } = game;
   const country = countryOf(prompt);
   const direction: Direction =
-    prompt._tag === "Flag"
+    game._tag === "PickOnMap"
+      ? "name-to-map"
+      : prompt._tag === "Flag"
       ? "flag-to-name"
       : prompt._tag === "Map"
         ? "map-to-name"
@@ -250,6 +252,11 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       const named = fixtureCountries.find((candidate) => candidate.code === country)!;
       const text = direction === "country-to-capital" ? named.capitals[0].name : named.name;
       return { _tag: "TypeAnswer", text: correct ? text : "Atlantide" };
+    }
+    case "PickOnMap": {
+      const { country } = read(exercise);
+      const other = fixtureCountries.find((candidate) => candidate.code !== country)!;
+      return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
     }
   }
 };
