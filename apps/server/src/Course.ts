@@ -37,7 +37,7 @@ type LanguagesFace = Extract<Face, { readonly _tag: "Languages" }>;
  * One way an Exercise can ask about a Concept: in which Game, and from which
  * prompt to which answer. The Session builder fills in the rest, such as the
  * wrong options. A Concept may have several templates with the same key,
- * variants of one question, such as one per official language: the key is
+ * variants of one Exercise, such as one per official language: the key is
  * picked first, then one of its variants.
  */
 export type ExerciseTemplate =
