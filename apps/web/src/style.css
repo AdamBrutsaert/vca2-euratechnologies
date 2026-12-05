@@ -1683,3 +1683,101 @@ button:disabled {
 .map-confirm-note {
   color: var(--color-text-secondary);
 }
+
+/* ==========================================================================
+   Lolo popups: one at a time, over any screen, at the top so they never
+   cover the answer or the Continue button. They never take focus.
+   ========================================================================== */
+
+.lolo-popup-slot {
+  position: fixed;
+  inset-block-start: max(var(--space-2), env(safe-area-inset-top));
+  inset-inline: 0;
+  z-index: 10;
+  width: 100%;
+  max-width: var(--shell-width);
+  margin-inline: auto;
+  padding-inline: var(--space-2);
+  /* The empty slot lets clicks through to the screen below. */
+  pointer-events: none;
+}
+
+.lolo-popup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow:
+    0 0 0 1px var(--color-border-subtle),
+    0 8px 24px oklch(0 0 0 / 0.14);
+  pointer-events: auto;
+}
+
+.lolo-popup > .lolo {
+  flex: none;
+}
+
+.lolo-popup-line {
+  flex: 1;
+  font: var(--text-body);
+  font-weight: 600;
+  text-wrap: pretty;
+}
+
+.lolo-popup[data-moment="wrongRun"] {
+  box-shadow:
+    0 0 0 1px var(--color-danger-border),
+    0 8px 24px oklch(0 0 0 / 0.14);
+}
+
+.lolo-popup[data-moment="perfectSession"],
+.lolo-popup[data-moment="dailyGoalMet"],
+.lolo-popup[data-moment="streakUp"] {
+  box-shadow:
+    0 0 0 1px var(--color-streak),
+    0 8px 24px oklch(0 0 0 / 0.14);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lolo-popup {
+    animation: lolo-popup-in 400ms var(--ease-overshoot) both;
+  }
+
+  /* Lolo bobs in a beat after the card lands. */
+  .lolo-popup > .lolo {
+    animation: lolo-popup-hop 500ms var(--ease-overshoot) 150ms both;
+  }
+
+  /* A dramatic little shudder for a run of mistakes. */
+  .lolo-popup[data-moment="wrongRun"] > .lolo {
+    animation: lolo-popup-shudder 450ms ease-in-out 200ms both;
+  }
+}
+
+@keyframes lolo-popup-in {
+  from {
+    opacity: 0;
+    translate: 0 -1.5rem;
+    scale: 0.92;
+  }
+}
+
+@keyframes lolo-popup-hop {
+  from {
+    translate: 0 0.75rem;
+    scale: 0.6;
+  }
+}
+
+@keyframes lolo-popup-shudder {
+  20%,
+  60% {
+    rotate: -8deg;
+  }
+  40%,
+  80% {
+    rotate: 8deg;
+  }
+}

@@ -20,6 +20,7 @@ import { FaceView, languageList } from "../components/FaceView.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
 import { IntroductionCard } from "./IntroductionCard.ts";
+import { isRightRunMilestone, isWrongRunMilestone, LoloCue } from "../lolo/lines.ts";
 import { MuteToggle, PlaySound, playSound } from "../sound.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
@@ -42,6 +43,10 @@ const Playing = {
   failedToSubmit: Schema.Boolean,
   /** The server lost the previous Session (e.g. on a restart), so this one replaced it. */
   replacedLostSession: Schema.Boolean,
+  /** Right answers in a row so far, for Lolo to cheer a run. */
+  rightInARow: Schema.Int,
+  /** Mistakes in a row so far, for Lolo to comfort the Learner. */
+  wrongInARow: Schema.Int,
 };
 
 export const SessionModel = Schema.TaggedUnion({
@@ -81,6 +86,8 @@ export const SessionEvents = UiSchema.TaggedEnum({
   Finished: { summary: SessionSummary },
   RequestedLeave: {},
   ToggledMute: {},
+  /** A moment Lolo pops up for: a run of right answers or of mistakes. */
+  ReachedLoloMoment: { cue: LoloCue },
 });
 
 export class StartSession extends Command.Service<StartSession>()("session/StartSession", {
@@ -187,6 +194,9 @@ export const SessionNoDeps = Html.component({
         answered: null,
         failedToSubmit: false,
         replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
+        // A replaced Session carries on the run the Learner was on.
+        rightInARow: $.model._tag === "Playing" ? $.model.rightInARow : 0,
+        wrongInARow: $.model._tag === "Playing" ? $.model.wrongInARow : 0,
       });
       return $.set(model).run(focusStepOf(model));
     },
@@ -264,13 +274,31 @@ export const SessionNoDeps = Html.component({
         }),
       );
     },
-    SucceededSubmitAnswer: ($, { answered }) =>
-      $.set(
-        playing($.model, (model) => ({ ...model, answered, progress: answered.next.progress })),
-      ).run(
-        HtmlCommand.focus(ContinueButton, () => Component.noop),
-        ...playSound($.props.muted, answered.feedback.verdict === "correct" ? "right" : "wrong"),
-      ),
+    SucceededSubmitAnswer: ($, { answered }) => {
+      const model = $.model;
+      if (model._tag !== "Playing") return model;
+      const right = answered.feedback.verdict === "correct";
+      const rightInARow = right ? model.rightInARow + 1 : 0;
+      const wrongInARow = right ? 0 : model.wrongInARow + 1;
+      const cue: LoloCue | null =
+        right && isRightRunMilestone(rightInARow)
+          ? { moment: "rightRun", count: rightInARow }
+          : !right && isWrongRunMilestone(wrongInARow)
+            ? { moment: "wrongRun", count: wrongInARow }
+            : null;
+      return $.set({
+        ...model,
+        answered,
+        progress: answered.next.progress,
+        rightInARow,
+        wrongInARow,
+      })
+        .run(
+          HtmlCommand.focus(ContinueButton, () => Component.noop),
+          ...playSound($.props.muted, right ? "right" : "wrong"),
+        )
+        .emit(...(cue === null ? [] : [SessionEvents.ReachedLoloMoment({ cue })]));
+    },
     LostSession: ($) =>
       // Stays on screen, so the notice lands in a live region that is already there.
       $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
