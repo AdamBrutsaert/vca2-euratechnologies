@@ -56,6 +56,10 @@ _Avoid_: Hard game
 An **Exercise** answered wrong and queued again at the end of the same **Session**. It comes back until it is answered correctly, and the **Session** cannot end while any **Retry** is left.
 _Avoid_: Redo, mistake queue
 
+**Run**:
+The number of **Exercises** answered right in a row inside one **Session**, **Retries** included. A wrong answer resets it to zero, and each milestone it reaches earns bonus **XP**. Unlike a **Streak**, it counts answers, not days, and ends with its **Session**.
+_Avoid_: Combo, chain, streak (inside a Session)
+
 **Review**:
 An **Exercise** in a **Session** about a **Concept** that is already **Mastered**, there to check the Learner still remembers it. A **Session** has one **Review** from another **Lesson** of the same **Course** that is not **Locked**, so earlier **Lessons** are not forgotten.
 _Avoid_: Refresher, practice
@@ -101,7 +105,7 @@ _Avoid_: Combo, chain
 ### Rewards
 
 **XP**:
-Points a **Learner** earns by playing: for each **Exercise** answered right the first time, for finishing a **Session**, and for a perfect one. Unlike **Mastery**, it never goes down.
+Points a **Learner** earns by playing: for each **Exercise** answered right the first time, for finishing a **Session**, for a perfect one, and for the milestones of a **Run**. Unlike **Mastery**, it never goes down.
 _Avoid_: Score, points
 
 **Achievement**:
