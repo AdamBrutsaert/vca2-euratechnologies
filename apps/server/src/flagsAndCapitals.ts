@@ -10,6 +10,9 @@ const conceptId = (country: Country, kind: FactKind): string => `${country.code}
 
 const factKinds: ReadonlyArray<FactKind> = ["flag"];
 
+/** How each Fact kind is named after the country, as in "France (drapeau)". */
+const factNames: Record<FactKind, string> = { flag: "drapeau" };
+
 export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape => {
   const facts = new Map<string, { readonly country: Country; readonly kind: FactKind }>();
   const lessons = content.lessons.map((lesson) => ({
@@ -32,6 +35,10 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
 
   return {
     lessons,
+    name: (id) => {
+      const { country, kind } = factOf(id);
+      return `${country.name} (${factNames[kind]})`;
+    },
     introduction: (id) => {
       const { country } = factOf(id);
       return {

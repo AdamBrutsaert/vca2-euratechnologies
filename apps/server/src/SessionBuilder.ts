@@ -33,7 +33,11 @@ export const buildSession = Effect.fn("buildSession")(function* (
   const inCourse = course.lessons.flatMap((lesson) => lesson.conceptIds);
   const seen = new Set(rows.map((row) => row.conceptId));
   const introduced = inCourse.filter((id) => seen.has(id));
-  const toIntroduce = inCourse.filter((id) => !seen.has(id)).slice(0, tuning.newConceptsPerSession);
+  const inProgress = rows.filter((row) => row.mastery < tuning.masteryThreshold).length;
+  const freeSlots = Math.max(0, tuning.inProgressCap - inProgress);
+  const toIntroduce = inCourse
+    .filter((id) => !seen.has(id))
+    .slice(0, Math.min(tuning.newConceptsPerSession, freeSlots));
 
   const planned: Array<PlannedExercise> = [];
   let previous: string | undefined;
