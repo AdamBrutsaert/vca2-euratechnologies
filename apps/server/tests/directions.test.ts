@@ -7,7 +7,12 @@ test("across seeded Sessions, each Fact is asked in both directions", async () =
     const turns = await runScenario((client) => playSession(client, "learner"), {
       seed: String(seed),
       tuning: { newConceptsPerSession: 0 },
-      mastery: { learner: [{ conceptId: "FR/flag", mastery: 1 }, { conceptId: "FR/capital", mastery: 1 }] },
+      mastery: {
+        learner: [
+          { conceptId: "FR/flag", mastery: 1 },
+          { conceptId: "FR/capital", mastery: 1 },
+        ],
+      },
     });
     for (const { exercise } of turns) {
       const { conceptId, direction } = read(exercise);

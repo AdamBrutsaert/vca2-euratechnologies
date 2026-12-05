@@ -107,8 +107,12 @@ export const buildSession = Effect.fn("buildSession")(function* (
     // Wrong options come first from introduced Concepts, then from the same Lesson, then from anywhere.
     const tiers = [
       inCourse.filter((id) => introduced.has(id)),
-      inCourse.filter((id) => !introduced.has(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId)),
-      inCourse.filter((id) => !introduced.has(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId)),
+      inCourse.filter(
+        (id) => !introduced.has(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
+      ),
+      inCourse.filter(
+        (id) => !introduced.has(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
+      ),
     ];
     const candidates: Array<string> = [];
     for (const tier of tiers) candidates.push(...(yield* Random.shuffle(tier)));

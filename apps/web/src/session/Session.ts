@@ -310,11 +310,19 @@ const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: I
       ),
   );
 
+/**
+ * Names a flag option by its number: its country would give the answer away.
+ * The number is shown on the option too, so everyone can refer to it.
+ */
+const flagOptionName = (index: number) => `Drapeau ${index + 1}`;
+
 const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {
   const { game } = model.exercise;
   const feedback = model.answered?.feedback ?? null;
   const solution = feedback?.solution._tag === "MultipleChoice" ? feedback.solution.optionId : null;
+  const solutionIndex = game.options.findIndex((option) => option.id === solution);
   const locked = !canPick(model);
+  const flagOptions = game.options.every((option) => option.face._tag === "Flag");
   return h.div.class("step").children(
     h.div.class("step-body").children(
       h.h1
@@ -328,37 +336,40 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
           game.question,
         ),
       h.div.class("prompt").children(FaceView(h, game.prompt, { flagAlt: "Drapeau à identifier" })),
-      h.ol.class("options").children(
-        ...game.options.map((option, index) => {
-          const isSolution = option.id === solution;
-          const isWrongPick = feedback !== null && option.id === model.picked && !isSolution;
-          return h.li.key(option.id).children(
-            h.button
-              .class("option")
-              .attrs({
-                type: "button",
-                "aria-keyshortcuts": String(index + 1),
-                "data-state": isSolution ? "correct" : isWrongPick ? "wrong" : undefined,
-                "data-picked": option.id === model.picked ? "" : undefined,
-              })
-              .disabled(locked)
-              .on("click", SessionMessage.PickedOption({ optionId: option.id }))
-              .children(
-                h.kbd
-                  .class("option-key")
-                  .attr("aria-hidden", "true")
-                  .children(String(index + 1)),
-                h.span
-                  .class("option-label")
-                  .children(FaceView(h, option.face, { flagAlt: `Option ${index + 1}` })),
-                isSolution && Icon(h, "check"),
-                isSolution && h.span.class("visually-hidden").children("(bonne réponse)"),
-                isWrongPick && Icon(h, "cross"),
-                isWrongPick && h.span.class("visually-hidden").children("(ta réponse)"),
-              ),
-          );
-        }),
-      ),
+      h.ol
+        .class("options")
+        .attr("data-layout", flagOptions ? "flags" : undefined)
+        .children(
+          ...game.options.map((option, index) => {
+            const isSolution = option.id === solution;
+            const isWrongPick = feedback !== null && option.id === model.picked && !isSolution;
+            return h.li.key(option.id).children(
+              h.button
+                .class("option")
+                .attrs({
+                  type: "button",
+                  "aria-keyshortcuts": String(index + 1),
+                  "data-state": isSolution ? "correct" : isWrongPick ? "wrong" : undefined,
+                  "data-picked": option.id === model.picked ? "" : undefined,
+                })
+                .disabled(locked)
+                .on("click", SessionMessage.PickedOption({ optionId: option.id }))
+                .children(
+                  h.kbd
+                    .class("option-key")
+                    .attr("aria-hidden", "true")
+                    .children(String(index + 1)),
+                  h.span
+                    .class("option-label")
+                    .children(FaceView(h, option.face, { flagAlt: flagOptionName(index) })),
+                  isSolution && Icon(h, "check"),
+                  isSolution && h.span.class("visually-hidden").children("(bonne réponse)"),
+                  isWrongPick && Icon(h, "cross"),
+                  isWrongPick && h.span.class("visually-hidden").children("(ta réponse)"),
+                ),
+            );
+          }),
+        ),
     ),
     // Rendered before it has text, so screen readers announce what lands in it.
     h.div
@@ -378,10 +389,15 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
                 ),
             feedback !== null &&
               feedback.verdict === "wrong" &&
-              feedback.correctAnswer._tag === "Text" &&
               h.p
                 .class("feedback-detail")
-                .children(`Réponse\u00a0: ${feedback.correctAnswer.text}`),
+                .children(
+                  `Réponse\u00a0: ${
+                    feedback.correctAnswer._tag === "Text"
+                      ? feedback.correctAnswer.text
+                      : flagOptionName(solutionIndex).toLowerCase()
+                  }`,
+                ),
             ...(feedback?.masteryChanges ?? []).map(
               (change) =>
                 change.became !== null &&

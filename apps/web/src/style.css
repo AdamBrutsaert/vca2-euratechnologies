@@ -358,9 +358,27 @@ button:disabled {
   text-align: center;
 }
 
+/* A Fact shown as text, such as a capital: the largest thing on the card. */
+.introduction > .face-text {
+  font: var(--text-title);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Under a text Fact, the country reads as its caption. */
+.introduction > .face-text + .introduction-subject {
+  color: var(--color-text-secondary);
+}
+
 .prompt {
   display: grid;
   justify-items: center;
+}
+
+.prompt .face-text {
+  font: var(--text-display);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* Short enough that the options and the feedback fit on a phone screen. */
@@ -400,24 +418,51 @@ button:disabled {
   overflow-wrap: break-word;
 }
 
-/* The number key hint only helps with a keyboard and a fine pointer. */
+/* The number key hint only helps with a keyboard and a fine pointer… */
 .option-key {
   display: none;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .option-key {
     display: inline-grid;
-    place-items: center;
-    flex: none;
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-sm);
-    font: var(--text-caption);
-    font-variant-numeric: tabular-nums;
-    color: var(--color-text-secondary);
   }
+}
+
+/* Four flags in a 2 × 2 grid: two to a row still leaves each flag wide enough at 320px. */
+.options[data-layout="flags"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.options[data-layout="flags"] .option {
+  position: relative;
+  height: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+/* …but it also names a flag ("Drapeau 2"), so there it shows on touch screens too. */
+.options[data-layout="flags"] .option-key {
+  display: inline-grid;
+  align-self: start;
+}
+
+/* Beside the number, so the verdict icon doesn't push the flag down. */
+.options[data-layout="flags"] .option > .icon {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
 }
 
 .option[data-picked] {

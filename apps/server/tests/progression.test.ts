@@ -35,7 +35,10 @@ test("flag and capital Concepts are introduced in Course order, each with its ow
   const turns = await runScenario((client) => playSession(client, "learner"), {
     mastery: {
       // Mastered, so they don't take In-progress slots.
-      learner: [...inProgress(["FR", "DE", "BE", "CH"], 5), ...inProgress(["FR", "BE", "CH"], 5, "capital")],
+      learner: [
+        ...inProgress(["FR", "DE", "BE", "CH"], 5),
+        ...inProgress(["FR", "BE", "CH"], 5, "capital"),
+      ],
     },
   });
 

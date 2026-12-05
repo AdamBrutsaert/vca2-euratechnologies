@@ -141,7 +141,11 @@ export const countryOf = (face: Face): string => {
 export const lessonOf = (code: string): string =>
   fixtureCourse.lessons.find((lesson) => lesson.countries.some((c) => c.code === code))!.id;
 
-export type Direction = "flag-to-name" | "name-to-flag" | "country-to-capital" | "capital-to-country";
+export type Direction =
+  | "flag-to-name"
+  | "name-to-flag"
+  | "country-to-capital"
+  | "capital-to-country";
 
 /** What an Exercise asks, read the way a Learner who knows the fixture Course would. */
 export interface Reading {
