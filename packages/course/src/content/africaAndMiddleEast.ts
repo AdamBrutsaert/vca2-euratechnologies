@@ -1,4 +1,5 @@
-import type { Capital, Country, Lesson } from "../index.ts";
+import type { Capital, CountryDraft, LessonDraft, OfficialLanguages } from "../index.ts";
+import { languages } from "./languages.ts";
 
 /** A capital, with the other names a Learner may type for it. */
 const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
@@ -12,7 +13,7 @@ const country = (
   name: string,
   capitals: string | readonly [Capital, ...Array<Capital>],
   alternativeNames: ReadonlyArray<string> = [],
-): Country => ({
+): CountryDraft => ({
   code,
   name,
   alternativeNames,
@@ -25,7 +26,7 @@ const country = (
  * Jerusalem's status is disputed: Israel's capital is given as Jérusalem and
  * Palestine's as Jérusalem-Est, with Ramallah, its seat of government.
  */
-export const middleEast: ReadonlyArray<Lesson> = [
+export const middleEast: ReadonlyArray<LessonDraft> = [
   {
     id: "arabian-peninsula",
     title: "Péninsule arabique",
@@ -75,8 +76,38 @@ export const middleEast: ReadonlyArray<Lesson> = [
   },
 ];
 
+const { arabe, arménien, azéri, géorgien, grec, hébreu, kurde, persan, turc } = languages;
+
+/**
+ * The official languages of the Middle East's countries: those official at
+ * national level. Languages official only in a region, such as Abkhaz in
+ * Georgia, are left out.
+ */
+export const middleEastLanguages: OfficialLanguages = {
+  SA: [arabe],
+  AE: [arabe],
+  QA: [arabe],
+  KW: [arabe],
+  OM: [arabe],
+  BH: [arabe],
+  YE: [arabe],
+  TR: [turc],
+  // Arabic has had a "special status", no longer official, since 2018.
+  IL: [hébreu],
+  PS: [arabe],
+  LB: [arabe],
+  JO: [arabe],
+  SY: [arabe],
+  IQ: [arabe, kurde],
+  IR: [persan],
+  CY: [grec, turc],
+  GE: [géorgien],
+  AM: [arménien],
+  AZ: [azéri],
+};
+
 /** Africa's Lessons, in Course order. */
-export const africa: ReadonlyArray<Lesson> = [
+export const africa: ReadonlyArray<LessonDraft> = [
   {
     id: "north-africa",
     title: "Afrique du Nord",
@@ -192,3 +223,122 @@ export const africa: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const {
+  afrikaans,
+  amazighe,
+  amharique,
+  anglais,
+  bambara,
+  comorien,
+  créoleSeychellois,
+  dioula,
+  espagnol,
+  français,
+  haoussa,
+  kinyarwanda,
+  kirundi,
+  malgache,
+  mooré,
+  ndébéléDuNord,
+  ndébéléDuSud,
+  peul,
+  portugais,
+  sango,
+  shona,
+  somali,
+  sotho,
+  sothoDuNord,
+  swahili,
+  swati,
+  tigrinya,
+  tsonga,
+  tswana,
+  venda,
+  xhosa,
+  zoulou,
+} = languages;
+
+/**
+ * The official languages of Africa's countries: those official at national
+ * level, or the de facto national language where none is official de jure
+ * (Érythrée, Maurice). National languages that are not official, such as
+ * Wolof in Senegal or Chichewa in Malawi, and sign languages are left out.
+ */
+export const africaLanguages: OfficialLanguages = {
+  MA: [arabe, amazighe],
+  EG: [arabe],
+  DZ: [arabe, amazighe],
+  TN: [arabe],
+  LY: [arabe],
+  SD: [arabe, anglais],
+  SN: [français],
+  CI: [français],
+  // Since 2023 the national languages are official and French a working
+  // language; only the most spoken of the 13 is listed.
+  ML: [bambara],
+  NG: [anglais],
+  GH: [anglais],
+  // Since 2023 the national languages are official and French a working
+  // language; only the most spoken ones are listed.
+  BF: [mooré, dioula, peul],
+  // Since 2025 Hausa is the national language, French and English working languages.
+  NE: [haoussa],
+  BJ: [français],
+  TG: [français],
+  GN: [français],
+  MR: [arabe],
+  CV: [portugais],
+  GM: [anglais],
+  GW: [portugais],
+  SL: [anglais],
+  LR: [anglais],
+  ZA: [
+    zoulou,
+    xhosa,
+    afrikaans,
+    anglais,
+    sothoDuNord,
+    tswana,
+    sotho,
+    tsonga,
+    swati,
+    venda,
+    ndébéléDuSud,
+  ],
+  MZ: [portugais],
+  AO: [portugais],
+  NA: [anglais],
+  BW: [anglais],
+  // The Constitution names 16 official languages; only the most spoken are listed.
+  ZW: [anglais, shona, ndébéléDuNord],
+  ZM: [anglais],
+  MW: [anglais],
+  SZ: [swati, anglais],
+  LS: [sotho, anglais],
+  KE: [swahili, anglais],
+  // Ethiopia's other federal working languages since 2020 are left out.
+  ET: [amharique],
+  TZ: [swahili, anglais],
+  UG: [anglais, swahili],
+  RW: [kinyarwanda, français, anglais, swahili],
+  BI: [kirundi, français, anglais],
+  SO: [somali, arabe],
+  DJ: [français, arabe],
+  // No official language: Tigrinya, Arabic and English are the working languages.
+  ER: [tigrinya, arabe, anglais],
+  SS: [anglais],
+  CM: [français, anglais],
+  CD: [français],
+  CG: [français],
+  GA: [français],
+  TD: [français, arabe],
+  CF: [sango, français],
+  GQ: [espagnol, français, portugais],
+  ST: [portugais],
+  MG: [malgache, français],
+  // No official language: English and French are used in Parliament.
+  MU: [anglais, français],
+  SC: [créoleSeychellois, anglais, français],
+  KM: [comorien, arabe, français],
+};

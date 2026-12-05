@@ -1,4 +1,4 @@
-import type { Capital, Country, Lesson, OfficialLanguages } from "../index.ts";
+import type { Capital, CountryDraft, LessonDraft, OfficialLanguages } from "../index.ts";
 import { languages } from "./languages.ts";
 
 const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
@@ -11,14 +11,14 @@ const country = (
   name: string,
   capitals: readonly [Capital, ...Array<Capital>],
   alternativeNames: ReadonlyArray<string> = [],
-): Country => ({ code, name, alternativeNames, capitals });
+): CountryDraft => ({ code, name, alternativeNames, capitals });
 
 /**
  * Europe's Lessons, in Course order: the countries of the UN geoscheme's
  * Europe (M49), so Cyprus, Turkey and the Caucasus are left to Asia.
  * Names and capitals follow the French official short forms.
  */
-export const europe: ReadonlyArray<Lesson> = [
+export const europe: ReadonlyArray<LessonDraft> = [
   {
     id: "western-europe",
     title: "Europe de l’Ouest",
