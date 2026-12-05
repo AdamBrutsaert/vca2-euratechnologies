@@ -3721,11 +3721,11 @@ button.lesson-badge {
     column-gap: var(--space-6);
   }
 
-  .page-intro > :not(.lolo) {
+  .page-intro > :not(.lolo, .lolo-scene) {
     grid-column: 2;
   }
 
-  .page-intro > .lolo {
+  .page-intro > :is(.lolo, .lolo-scene) {
     grid-row: 1 / span 3;
   }
 

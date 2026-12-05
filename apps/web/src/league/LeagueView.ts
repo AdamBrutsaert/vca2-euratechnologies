@@ -7,6 +7,7 @@ import {
   type LeagueWeekResult,
 } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { LoloScene } from "../components/LoloScene.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 
 /** Each Division as the Learner reads it. */
@@ -172,7 +173,7 @@ export const LeagueView = <M>(
         .class("league-empty")
         .children(
           league.lastWeek !== undefined && LastWeekView(h, league.lastWeek),
-          league.lastWeek === undefined && Lolo(h, { expression: "thinking" }),
+          league.lastWeek === undefined && LoloScene(h, { scene: "league-not-started" }),
           h.p.class("league-week").children(weekLine(league.division, league.weekEndsAt)),
           h.p
             .class("lead")

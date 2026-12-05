@@ -2,7 +2,8 @@ import { Html } from "@effect/ui/html";
 import { AchievementsUnlockedView } from "../achievements/AchievementsView.ts";
 import type { ConceptName, LessonName, SessionSummary, TipId } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
-import { Lolo, type LoloExpression } from "../components/Lolo.ts";
+import { Lolo } from "../components/Lolo.ts";
+import { LoloScene } from "../components/LoloScene.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
 import { CourseMeterView } from "../progress/CourseProgressView.ts";
 import { plural } from "../progress/lessons.ts";
@@ -75,14 +76,11 @@ const LessonList = <M>(
         ),
     );
 
-/** How Lolo takes the Session: the better the first tries, the happier. */
-const loloFor = (summary: SessionSummary): LoloExpression => {
-  const { accuracy } = summary.firstTry;
-  if (accuracy === 100 || summary.dailyGoalJustMet) return "celebrating";
-  if (accuracy >= 70) return "happy";
-  if (accuracy >= 40) return "thinking";
-  return "sad";
-};
+/** Lolo at the end of a Session: confetti for a perfect one, proud of any other. */
+const SummaryLolo = <M>(h: Html.H<M>, summary: SessionSummary) =>
+  summary.firstTry.accuracy === 100
+    ? LoloScene(h, { scene: "perfect-session" })
+    : Lolo(h, { expression: "proud" });
 
 /**
  * The end of a Session: the Daily goal (celebrated when this Session met it),
@@ -97,7 +95,7 @@ export const SummaryView = <M>(
 ) => {
   const { correct, total, accuracy } = summary.firstTry;
   return h.div.class("summary-body").children(
-    Lolo(h, { expression: loloFor(summary) }),
+    SummaryLolo(h, summary),
     h.h1.ref(title).class("title").attr("tabindex", "-1").children("Session terminée"),
     summary.dailyGoalJustMet
       ? DailyGoalMetView(h, summary.courseProgress.dailyGoal).attrs(tipAnchor("streak"))

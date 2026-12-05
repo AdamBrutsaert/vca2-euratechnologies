@@ -27,6 +27,7 @@ import { MuteToggle, PlaySound, playSound } from "../sound.ts";
 import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { MatchPairs } from "./MatchPairs.ts";
+import { LoloScene } from "../components/LoloScene.ts";
 import { MasteredBurst, masteredBurstDuration, masteredNames } from "./MasteredBurst.ts";
 import { PickOnMap } from "./PickOnMap.ts";
 import { milestonePitch, RunMeter } from "./RunMeter.ts";
@@ -67,6 +68,8 @@ export const SessionModel = Schema.TaggedUnion({
   FailedToStart: {},
   /** The Lesson is Locked (a stale page or a link): there is nothing to retry. */
   LessonLocked: {},
+  /** Weak spots with nothing In progress (a stale page): a win, not an error. */
+  NothingToPractise: {},
   Playing,
 });
 export type SessionModel = typeof SessionModel.Type;
@@ -87,6 +90,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   SucceededStartSession: { started: StartedSession },
   FailedStartSession: {},
   FoundLessonLocked: {},
+  FoundNothingToPractise: {},
   ClickedRetryStart: {},
   ClickedContinueIntroduction: {},
   PickedOption: { optionId: Schema.String },
@@ -144,7 +148,9 @@ export class StartSession extends Command.Service<StartSession>()("session/Start
               onFailure: (error) =>
                 error._tag === "LessonLocked"
                   ? SessionMessage.FoundLessonLocked()
-                  : SessionMessage.FailedStartSession(),
+                  : error._tag === "NothingInProgress"
+                    ? SessionMessage.FoundNothingToPractise()
+                    : SessionMessage.FailedStartSession(),
             }),
           );
     }),
@@ -270,6 +276,8 @@ export const SessionNoDeps = Html.component({
     },
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
     FoundLessonLocked: ($) => $.set(SessionModel.cases.LessonLocked.make({})).run(focusStep),
+    FoundNothingToPractise: ($) =>
+      $.set(SessionModel.cases.NothingToPractise.make({})).run(focusStep),
     ClickedRetryStart: ($) =>
       $.set(SessionModel.cases.Starting.make({})).run(
         StartSession.make({
@@ -518,6 +526,31 @@ export const SessionNoDeps = Html.component({
               .children("Revenir à l’accueil"),
           ),
         );
+      case "NothingToPractise":
+        return h.div
+          .class("screen screen-centered")
+          .children(
+            LoloScene(h, { scene: "nothing-to-practise" }),
+            h.h1
+              .ref(StepHeading)
+              .class("title")
+              .attr("tabindex", "-1")
+              .children("Rien à réviser\u202f!"),
+            h.p
+              .class("lead")
+              .children(
+                "Tes points faibles sont tous rattrapés. Lolo en profite pour faire la planche.",
+              ),
+            h.div
+              .class("actions")
+              .children(
+                h.button
+                  .class("button button-primary")
+                  .attr("type", "button")
+                  .on("click", SessionMessage.ClickedLeave())
+                  .children("Revenir à l’accueil"),
+              ),
+          );
       case "Playing": {
         const introduction = currentIntroduction(model);
         return h.div.class("screen session").children(

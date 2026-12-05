@@ -20,6 +20,7 @@ import { Account, AccountState, loadAccount, ResetLink } from "./account/Account
 import { CourseListView } from "./courses/CourseListView.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
+import { greetingScene, LoloScene } from "./components/LoloScene.ts";
 import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloPopup.ts";
 import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
@@ -885,14 +886,11 @@ export const AppNoDeps = Html.component({
                 ...PageButtons(h, model.muted),
               ),
             h.div.class("page-intro").children(
-              Lolo(h, {
-                expression:
-                  model.courses._tag === "Loading"
-                    ? "thinking"
-                    : model.courses._tag === "FailedToLoad"
-                      ? "shocked"
-                      : "happy",
-              }),
+              model.courses._tag === "Loaded"
+                ? LoloScene(h, { scene: greetingScene(model.dailyGoal), size: "large" })
+                : Lolo(h, {
+                    expression: model.courses._tag === "Loading" ? "thinking" : "shocked",
+                  }),
               h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Curio"),
               h.p
                 .class("lead")
@@ -954,6 +952,7 @@ export const AppNoDeps = Html.component({
                     : model.courseProgress._tag === "FailedToLoad"
                       ? "shocked"
                       : "happy",
+                prop: model.course.icon,
               }),
               h.h1
                 .ref(ScreenTitle)
@@ -1012,16 +1011,17 @@ export const AppNoDeps = Html.component({
               .class("page-toolbar")
               .children(BackLink(h, model), MuteToggle(h, model.muted, AppMessage.ToggledMute())),
             h.div.class("page-intro").children(
-              Lolo(h, {
-                expression:
-                  model.achievements._tag === "Loading"
-                    ? "thinking"
-                    : model.achievements._tag === "FailedToLoad"
-                      ? "shocked"
-                      : model.achievements.achievements.some(({ unlocked }) => unlocked)
-                        ? "celebrating"
-                        : "happy",
-              }),
+              model.achievements._tag === "Loaded" &&
+                !model.achievements.achievements.some(({ unlocked }) => unlocked)
+                ? LoloScene(h, { scene: "no-achievements" })
+                : Lolo(h, {
+                    expression:
+                      model.achievements._tag === "Loading"
+                        ? "thinking"
+                        : model.achievements._tag === "FailedToLoad"
+                          ? "shocked"
+                          : "celebrating",
+                  }),
               h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Mes succès"),
               h.div
                 .class("course-progress-status")
@@ -1035,6 +1035,11 @@ export const AppNoDeps = Html.component({
                       .children("Tes succès n’ont pas pu être chargés. Vérifie ta connexion."),
                   model.achievements._tag === "Loaded" &&
                     h.p.class("lead").children(unlockedCount(model.achievements.achievements)),
+                  model.achievements._tag === "Loaded" &&
+                    !model.achievements.achievements.some(({ unlocked }) => unlocked) &&
+                    h.p.children(
+                      "Termine une session pour décrocher ton premier succès. Lolo a déjà préparé le socle.",
+                    ),
                 ),
             ),
             model.achievements._tag === "Loaded" &&
