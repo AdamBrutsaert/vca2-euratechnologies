@@ -161,6 +161,10 @@ export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
 export type SessionKind = typeof SessionKind.Type;
 
 export const StartSessionRequest = Schema.Struct({
+  /**
+   * The device's Learner ID. Whose progress is played is the signed-in
+   * Account's, if any (see {@link LearnerBelongsToAccount}); else this one's.
+   */
   learnerId: Schema.String,
   /** The Course to play: a Course ID from the Course list. */
   courseId: Schema.String,
@@ -285,12 +289,22 @@ export class CourseNotFound extends Schema.TaggedError<CourseNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+/**
+ * This Learner ID's progress belongs to an Account: it can only be reached by
+ * signing in to that Account. The device should make itself a new Learner ID.
+ */
+export class LearnerBelongsToAccount extends Schema.TaggedError<LearnerBelongsToAccount>()(
+  "LearnerBelongsToAccount",
+  { learnerId: Schema.String },
+  { httpApiStatus: 403 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
-      error: [CourseNotFound, NothingInProgress],
+      error: [CourseNotFound, NothingInProgress, LearnerBelongsToAccount],
     }),
   )
   .add(
@@ -304,11 +318,15 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   .prefix("/sessions");
 
 export const ProgressGroup = HttpApiGroup.make("progress").add(
+  /**
+   * `learnerId` is the device's Learner ID: when signed in, the progress read
+   * is the Account's, whichever device asks.
+   */
   HttpApiEndpoint.get("course", "/learners/:learnerId/courses/:courseId/progress", {
     params: { learnerId: Schema.String, courseId: Schema.String },
     query: { timeZone: Schema.optionalKey(TimeZone) },
     success: CourseProgress,
-    error: CourseNotFound,
+    error: [CourseNotFound, LearnerBelongsToAccount],
   }),
 );
 

@@ -3,6 +3,7 @@ import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
+import { CurrentLearner } from "./CurrentLearner.ts";
 import { today } from "./DailyGoal.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
@@ -12,20 +13,23 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs the Courses, a Progress store and a Session store. */
+/** Needs the Courses, a Progress store, a Session store and the current Learner. */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",
   Effect.fn(function* (handlers) {
     const runner = yield* SessionRunner;
+    const current = yield* CurrentLearner;
     return handlers
       .handle("start", ({ payload }) =>
-        runner.start({
-          learnerId: payload.learnerId,
-          courseId: payload.courseId,
-          kind: payload.kind ?? "Regular",
-          timeZone: timeZoneOf(payload.timeZone),
-        }),
+        Effect.flatMap(current.resolve(payload.learnerId), ({ learnerId }) =>
+          runner.start({
+            learnerId,
+            courseId: payload.courseId,
+            kind: payload.kind ?? "Regular",
+            timeZone: timeZoneOf(payload.timeZone),
+          }),
+        ),
       )
       .handle("answer", ({ params, payload }) =>
         runner.answer(
@@ -38,18 +42,20 @@ export const SessionsLive = HttpApiBuilder.group(
   }),
 ).pipe(Layer.provide(SessionRunner.layer));
 
-/** Needs the Courses and a Progress store. */
+/** Needs the Courses, a Progress store and the current Learner. */
 export const ProgressLive = HttpApiBuilder.group(
   Api,
   "progress",
   Effect.fn(function* (handlers) {
     const courses = yield* Courses;
     const store = yield* ProgressStore;
+    const current = yield* CurrentLearner;
     return handlers.handle("course", ({ params, query }) =>
       Effect.gen(function* () {
         const course = yield* courses.get(params.courseId);
+        const { learnerId } = yield* current.resolve(params.learnerId);
         const date = yield* today(timeZoneOf(query.timeZone));
-        return yield* progressOn(course, store, params.learnerId, date);
+        return yield* progressOn(course, store, learnerId, date);
       }),
     );
   }),
