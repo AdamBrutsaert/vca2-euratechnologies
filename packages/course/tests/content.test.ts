@@ -60,12 +60,17 @@ describe("the Flags & capitals Course", () => {
 
 describe("official languages", () => {
   it("gives every country its official languages, each with a French name", () => {
-    // Four Facts per country, languages included: 195 countries make 780 Concepts.
     for (const { code, languages } of countries) {
+      expect(languages.length, code).toBeGreaterThan(0);
       for (const language of languages) {
         expect(language.name, code).toMatch(/^\p{Ll}[\p{L} -]*$/u);
       }
     }
+  });
+
+  it("makes the Course 780 Concepts: a flag, a capital, a location and languages per country", () => {
+    const withAllFourFacts = countries.filter((country) => country.languages.length > 0);
+    expect(withAllFourFacts.length * 4).toBe(780);
   });
 
   it("lists every language official at national level, and only those", () => {
