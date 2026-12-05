@@ -58,6 +58,15 @@ export const Game = Schema.TaggedUnion({
     question: Schema.String,
     prompt: Face,
   },
+  /**
+   * A Recall Game: the Learner taps the country named in the prompt on the
+   * world map, which comes from the Course package.
+   */
+  PickOnMap: {
+    /** The instruction, e.g. "Où se trouve ce pays ?". */
+    question: Schema.String,
+    prompt: Face,
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -81,6 +90,8 @@ export const Answer = Schema.TaggedUnion({
   /** Every pairing tried, in order. */
   MatchPairs: { attempts: Schema.Array(PairingAttempt) },
   TypeAnswer: { text: Schema.String },
+  /** The ISO code of the country tapped on the map. */
+  PickOnMap: { countryCode: Schema.String },
 });
 export type Answer = typeof Answer.Type;
 

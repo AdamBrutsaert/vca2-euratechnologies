@@ -15,6 +15,7 @@
   --gray-100: oklch(0.955 0.006 250);
   --gray-200: oklch(0.915 0.008 250);
   --gray-300: oklch(0.86 0.01 250);
+  --gray-400: oklch(0.78 0.012 250);
   --gray-500: oklch(0.6 0.015 250);
   --gray-600: oklch(0.47 0.017 250);
   --gray-900: oklch(0.22 0.018 250);
@@ -53,6 +54,13 @@
   --color-map-land: var(--gray-300);
   --color-map-border: var(--gray-0);
   --color-map-highlight: var(--blue-600);
+  /* Pick on a map, on land: correct 4.6:1, wrong 3.1:1, marker 4.5:1. The
+     correct country also gets a dark outline, so it doesn't rely on hue alone. */
+  --color-map-land-hover: var(--gray-400);
+  --color-map-correct: var(--green-700);
+  --color-map-wrong: var(--red-600);
+  --color-map-outline-strong: var(--gray-900);
+  --color-map-marker: var(--gray-600);
 
   /* Type scale: each role is a size, a line-height and a weight. */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -964,4 +972,161 @@ button:disabled {
       filter: blur(4px);
     }
   }
+}
+
+/* ==========================================================================
+   Pick on a map: a world map to pan, zoom and pick a country on
+   ========================================================================== */
+
+.map-picker {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Tall enough to aim at a country, short enough to leave the controls in view. */
+.map-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(13rem, 42dvh, 28rem);
+  border-radius: var(--radius-md);
+  background: var(--color-map-sea);
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+  /* The map takes drags and pinches itself, instead of the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.map-canvas:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.map-country {
+  fill: var(--color-map-land);
+  stroke: var(--color-map-border);
+  stroke-linejoin: round;
+  cursor: pointer;
+  transition: fill 150ms ease-out;
+}
+
+@media (hover: hover) {
+  .map-country:not([data-state]):hover {
+    fill: var(--color-map-land-hover);
+  }
+}
+
+.map-country[data-state="selected"] {
+  fill: var(--color-map-highlight);
+}
+
+.map-country[data-state="correct"] {
+  fill: var(--color-map-correct);
+  stroke: var(--color-map-outline-strong);
+}
+
+.map-country[data-state="wrong"] {
+  fill: var(--color-map-wrong);
+}
+
+/* A ring around a country too small to tap, which taps as that country. */
+.map-pick-marker {
+  fill: transparent;
+  stroke: var(--color-map-marker);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.map-pick-marker[data-state] {
+  stroke-width: 3px;
+}
+
+.map-pick-marker[data-state="selected"] {
+  stroke: var(--color-map-highlight);
+}
+
+.map-pick-marker[data-state="correct"] {
+  stroke: var(--color-map-correct);
+}
+
+.map-pick-marker[data-state="wrong"] {
+  stroke: var(--color-map-wrong);
+}
+
+.map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.map-toolbar-group {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.map-button {
+  border: 1px solid var(--color-border-control);
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+}
+
+/* At the zoom limit: still focusable, so focus stays put while zooming. */
+.map-button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.map-hint {
+  color: var(--color-text-secondary);
+}
+
+/* Only where there is likely a keyboard; screen readers still get it. */
+@media (hover: none) {
+  .map-hint-keys {
+    display: none;
+  }
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.map-legend li::before {
+  content: "";
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-sm);
+}
+
+.map-legend [data-state="correct"]::before {
+  background: var(--color-map-correct);
+  box-shadow: inset 0 0 0 2px var(--color-map-outline-strong);
+}
+
+.map-legend [data-state="wrong"]::before {
+  background: var(--color-map-wrong);
+}
+
+.map-confirm {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.map-confirm-note {
+  color: var(--color-text-secondary);
 }

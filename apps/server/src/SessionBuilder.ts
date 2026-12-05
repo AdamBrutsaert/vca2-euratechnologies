@@ -28,7 +28,7 @@ export interface MatchedConcept {
  * Recall Games: the Learner produces the answer with no options shown. Every
  * other Game is a Recognition Game.
  */
-const recallGames: ReadonlySet<Game["_tag"]> = new Set(["TypeAnswer"]);
+const recallGames: ReadonlySet<Game["_tag"]> = new Set(["TypeAnswer", "PickOnMap"]);
 
 const pick = <A>(items: ReadonlyArray<A>) =>
   Random.nextIntBetween(0, items.length, { halfOpen: true }).pipe(
@@ -185,6 +185,8 @@ const planExercise = Effect.fn("planExercise")(function* (
       return yield* planMultipleChoice(course, candidates, slot, question, exercise);
     case "TypeAnswer":
       return planTypeAnswer(slot, question, exercise);
+    case "PickOnMap":
+      return planPickOnMap(slot, question, exercise);
     case "MatchPairs":
       return yield* Effect.die("Match pairs is planned by planMatchPairs");
   }
@@ -239,6 +241,23 @@ const planTypeAnswer = (
     correctAnswer: question.answer,
     solution: { _tag: "TypeAnswer", text: shown },
     accepted: question.accepted ?? [shown],
+  };
+};
+
+const planPickOnMap = (
+  { conceptId }: Slot,
+  question: Question,
+  exercise: ExerciseBase,
+): PlannedExercise => {
+  const countryCode = question.answer._tag === "Map" ? question.answer.countryCode : "";
+  return {
+    exercise: {
+      ...exercise,
+      game: { _tag: "PickOnMap", question: question.text, prompt: question.prompt },
+    },
+    conceptId,
+    correctAnswer: question.answer,
+    solution: { _tag: "PickOnMap", countryCode },
   };
 };
 

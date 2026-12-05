@@ -141,6 +141,13 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         prompt: countryName(country),
         answer: map(country),
       },
+      {
+        game: "PickOnMap",
+        key: "name-to-picked-map",
+        text: "Où se trouve ce pays\u202f?",
+        prompt: countryName(country),
+        answer: map(country),
+      },
     ],
   },
 };

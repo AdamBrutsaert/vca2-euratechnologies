@@ -202,17 +202,19 @@ export const read = (exercise: Exercise): Reading => {
   const { prompt } = game;
   const country = countryOf(prompt);
   const direction: Direction =
-    prompt._tag === "Flag"
-      ? "flag-to-name"
-      : prompt._tag === "Map"
-        ? "map-to-name"
-        : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Flag"
-          ? "name-to-flag"
-          : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Map"
-            ? "name-to-map"
-            : fixtureNames.includes(prompt.text)
-              ? "country-to-capital"
-              : "capital-to-country";
+    game._tag === "PickOnMap"
+      ? "name-to-map"
+      : prompt._tag === "Flag"
+        ? "flag-to-name"
+        : prompt._tag === "Map"
+          ? "map-to-name"
+          : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Flag"
+            ? "name-to-flag"
+            : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Map"
+              ? "name-to-map"
+              : fixtureNames.includes(prompt.text)
+                ? "country-to-capital"
+                : "capital-to-country";
   const kind = {
     "flag-to-name": "flag",
     "name-to-flag": "flag",
@@ -274,6 +276,11 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       const named = fixtureCountries.find((candidate) => candidate.code === country)!;
       const text = direction === "country-to-capital" ? named.capitals[0].name : named.name;
       return { _tag: "TypeAnswer", text: correct ? text : "Atlantide" };
+    }
+    case "PickOnMap": {
+      const { country } = read(exercise);
+      const other = fixtureCountries.find((candidate) => candidate.code !== country)!;
+      return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
     }
     case "MatchPairs": {
       const items = Object.values(matchItems(exercise));
