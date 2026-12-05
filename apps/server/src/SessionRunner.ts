@@ -19,13 +19,13 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer } from "effect";
 import { AchievementStore } from "./AchievementStore.ts";
-import { CompletedStore } from "./CompletedStore.ts";
+import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { achievements, earnedBy, listingOf, statsOf } from "./Achievements.ts";
 import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
 import { Leagues } from "./League.ts";
-import { lessonPath, recordCompleted } from "./LessonPath.ts";
+import { recordCompleted, recordCompletedThenLessonStates } from "./LessonStates.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
@@ -72,7 +72,7 @@ export interface SessionRequest {
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
  * grades the answers. Needs the Courses, a Progress store, a Session store,
- * an XP store, an Achievement store, a Completed store, the Leagues and the
+ * an XP store, an Achievement store, a Lesson Completed store, the Leagues and the
  * current Learner.
  */
 export class SessionRunner extends Context.Service<
@@ -100,7 +100,7 @@ export class SessionRunner extends Context.Service<
       const sessions = yield* SessionStore;
       const xpStore = yield* XpStore;
       const achievementStore = yield* AchievementStore;
-      const completedStore = yield* CompletedStore;
+      const completedStore = yield* LessonCompletedStore;
       const leagues = yield* Leagues;
       const currentLearner = yield* CurrentLearner;
 
@@ -243,13 +243,11 @@ export class SessionRunner extends Context.Service<
         }
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
-        const { completed, locked } = yield* lessonPath(
-          completedStore,
+        const { completed, locked } = yield* recordCompletedThenLessonStates(completedStore, {
           course,
           learnerId,
           rows,
-          tuning.masteryThreshold,
-        );
+        });
         if (kind === "Regular" && lesson !== undefined && locked.has(lesson.id)) {
           return yield* new LessonLocked({ courseId: course.id, lessonId: lesson.id });
         }
@@ -342,13 +340,11 @@ export class SessionRunner extends Context.Service<
           masteryChanges.push(yield* applyToMastery(course, learnerId, conceptId, verdict));
         }
         // Recorded for good: a later drop in Mastery keeps the Lesson Completed.
-        yield* recordCompleted(
-          completedStore,
+        yield* recordCompleted(completedStore, {
           course,
           learnerId,
-          yield* store.read(learnerId),
-          tuning.masteryThreshold,
-        );
+          rows: yield* store.read(learnerId),
+        });
         const feedback: Feedback = { ...graded.feedback, masteryChanges };
         const progress = progressOf(session);
         const upcoming = session.queue[0];

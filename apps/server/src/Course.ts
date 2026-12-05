@@ -9,7 +9,7 @@ import { historyInCatalogue } from "./history.ts";
 export interface CourseLesson {
   readonly id: string;
   readonly title: string;
-  /** The Lesson IDs of its Prerequisites, Lessons of the same Course; none means open from the start. */
+  /** As `Lesson.prerequisites` in `@vca2/course`, none when left out. */
   readonly prerequisites: ReadonlyArray<string>;
   readonly conceptIds: ReadonlyArray<string>;
 }

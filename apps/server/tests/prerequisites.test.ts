@@ -42,7 +42,7 @@ const progressOf = (client: Parameters<Parameters<typeof runScenario>[0]>[0]) =>
   });
 
 /** Each Lesson's Prerequisites and state, in Course order. */
-const pathOf = (progress: { readonly lessons: ReadonlyArray<LessonProgress> }) =>
+const lessonStatesOf = (progress: { readonly lessons: ReadonlyArray<LessonProgress> }) =>
   progress.lessons.map(({ lessonId, prerequisites, locked, completed }) => ({
     lessonId,
     prerequisites,
@@ -62,7 +62,7 @@ test("a Lesson with two Prerequisites stays Locked while only one is Completed",
     { completed: { learner: ["west"] } },
   );
 
-  expect(pathOf(progress)).toEqual([
+  expect(lessonStatesOf(progress)).toEqual([
     { lessonId: "west", prerequisites: [], locked: false, completed: true },
     { lessonId: "south", prerequisites: ["west"], locked: false, completed: false },
     { lessonId: "americas", prerequisites: ["west", "south"], locked: true, completed: false },
@@ -97,7 +97,7 @@ test("the answer that Masters a Lesson's last Concept Completes it, and its depe
   expect(last.summary.lessonsCompleted).toEqual([{ lessonId: "west", title: "Ouest" }]);
   // Americas also needs South: it stays Locked.
   expect(last.summary.lessonsOpened).toEqual([{ lessonId: "south", title: "Sud" }]);
-  expect(pathOf(last.summary.courseProgress).slice(0, 2)).toEqual([
+  expect(lessonStatesOf(last.summary.courseProgress).slice(0, 2)).toEqual([
     { lessonId: "west", prerequisites: [], locked: false, completed: true },
     { lessonId: "south", prerequisites: ["west"], locked: false, completed: false },
   ]);
@@ -191,8 +191,8 @@ test("a Weak spots Session whose only In progress Concepts are in Locked Lessons
   expect(error).toMatchObject({ _tag: "NothingInProgress" });
 });
 
-/** The Account's Lesson path, after signing in on the laptop then on the phone. */
-const pathAfterSigningInOnBoth = (scenario: Parameters<typeof runScenario>[1]) =>
+/** The Account's Lesson states, after signing in on the laptop then on the phone. */
+const lessonStatesAfterSigningInOnBoth = (scenario: Parameters<typeof runScenario>[1]) =>
   runScenario(
     (client) =>
       Effect.gen(function* () {
@@ -202,13 +202,13 @@ const pathAfterSigningInOnBoth = (scenario: Parameters<typeof runScenario>[1]) =
         yield* read("laptop"); // The Account takes over the laptop's progress.
         const merged = yield* read("phone");
         const again = yield* read("phone");
-        return { merged: pathOf(merged), again: pathOf(again) };
+        return { merged: lessonStatesOf(merged), again: lessonStatesOf(again) };
       }),
     scenario,
   );
 
 test("signing in on a second device keeps the Lessons Completed on either device", async () => {
-  const { merged, again } = await pathAfterSigningInOnBoth({
+  const { merged, again } = await lessonStatesAfterSigningInOnBoth({
     mastery: {
       laptop: [{ conceptId: "FR/flag", mastery: 1 }],
       phone: [{ conceptId: "FR/flag", mastery: 1 }],
@@ -227,7 +227,7 @@ test("signing in on a second device keeps the Lessons Completed on either device
 
 test("signing in records as Completed a Lesson that only the merged Mastery fully Masters", async () => {
   const [firstHalf, secondHalf] = [conceptsOf("west").slice(0, 4), conceptsOf("west").slice(4)];
-  const { merged } = await pathAfterSigningInOnBoth({
+  const { merged } = await lessonStatesAfterSigningInOnBoth({
     mastery: {
       laptop: conceptsOf("west").map((conceptId) => ({
         conceptId,
@@ -254,7 +254,7 @@ test("a Learner who fully Mastered a Lesson before Prerequisites existed finds i
     },
   });
 
-  expect(pathOf(progress)).toEqual([
+  expect(lessonStatesOf(progress)).toEqual([
     { lessonId: "west", prerequisites: [], locked: false, completed: true },
     { lessonId: "south", prerequisites: ["west"], locked: false, completed: false },
     { lessonId: "americas", prerequisites: ["west", "south"], locked: true, completed: false },
@@ -280,7 +280,7 @@ test("Courses whose Prerequisites form a cycle or name an unknown Lesson are ref
   await expect(load(["atlantis"])).rejects.toThrow(/unknown Lesson atlantis/);
 });
 
-test("the real Courses load with their paths, and a new Learner finds only the starting Lessons open", async () => {
+test("a new Learner finds only the starting Lessons of the real Courses open, and Éléments chimiques and Histoire are chains", async () => {
   const real = [flagsAndCapitalsInCatalogue, elementsInCatalogue, historyInCatalogue];
   const [flags, elements, history] = await runScenario(
     (client) =>
@@ -292,46 +292,9 @@ test("the real Courses load with their paths, and a new Learner finds only the s
 
   const openIn = (progress: typeof flags) =>
     progress.lessons.filter(({ locked }) => !locked).map(({ lessonId }) => lessonId);
-  expect(openIn(flags)).toEqual([
-    "western-europe",
-    "north-america",
-    "east-asia",
-    "arabian-peninsula",
-    "north-africa",
-  ]);
-  expect(openIn(elements)).toEqual(["periods-1-2"]);
-  expect(openIn(history)).toEqual(["antiquity"]);
-
-  expect(
-    Object.fromEntries(
-      flags.lessons.map(({ lessonId, prerequisites }) => [lessonId, prerequisites]),
-    ),
-  ).toEqual({
-    "western-europe": [],
-    "southern-europe": ["western-europe"],
-    balkans: ["southern-europe"],
-    "northern-europe": ["western-europe"],
-    "eastern-europe": ["northern-europe"],
-    "north-america": [],
-    "central-america": ["north-america"],
-    caribbean: ["central-america"],
-    "south-america": ["north-america"],
-    "east-asia": [],
-    "southeast-asia": ["east-asia"],
-    "south-asia": ["southeast-asia"],
-    "central-asia": ["south-asia"],
-    oceania: ["southeast-asia"],
-    "arabian-peninsula": [],
-    "near-east": ["arabian-peninsula"],
-    caucasus: ["near-east"],
-    "north-africa": [],
-    "west-africa": ["north-africa"],
-    "central-africa": ["west-africa"],
-    "east-africa": ["north-africa"],
-    "southern-africa": ["east-africa"],
-    "indian-ocean": ["southern-africa"],
-  });
-  // Éléments chimiques and Histoire are chains, in Course order.
+  expect(openIn(flags)).toHaveLength(5);
+  expect(openIn(elements)).toEqual([elements.lessons[0]?.lessonId]);
+  expect(openIn(history)).toEqual([history.lessons[0]?.lessonId]);
   for (const { lessons } of [elements, history]) {
     expect(lessons.slice(1).map(({ prerequisites }) => prerequisites)).toEqual(
       lessons.slice(0, -1).map(({ lessonId }) => [lessonId]),

@@ -1,9 +1,9 @@
 import type { ConceptCounts, CourseProgress } from "@vca2/contracts";
 import { Effect } from "effect";
-import type { CompletedStore } from "./CompletedStore.ts";
+import type { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import type { Course, CourseShape } from "./Course.ts";
 import { dailyGoalOn } from "./DailyGoal.ts";
-import { lessonPath } from "./LessonPath.ts";
+import { recordCompletedThenLessonStates } from "./LessonStates.ts";
 import type { MasteryRow, ProgressStore } from "./ProgressStore.ts";
 import { Tuning } from "./Tuning.ts";
 import type { XpStore } from "./XpStore.ts";
@@ -53,20 +53,18 @@ export const progressOn = Effect.fn("progressOn")(function* (
   course: Course,
   store: ProgressStore["Service"],
   xpStore: XpStore["Service"],
-  completedStore: CompletedStore["Service"],
+  completedStore: LessonCompletedStore["Service"],
   learnerId: string,
   date: string,
 ) {
   const { masteryThreshold } = yield* Tuning;
   const rows = yield* store.read(learnerId);
   const dailyGoal = yield* dailyGoalOn(store, learnerId, date);
-  const { completed, locked } = yield* lessonPath(
-    completedStore,
+  const { completed, locked } = yield* recordCompletedThenLessonStates(completedStore, {
     course,
     learnerId,
     rows,
-    masteryThreshold,
-  );
+  });
   return {
     ...lessonsProgress(course, rows, masteryThreshold, completed, locked),
     dailyGoal,

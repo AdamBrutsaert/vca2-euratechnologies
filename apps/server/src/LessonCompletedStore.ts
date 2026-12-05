@@ -15,8 +15,8 @@ type CompletedByCourse = ReadonlyMap<string, ReadonlyMap<string, number>>;
  * Lesson is Completed once and stays so, whatever its Concepts' Mastery does
  * later: completing it again changes nothing.
  */
-export class CompletedStore extends Context.Service<
-  CompletedStore,
+export class LessonCompletedStore extends Context.Service<
+  LessonCompletedStore,
   {
     /**
      * Records Lessons of a Course as Completed by a Learner, now; returns
@@ -36,11 +36,11 @@ export class CompletedStore extends Context.Service<
      */
     readonly merge: (fromLearnerId: string, intoLearnerId: string) => Effect.Effect<void>;
   }
->()("server/CompletedStore") {
+>()("server/LessonCompletedStore") {
   /** Keeps Completed Lessons in memory, starting from `seed`'s, per Learner ID. */
   static readonly layerMemory = (seed: Record<string, ReadonlyArray<CompletedLesson>> = {}) =>
     Layer.effect(
-      CompletedStore,
+      LessonCompletedStore,
       Effect.gen(function* () {
         const records = yield* Ref.make(
           new Map(
@@ -53,7 +53,7 @@ export class CompletedStore extends Context.Service<
             }),
           ),
         );
-        return CompletedStore.of({
+        return LessonCompletedStore.of({
           complete: (learnerId, courseId, lessonIds) =>
             Effect.flatMap(Clock.currentTimeMillis, (now) =>
               Ref.modify(records, (all) => {
@@ -85,10 +85,10 @@ export class CompletedStore extends Context.Service<
    * Postgres database (see `migrations.ts`). Database failures are defects.
    */
   static readonly layerPostgres = Layer.effect(
-    CompletedStore,
+    LessonCompletedStore,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      return CompletedStore.of({
+      return LessonCompletedStore.of({
         complete: (learnerId, courseId, lessonIds) =>
           !Arr.isReadonlyArrayNonEmpty(lessonIds)
             ? Effect.succeed([])

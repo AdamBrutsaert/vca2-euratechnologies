@@ -3,11 +3,10 @@ import { Context, Effect, Layer, Option } from "effect";
 import type { HttpServerRequest } from "effect/http";
 import { AccountStore } from "./AccountStore.ts";
 import { AchievementStore } from "./AchievementStore.ts";
-import { CompletedStore } from "./CompletedStore.ts";
+import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { Courses } from "./Course.ts";
-import { recordCompleted } from "./LessonPath.ts";
+import { recordCompleted } from "./LessonStates.ts";
 import { ProgressStore } from "./ProgressStore.ts";
-import { Tuning } from "./Tuning.ts";
 import { XpStore } from "./XpStore.ts";
 
 /**
@@ -60,7 +59,7 @@ export class CurrentLearner extends Context.Service<
 >()("server/CurrentLearner") {
   /**
    * Needs the current Account, the Courses and the Account, Progress, XP,
-   * Achievement and Completed stores.
+   * Achievement and Lesson Completed stores.
    */
   static readonly layer = Layer.effect(
     CurrentLearner,
@@ -70,7 +69,7 @@ export class CurrentLearner extends Context.Service<
       const progress = yield* ProgressStore;
       const xp = yield* XpStore;
       const achievements = yield* AchievementStore;
-      const completed = yield* CompletedStore;
+      const completed = yield* LessonCompletedStore;
       const courses = yield* Courses;
 
       /**
@@ -94,10 +93,9 @@ export class CurrentLearner extends Context.Service<
           yield* achievements.merge(deviceLearnerId, accountLearnerId);
           yield* completed.merge(deviceLearnerId, accountLearnerId);
           // The higher Mastery of both sides may complete Lessons neither had.
-          const { masteryThreshold } = yield* Tuning;
-          const merged = yield* progress.read(accountLearnerId);
+          const rows = yield* progress.read(accountLearnerId);
           yield* Effect.forEach(courses.list, (course) =>
-            recordCompleted(completed, course, accountLearnerId, merged, masteryThreshold),
+            recordCompleted(completed, { course, learnerId: accountLearnerId, rows }),
           );
         }
       });

@@ -23,10 +23,7 @@ export interface HistoryLesson {
   readonly id: string;
   /** French title of the period. */
   readonly title: string;
-  /**
-   * The Lesson IDs of its Prerequisites: Lessons of the same Course that must
-   * be Completed before it opens. None, or left out, means open from the start.
-   */
+  /** As `Lesson.prerequisites` in `index.ts`. */
   readonly prerequisites?: ReadonlyArray<string>;
   /** In the order their Concepts are introduced: date order. */
   readonly events: ReadonlyArray<HistoricalEvent>;
