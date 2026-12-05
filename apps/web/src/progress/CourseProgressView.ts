@@ -7,7 +7,8 @@ import { describe, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import type { LessonsView } from "./lessonsView.ts";
 import {
   type LessonOpening,
-  lessonOpeningSequence,
+  lessonOpeningBeats,
+  openingAt,
   ScrollOpenedLessonIntoView,
 } from "./lessonOpening.ts";
 import { lessonTransition } from "../screenTransitions.ts";
@@ -106,10 +107,7 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
   const suggestedId = suggestedLessonId(progress.lessons);
   // The Lessons Tip points at the Lesson to play next, else at the first one.
   const lessonsTipId = suggestedId ?? progress.lessons[0]?.lessonId;
-  const sequence =
-    home.opening === null ? null : lessonOpeningSequence(progress.lessons, home.opening);
-  const filledAt = new Map(sequence?.fills.map(({ lessonId, at }) => [lessonId, at]));
-  const unlockedAt = new Map(sequence?.unlocks.map(({ lessonId, at }) => [lessonId, at]));
+  const beats = lessonOpeningBeats(progress.lessons, home.opening);
   return h.div.class("course-progress-sections").children(
     CourseMeterView(h, progress),
     h.section
@@ -142,22 +140,14 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                 ...progress.lessons.map((lesson) => {
                   const suggested = lesson.lessonId === suggestedId;
                   const touchable = stateOf(lesson) === "locked";
-                  const fillAt = filledAt.get(lesson.lessonId);
-                  const unlockAt = unlockedAt.get(lesson.lessonId);
-                  const openingAt = fillAt ?? unlockAt;
+                  const beat = beats.lesson(lesson.lessonId);
                   const card = h.li
                     .key(lesson.lessonId)
                     .class("lesson-card")
                     .attr("data-state", stateOf(lesson))
                     .attr("data-suggested", suggested ? "" : undefined)
-                    .attr(
-                      "data-opening",
-                      fillAt !== undefined ? "fill" : unlockAt !== undefined ? "unlock" : undefined,
-                    )
-                    .style({
-                      ...lessonTransition(lesson.lessonId),
-                      "--opening-at": openingAt !== undefined && `${openingAt}ms`,
-                    })
+                    .attr("data-opening", beat?.kind)
+                    .style({ ...lessonTransition(lesson.lessonId), ...openingAt(beat?.at) })
                     .attrs({
                       ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
                       ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),

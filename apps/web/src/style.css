@@ -3699,6 +3699,11 @@ button.lesson-badge {
    League climb, in the Session summary
    ========================================================================== */
 
+.league-climb-change {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .league-climb-place {
   display: flex;
   align-items: baseline;

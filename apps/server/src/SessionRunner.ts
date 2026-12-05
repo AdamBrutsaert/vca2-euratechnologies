@@ -227,13 +227,10 @@ export class SessionRunner extends Context.Service<
             .map(listingOf),
           league: Option.match(placeAfter, {
             onNone: () => null,
-            onSome: ({ division, place, zone }) => ({
+            onSome: ({ division, place }) => ({
               division,
-              before: Option.match(placeBefore, {
-                onNone: () => null,
-                onSome: ({ place, zone }) => ({ place, zone }),
-              }),
-              after: { place, zone },
+              before: Option.getOrNull(Option.map(placeBefore, ({ place }) => place)),
+              after: place,
             }),
           }),
         } satisfies SessionSummary;

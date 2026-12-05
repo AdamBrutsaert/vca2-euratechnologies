@@ -76,12 +76,12 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: E6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.08 },
     { frequency: G6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.06 },
   ],
-  // Two rising glides and a high ring, timed to the League badge after the end-of-Session sound.
+  // Two rising glides and a high ring.
   promotion: [
-    { frequency: G5, to: C6, at: 1.8, duration: 0.16, wave: "triangle" },
-    { frequency: C6, to: E6, at: 1.96, duration: 0.16, wave: "triangle" },
-    { frequency: E6, at: 2.14, duration: 0.5, wave: "sine", volume: 0.1 },
-    { frequency: G5, at: 2.14, duration: 0.5, wave: "triangle", volume: 0.06 },
+    { frequency: G5, to: C6, at: 0, duration: 0.16, wave: "triangle" },
+    { frequency: C6, to: E6, at: 0.16, duration: 0.16, wave: "triangle" },
+    { frequency: E6, at: 0.34, duration: 0.5, wave: "sine", volume: 0.1 },
+    { frequency: G5, at: 0.34, duration: 0.5, wave: "triangle", volume: 0.06 },
   ],
   // A lock clicking open, then a shimmer rising out of it.
   lessonOpened: [
@@ -92,6 +92,17 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
   ],
 };
 
+/**
+ * How long a sound waits, in seconds, for what it goes with to appear: the
+ * League badge comes in after the end-of-Session sound (the stylesheet's
+ * `league-badge-in` delay). Under reduced motion the badge shows at once, so
+ * the sound plays at once too.
+ */
+const delays: Partial<Record<SoundName, number>> = { promotion: 1.8 };
+
+const delayOf = (name: SoundName) =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : (delays[name] ?? 0);
+
 let context: AudioContext | null = null;
 
 const play = (name: SoundName) => {
@@ -100,7 +111,7 @@ const play = (name: SoundName) => {
   const audio = context;
   // Browsers start the context suspended until the page has had a gesture.
   if (audio.state === "suspended") void audio.resume();
-  const start = audio.currentTime + 0.01;
+  const start = audio.currentTime + 0.01 + delayOf(name);
   for (const note of sounds[name]) {
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();

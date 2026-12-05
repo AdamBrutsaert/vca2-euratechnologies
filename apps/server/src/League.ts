@@ -2,6 +2,7 @@ import {
   type Division,
   divisions,
   type LeagueOutcome,
+  type LeaguePlace,
   type LeagueStanding,
   type LeagueStatus,
   type LeagueWeekResult,
@@ -99,13 +100,9 @@ export class Leagues extends Context.Service<
      * The Division, place and zone of the Learner ID's Account in its League
      * this week; none when anonymous or not joined yet.
      */
-    readonly placeOf: (learnerId: string) => Effect.Effect<
-      Option.Option<{
-        readonly division: Division;
-        readonly place: number;
-        readonly zone: LeagueZone;
-      }>
-    >;
+    readonly placeOf: (
+      learnerId: string,
+    ) => Effect.Effect<Option.Option<{ readonly division: Division; readonly place: LeaguePlace }>>;
     /** The signed-in Account's League this week, ranked by XP earned this week. */
     readonly current: (accountId: Option.Option<string>) => Effect.Effect<LeagueStatus>;
   }
@@ -138,6 +135,21 @@ export class Leagues extends Context.Service<
             place: index + 1,
             zone: zoneAt(index + 1, size, zones),
           }));
+      });
+
+      /**
+       * The Account's League of `week`, ranked, with the Account's own rank in
+       * it; none if it hasn't joined one.
+       */
+      const rankedLeagueOf = Effect.fn("Leagues.rankedLeagueOf")(function* (
+        accountId: string,
+        week: Week,
+      ) {
+        const league = yield* store.leagueOf(accountId, week.key);
+        if (Option.isNone(league)) return Option.none();
+        const ranked = yield* ranking(league.value);
+        const you = ranked.find((member) => member.accountId === accountId)!;
+        return Option.some({ division: league.value.division, ranked, you });
       });
 
       /**
@@ -187,12 +199,11 @@ export class Leagues extends Context.Service<
         placeOf: Effect.fn("Leagues.placeOf")(function* (learnerId: string) {
           const accountId = yield* accounts.accountOf(learnerId);
           if (Option.isNone(accountId)) return Option.none();
-          const week = yield* currentWeek;
-          const league = yield* store.leagueOf(accountId.value, week.key);
-          if (Option.isNone(league)) return Option.none();
-          const ranked = yield* ranking(league.value);
-          const { place, zone } = ranked.find((member) => member.accountId === accountId.value)!;
-          return Option.some({ division: league.value.division, place, zone });
+          const league = yield* rankedLeagueOf(accountId.value, yield* currentWeek);
+          return Option.map(league, ({ division, you: { place, zone } }) => ({
+            division,
+            place: { place, zone } satisfies LeaguePlace,
+          }));
         }),
         current: Effect.fn("Leagues.current")(function* (accountId: Option.Option<string>) {
           if (Option.isNone(accountId)) return { _tag: "NoAccount" } as const;
@@ -205,7 +216,7 @@ export class Leagues extends Context.Service<
             lastWeek.lastWeek = { place, outcome: outcomeOf(from, to), from, to };
             yield* store.markShown(accountId.value, result.value.week);
           }
-          const league = yield* store.leagueOf(accountId.value, week.key);
+          const league = yield* rankedLeagueOf(accountId.value, week);
           if (Option.isNone(league)) {
             return {
               _tag: "NotJoined",
@@ -214,8 +225,7 @@ export class Leagues extends Context.Service<
               ...lastWeek,
             } as const;
           }
-          const { division } = league.value;
-          const ranked = yield* ranking(league.value);
+          const { division, ranked, you } = league.value;
           const names = yield* namesOf(ranked.map((member) => member.accountId));
           const standings = ranked.map((member): LeagueStanding => ({
             place: member.place,
@@ -229,7 +239,7 @@ export class Leagues extends Context.Service<
             division,
             weekEndsAt: week.end,
             ...lastWeek,
-            place: standings.find((standing) => standing.you)!.place,
+            place: you.place,
             standings,
           } as const;
         }),

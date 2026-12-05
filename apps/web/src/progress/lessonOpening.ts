@@ -26,9 +26,9 @@ export interface LessonOpeningSequence {
 }
 
 // The stylesheet's opening animations last as long.
-export const fillDuration = 600;
-export const edgeDuration = 500;
-export const unlockDuration = 600;
+const fillDuration = 600;
+const edgeDuration = 500;
+const unlockDuration = 600;
 const stagger = 200;
 
 /**
@@ -67,6 +67,46 @@ export const lessonOpeningSequence = (
   };
 };
 
+/** What a Lesson does in the opening, and when: fills with gold, or has its lock broken. */
+export interface LessonBeat {
+  readonly kind: "fill" | "unlock";
+  readonly at: number;
+}
+
+/** The key of the edge from a Prerequisite to the Lesson it opens. */
+export const edgeKey = (from: string, to: string) => `${from}>${to}`;
+
+/**
+ * Where each Lesson and edge of the Course page stands in the opening of
+ * `opening`: none when there is nothing to play.
+ */
+export const lessonOpeningBeats = (
+  lessons: ReadonlyArray<LessonNode>,
+  opening: LessonOpening | null,
+) => {
+  const sequence = opening === null ? null : lessonOpeningSequence(lessons, opening);
+  const filledAt = new Map(sequence?.fills.map(({ lessonId, at }) => [lessonId, at]));
+  const unlockedAt = new Map(sequence?.unlocks.map(({ lessonId, at }) => [lessonId, at]));
+  const litAt = new Map(sequence?.edges.map(({ from, to, at }) => [edgeKey(from, to), at]));
+  return {
+    lesson: (lessonId: string): LessonBeat | undefined => {
+      const fill = filledAt.get(lessonId);
+      if (fill !== undefined) return { kind: "fill", at: fill };
+      const unlock = unlockedAt.get(lessonId);
+      return unlock === undefined ? undefined : { kind: "unlock", at: unlock };
+    },
+    edge: (from: string, to: string): number | undefined => litAt.get(edgeKey(from, to)),
+  };
+};
+
+/** The style that starts a beat of the opening on time; none outside the opening. */
+export const openingAt = (at: number | undefined) => ({
+  "--opening-at": at !== undefined && `${at}ms`,
+});
+
+/** The Lesson just opened that the Course page brings into view, if any. */
+export const openedLessonIn = (node: ParentNode) => node.querySelector("[data-opening='unlock']");
+
 /**
  * Scrolls a Lesson just opened into the middle of the window, once the screen
  * has settled: its title takes focus first, which scrolls to the top.
@@ -90,7 +130,7 @@ export const ScrollOpenedLessonIntoView = Mount.make(
   {},
   (node: HTMLElement) =>
     Effect.gen(function* () {
-      const opened = node.querySelector("[data-opening='unlock']");
+      const opened = openedLessonIn(node);
       if (opened !== null) yield* scrollIntoView(opened);
       return Component.noop;
     }),

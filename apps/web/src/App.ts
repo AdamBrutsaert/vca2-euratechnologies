@@ -97,6 +97,15 @@ const LeagueState = Schema.TaggedUnion({
   FailedToLoad: {},
 });
 
+/** The Lessons a Session just changed, as the Course page plays and announces them. */
+const LessonOpeningState = Schema.Struct({
+  lessons: LessonOpening,
+  /** False once the Learner switched views: the Lessons don't play again, the news still comes. */
+  playing: Schema.Boolean,
+  /** What the Course page announces once the Lessons just opened have opened. */
+  news: Schema.NullOr(Schema.String),
+});
+
 export const AppModel = Schema.Struct({
   /**
    * `courses` lists the Courses; `home` is the chosen Course's page; `account`
@@ -135,11 +144,9 @@ export const AppModel = Schema.Struct({
   dailyGoal: Schema.NullOr(DailyGoal),
   /**
    * The Lessons the Session just ended Completed and opened, from leaving its
-   * summary until the Course page has played them, once.
+   * summary until the Course page has played them, once, or the Learner left it.
    */
-  lessonOpening: Schema.NullOr(LessonOpening),
-  /** What the Course page announces once the Lessons just opened have opened. */
-  lessonsOpenedNews: Schema.NullOr(Schema.String),
+  lessonOpening: Schema.NullOr(LessonOpeningState),
   /** The Locked Lesson touched last: the Locked Tip points at it. */
   lockedLessonTouched: Schema.NullOr(Schema.String),
   league: LeagueState,
@@ -410,13 +417,24 @@ const summaryArrived = (muted: boolean, summary: typeof SessionSummary.Type) => 
 ];
 
 /** The Lessons a summary changed, to play on the Course page; none if it changed none. */
-const lessonOpeningOf = (summary: typeof SessionSummary.Type | null): LessonOpening | null =>
+const lessonOpeningOf = (
+  summary: typeof SessionSummary.Type | null,
+): typeof LessonOpeningState.Type | null =>
   summary === null || (summary.lessonsCompleted.length === 0 && summary.lessonsOpened.length === 0)
     ? null
     : {
-        completed: summary.lessonsCompleted.map(({ lessonId }) => lessonId),
-        opened: summary.lessonsOpened.map(({ lessonId }) => lessonId),
+        lessons: {
+          completed: summary.lessonsCompleted.map(({ lessonId }) => lessonId),
+          opened: summary.lessonsOpened.map(({ lessonId }) => lessonId),
+        },
+        playing: true,
+        news: null,
       };
+
+/** Leaving the Course page: the Lessons just changed won't play again on coming back. */
+const leaveCoursePage = {
+  lessonOpening: () => null,
+} satisfies UiStruct.EvolveFields<typeof AppModel.Type>;
 
 const titles = new Intl.ListFormat("fr-FR", { type: "conjunction" });
 
@@ -490,8 +508,10 @@ const HomeCourseProgress = (
   h: Html.H<typeof AppMessage.Type>,
   progress: CourseProgress,
   model: typeof AppModel.Type,
-) =>
-  CourseProgressView(h, progress, {
+) => {
+  const { lessonOpening } = model;
+  const playingOpening = lessonOpening?.playing === true ? lessonOpening.lessons : null;
+  return CourseProgressView(h, progress, {
     onPlay: (lessonId) => AppMessage.ClickedPlayLesson({ lessonId }),
     view: model.lessonsView,
     onPickView: (view) => AppMessage.PickedLessonsView({ view }),
@@ -499,16 +519,17 @@ const HomeCourseProgress = (
       touchedId: model.lockedLessonTouched,
       onTouch: (lessonId) => AppMessage.TouchedLockedLesson({ lessonId }),
     },
-    opening: model.lessonOpening,
+    opening: playingOpening,
     graph: () =>
       LessonGraph(h, {
-        props: { progress, opening: model.lessonOpening },
+        props: { progress, opening: playingOpening },
         onEmit: {
           RequestedPlay: ({ lessonId }) => AppMessage.RequestedPlayLessonGraph({ lessonId }),
           TouchedLocked: ({ lessonId }) => AppMessage.TouchedLockedLesson({ lessonId }),
         },
       }),
   });
+};
 
 /** The fields that start a regular Session in a Lesson. */
 const playLesson = (lessonId: string) =>
@@ -518,8 +539,7 @@ const playLesson = (lessonId: string) =>
     sessionKind: () => "Regular" as const,
     lessonId: () => lessonId,
     streakWentUp: () => false,
-    lessonOpening: () => null,
-    lessonsOpenedNews: () => null,
+    ...leaveCoursePage,
   }) satisfies UiStruct.EvolveFields<typeof AppModel.Type>;
 
 /** The screen a page opened from the toolbar goes back to: the one it was opened from. */
@@ -562,7 +582,6 @@ export const AppNoDeps = Html.component({
       courseProgress: loading,
       dailyGoal: null,
       lessonOpening: null,
-      lessonsOpenedNews: null,
       lockedLessonTouched: null,
       league: loadingLeague,
       summary: null,
@@ -595,6 +614,7 @@ export const AppNoDeps = Html.component({
       $.evolve({
         screen: () => "home" as const,
         course: () => course,
+        ...leaveCoursePage,
         courseProgress: () => loading,
         tips: (tips) => requestTips(tips, screenTips("home", loading)),
       })
@@ -605,7 +625,7 @@ export const AppNoDeps = Html.component({
         .viewTransition(forward),
     // Reloaded each time: a new day may have started since.
     ClickedAllCourses: ($) =>
-      $.evolve({ screen: () => "courses" as const })
+      $.evolve({ screen: () => "courses" as const, ...leaveCoursePage })
         .run(focusTitle, LoadDailyGoal.make({ learnerId: $.props.learnerId }))
         .viewTransition(back),
     SucceededLoadDailyGoal: ($, { dailyGoal }) => $.evolve({ dailyGoal: () => dailyGoal }),
@@ -631,8 +651,12 @@ export const AppNoDeps = Html.component({
       $.evolve(playLesson(lessonId)).viewTransition(sessionIn),
     RequestedPlayLessonGraph: ($, { lessonId }) =>
       $.evolve(playLesson(lessonId)).viewTransition(sessionIn),
+    // The other view shows the Lessons as they are now; the news still comes.
     PickedLessonsView: ($, { view }) =>
-      $.evolve({ lessonsView: () => view }).run(SaveLessonsView.make({ view })),
+      $.evolve({
+        lessonsView: () => view,
+        lessonOpening: (state) => state && { ...state, playing: false },
+      }).run(SaveLessonsView.make({ view })),
     ClickedWeakSpots: ($) =>
       $.evolve({
         screen: () => "session" as const,
@@ -640,8 +664,7 @@ export const AppNoDeps = Html.component({
         sessionKind: () => "WeakSpots" as const,
         lessonId: () => null,
         streakWentUp: () => false,
-        lessonOpening: () => null,
-        lessonsOpenedNews: () => null,
+        ...leaveCoursePage,
       }).viewTransition(sessionIn),
     TouchedLockedLesson: ($, { lessonId }) =>
       $.evolve({
@@ -716,20 +739,19 @@ export const AppNoDeps = Html.component({
         tips: (tips) =>
           requestTips(tips, ["daily-goal", ...screenTips("home", $.model.courseProgress)]),
         lessonOpening: () => lessonOpeningOf($.model.summary),
-        lessonsOpenedNews: () => null,
       })
         .run(focusTitle)
         .viewTransition(back),
     ReachedLessonUnlock: ($) => {
       const opened = $.model.summary?.lessonsOpened ?? [];
-      return $.evolve({ lessonsOpenedNews: () => lessonsOpenedNews(opened) }).run(
-        ...(opened.length > 0 ? playSound($.model.muted, "lessonOpened") : []),
-      );
+      return $.evolve({
+        lessonOpening: (state) => state && { ...state, news: lessonsOpenedNews(opened) },
+      }).run(...(opened.length > 0 ? playSound($.model.muted, "lessonOpened") : []));
     },
-    FinishedLessonOpening: ($) =>
-      $.evolve({ lessonOpening: () => null, lessonsOpenedNews: () => null }),
+    FinishedLessonOpening: ($) => $.evolve({ lessonOpening: () => null }),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
-    ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }).viewTransition(forward),
+    ClickedAccount: ($) =>
+      $.evolve({ screen: () => "account" as const, ...leaveCoursePage }).viewTransition(forward),
     // Signing in or out may change whose Daily goal it is.
     LeftAccount: ($) =>
       $.evolve({ screen: () => "courses" as const, resetLink: () => null })
@@ -740,6 +762,7 @@ export const AppNoDeps = Html.component({
       $.evolve({
         screen: () => "league" as const,
         backFromPage: backFrom($.model),
+        ...leaveCoursePage,
         league: () => loadingLeague,
         tips: (tips) => requestTips(tips, screenTips("league", $.model.courseProgress)),
       })
@@ -771,6 +794,7 @@ export const AppNoDeps = Html.component({
       $.evolve({
         screen: () => "achievements" as const,
         backFromPage: backFrom($.model),
+        ...leaveCoursePage,
         achievements: () => loadingAchievements,
       })
         .run(focusTitle, LoadAchievements.make({ learnerId: $.props.learnerId }))
@@ -812,23 +836,22 @@ export const AppNoDeps = Html.component({
     const popup = loloPopupOf(model);
     const opening =
       model.lessonOpening !== null && model.courseProgress._tag === "Loaded"
-        ? lessonOpeningSequence(model.courseProgress.progress.lessons, model.lessonOpening)
+        ? lessonOpeningSequence(model.courseProgress.progress.lessons, model.lessonOpening.lessons)
         : null;
+    const firstUnlockAt = opening?.unlocks[0]?.at ?? 0;
     return [
       // Keyed by Session: each one's changes play once.
       opening !== null &&
         Subscription.make("lessonOpening", model.sessions, () =>
           Stream.concat(
             Stream.fromEffect(
-              Effect.sleep(opening.unlocks[0]?.at ?? 0).pipe(
-                Effect.as(AppMessage.ReachedLessonUnlock()),
-              ),
+              Effect.sleep(firstUnlockAt).pipe(Effect.as(AppMessage.ReachedLessonUnlock())),
             ),
             // Long enough after the last lock breaks for its news to be read out.
             Stream.fromEffect(
-              Effect.sleep(
-                lessonOpeningNewsLinger + opening.end - (opening.unlocks[0]?.at ?? 0),
-              ).pipe(Effect.as(AppMessage.FinishedLessonOpening())),
+              Effect.sleep(lessonOpeningNewsLinger + opening.end - firstUnlockAt).pipe(
+                Effect.as(AppMessage.FinishedLessonOpening()),
+              ),
             ),
           ),
         ),
@@ -944,8 +967,9 @@ export const AppNoDeps = Html.component({
                 .children(
                   model.courseProgress._tag === "Loading" &&
                     h.p.class("summary-empty").children("Chargement de ta progression…"),
-                  model.lessonsOpenedNews !== null &&
-                    h.p.class("visually-hidden").children(model.lessonsOpenedNews),
+                  model.lessonOpening !== null &&
+                    model.lessonOpening.news !== null &&
+                    h.p.class("visually-hidden").children(model.lessonOpening.news),
                   model.courseProgress._tag === "FailedToLoad" &&
                     h.p
                       .class("summary-empty")

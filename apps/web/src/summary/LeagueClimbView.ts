@@ -36,18 +36,24 @@ export const LeagueClimbView = <M>(h: Html.H<M>, summary: SessionSummary) => {
         .class("section-heading")
         .attr("id", "league-climb-heading")
         .children(`Ligue ${divisionNames[league.division]}`),
-      h.p.class("league-climb-place").children(
-        Icon(h, "trophy"),
-        CountUp(h, {
-          from: before?.place ?? after.place,
-          to: after.place,
-          label: `${ordinal(after.place)} place`,
-          ordinal: true,
-        }),
-        h.span.class("league-climb-label").attr("aria-hidden", "true").children("place"),
-      ),
-      h.p.class("league-climb-detail").children(detailOf(league)),
-      enteredPromotion(summary) &&
-        h.p.class("league-climb-badge").children(Icon(h, "arrow-up"), "Zone de promotion !"),
+      // Read out as the summary arrives: the new place, how it moved, and the badge.
+      h.div
+        .class("league-climb-change")
+        .attrs({ role: "status", "aria-atomic": "true" })
+        .children(
+          h.p.class("league-climb-place").children(
+            Icon(h, "trophy"),
+            CountUp(h, {
+              from: before?.place ?? after.place,
+              to: after.place,
+              label: `${ordinal(after.place)} place`,
+              ordinal: true,
+            }),
+            h.span.class("league-climb-label").attr("aria-hidden", "true").children("place"),
+          ),
+          h.p.class("league-climb-detail").children(detailOf(league)),
+          enteredPromotion(summary) &&
+            h.p.class("league-climb-badge").children(Icon(h, "arrow-up"), "Zone de promotion !"),
+        ),
     );
 };
