@@ -38,10 +38,11 @@ export interface Learner {
  * Resolves whose progress a request plays, from the device's Learner ID and
  * the signed-in Account. Signed in, it is the Account's, whatever the device;
  * the first time, the Account takes over the device's progress, and a device
- * with progress or Tips seen of its own is merged into it once (keeping the
- * best of both, the sum of their XP, every Achievement either unlocked, every
- * Tip either saw and every Lesson either Completed, plus those the merged
- * Mastery completes) and belongs to the Account from then on. Anonymous, it
+ * with progress of its own is merged into it once (keeping the best of both,
+ * the sum of their XP, every Achievement either unlocked and every Lesson
+ * either Completed, plus those the merged Mastery completes) and belongs to
+ * the Account from then on. The Tips a device has seen are moved to the
+ * Account, whether it has progress or not. Anonymous, it
  * is the device's, unless that Learner ID belongs to an Account.
  */
 export class CurrentLearner extends Context.Service<
@@ -76,26 +77,30 @@ export class CurrentLearner extends Context.Service<
 
       /**
        * Merges a device's own progress into the Account's, once. A device with
-       * no progress and no Tip seen stays unlinked, so it can still play anonymously.
+       * no progress stays unlinked, so it can still play anonymously. Its Tips
+       * seen are moved to the Account either way: cleared on the device once
+       * copied, so "Revoir les Tips" is not undone by the next request.
        */
       const mergeDevice = Effect.fn("CurrentLearner.mergeDevice")(function* (
         accountId: string,
         deviceLearnerId: string,
         accountLearnerId: string,
       ) {
-        const [mastery, finished, tipsSeen] = yield* Effect.all([
+        if ((yield* tips.seen(deviceLearnerId)).size > 0) {
+          yield* tips.merge(deviceLearnerId, accountLearnerId);
+          yield* tips.reset(deviceLearnerId);
+        }
+        const [mastery, finished] = yield* Effect.all([
           progress.read(deviceLearnerId),
           progress.finishedSessions(deviceLearnerId),
-          tips.seen(deviceLearnerId),
         ]);
-        if (mastery.length === 0 && finished.length === 0 && tipsSeen.size === 0) return;
+        if (mastery.length === 0 && finished.length === 0) return;
         // Linking first makes the merge happen once, however many requests race.
         if (yield* accounts.link(accountId, deviceLearnerId)) {
           yield* progress.merge(deviceLearnerId, accountLearnerId);
           yield* xp.merge(deviceLearnerId, accountLearnerId);
           yield* achievements.merge(deviceLearnerId, accountLearnerId);
           yield* completed.merge(deviceLearnerId, accountLearnerId);
-          yield* tips.merge(deviceLearnerId, accountLearnerId);
           // The higher Mastery of both sides may complete Lessons neither had.
           const rows = yield* progress.read(accountLearnerId);
           yield* Effect.forEach(courses.list, (course) =>

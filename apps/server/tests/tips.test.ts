@@ -1,7 +1,7 @@
 import { tipIds } from "@vca2/contracts";
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { runScenario, signInAs } from "./harness.ts";
+import { runScenario, signInAs, signOut } from "./harness.ts";
 
 test("a Tip marked seen stays seen for that Learner only, whatever the order", async () => {
   const result = await runScenario((client) =>
@@ -28,7 +28,6 @@ test("turning Tips off marks every Tip of the catalogue seen", async () => {
   );
 
   expect(seen).toEqual([...tipIds]);
-  expect(seen).toHaveLength(13);
 });
 
 test("signed in, the Tips seen are the Account's, whichever device asks", async () => {
@@ -43,7 +42,7 @@ test("signed in, the Tips seen are the Account's, whichever device asks", async 
   expect(fromOtherDevice).toEqual(["courses"]);
 });
 
-test("signing in keeps the Tips seen on either device", async () => {
+test("signing in keeps the Tips seen on either device, and a device without progress stays anonymous", async () => {
   const result = await runScenario((client) =>
     Effect.gen(function* () {
       const seen = (learnerId: string) => client.tips.seen({ params: { learnerId } });
@@ -55,14 +54,20 @@ test("signing in keeps the Tips seen on either device", async () => {
       yield* markSeen("phone", "xp");
       yield* signInAs("ada");
       yield* seen("laptop"); // The Account takes over the laptop's Learner ID.
-      return { phone: yield* seen("phone"), laptop: yield* seen("laptop") };
+      const signedIn = { phone: yield* seen("phone"), laptop: yield* seen("laptop") };
+      yield* client.tips.reset({ params: { learnerId: "phone" } });
+      const afterReset = yield* seen("phone"); // Not merged again from the phone.
+      yield* signOut;
+      return { signedIn, afterReset, phoneAnonymous: yield* Effect.result(seen("phone")) };
     }),
   );
 
-  expect(result).toEqual({
+  expect(result.signedIn).toEqual({
     phone: ["courses", "lessons", "xp"],
     laptop: ["courses", "lessons", "xp"],
   });
+  expect(result.afterReset).toEqual([]);
+  expect(result.phoneAnonymous._tag).toBe("Success");
 });
 
 test("seeing the Tips again marks every Tip unseen, for the signed-in Account too", async () => {

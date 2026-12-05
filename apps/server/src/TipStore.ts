@@ -1,22 +1,21 @@
 import type { TipId } from "@vca2/contracts";
-import { Array as Arr, Clock, Context, Effect, Layer, Ref } from "effect";
+import { Array as Arr, Context, Effect, Layer, Ref } from "effect";
 import { SqlClient } from "effect/sql";
 
 /**
- * Keeps which Tips each Learner has seen, and when (from `Clock`). A Tip is
- * seen once and stays so: marking it again changes nothing.
+ * Keeps which Tips each Learner has seen. A Tip is seen once and stays so:
+ * marking it again changes nothing.
  */
 export class TipStore extends Context.Service<
   TipStore,
   {
-    /** Marks Tips seen by a Learner, now. */
+    /** Marks Tips seen by a Learner. */
     readonly markSeen: (learnerId: string, tipIds: ReadonlyArray<TipId>) => Effect.Effect<void>;
     /** The IDs of every Tip the Learner has seen. */
     readonly seen: (learnerId: string) => Effect.Effect<ReadonlySet<TipId>>;
     /**
      * Adds every Tip `fromLearnerId` has seen to `intoLearnerId`'s (a device
-     * merged into an Account), keeping when each was first seen on the
-     * Account's side. Merging again changes nothing.
+     * signing in to an Account). Merging again changes nothing.
      */
     readonly merge: (fromLearnerId: string, intoLearnerId: string) => Effect.Effect<void>;
     /** Marks every Tip unseen for a Learner: "Revoir les Tips". */
@@ -27,25 +26,19 @@ export class TipStore extends Context.Service<
   static readonly layerMemory = Layer.effect(
     TipStore,
     Effect.gen(function* () {
-      // Per Learner, each Tip seen with when it was seen.
-      const records = yield* Ref.make(new Map<string, ReadonlyMap<TipId, number>>());
+      // Per Learner, the Tips seen.
+      const records = yield* Ref.make(new Map<string, ReadonlySet<TipId>>());
+      const add = (learnerId: string, tipIds: Iterable<TipId>) =>
+        Ref.update(records, (all) =>
+          new Map(all).set(learnerId, new Set([...(all.get(learnerId) ?? []), ...tipIds])),
+        );
       return TipStore.of({
-        markSeen: (learnerId, tipIds) =>
-          Effect.flatMap(Clock.currentTimeMillis, (now) =>
-            Ref.update(records, (all) => {
-              const mine = new Map(all.get(learnerId));
-              for (const id of tipIds) if (!mine.has(id)) mine.set(id, now);
-              return new Map(all).set(learnerId, mine);
-            }),
-          ),
+        markSeen: add,
         seen: (learnerId) =>
-          Ref.get(records).pipe(Effect.map((all) => new Set(all.get(learnerId)?.keys() ?? []))),
+          Ref.get(records).pipe(Effect.map((all) => all.get(learnerId) ?? new Set())),
         merge: (fromLearnerId, intoLearnerId) =>
-          Ref.update(records, (all) =>
-            new Map(all).set(
-              intoLearnerId,
-              new Map([...(all.get(fromLearnerId) ?? []), ...(all.get(intoLearnerId) ?? [])]),
-            ),
+          Effect.flatMap(Ref.get(records), (all) =>
+            add(intoLearnerId, all.get(fromLearnerId) ?? []),
           ),
         reset: (learnerId) =>
           Ref.update(records, (all) => {
@@ -69,19 +62,12 @@ export class TipStore extends Context.Service<
         markSeen: (learnerId, tipIds) =>
           !Arr.isReadonlyArrayNonEmpty(tipIds)
             ? Effect.void
-            : Effect.flatMap(
-                Clock.currentTimeMillis,
-                (millis) => sql`
-                  INSERT INTO tip_seen ${sql.insert(
-                    Arr.map(tipIds, (tipId) => ({
-                      learner_id: learnerId,
-                      tip_id: tipId,
-                      seen_at: new Date(millis),
-                    })),
-                  )}
-                  ON CONFLICT (learner_id, tip_id) DO NOTHING
-                `,
-              ).pipe(Effect.asVoid, Effect.orDie),
+            : sql`
+                INSERT INTO tip_seen ${sql.insert(
+                  Arr.map(tipIds, (tipId) => ({ learner_id: learnerId, tip_id: tipId })),
+                )}
+                ON CONFLICT (learner_id, tip_id) DO NOTHING
+              `.pipe(Effect.asVoid, Effect.orDie),
         seen: (learnerId) =>
           sql<{ readonly tip_id: TipId }>`
             SELECT tip_id FROM tip_seen WHERE learner_id = ${learnerId}
@@ -91,8 +77,8 @@ export class TipStore extends Context.Service<
           ),
         merge: (fromLearnerId, intoLearnerId) =>
           sql`
-            INSERT INTO tip_seen (learner_id, tip_id, seen_at)
-            SELECT ${intoLearnerId}, tip_id, seen_at
+            INSERT INTO tip_seen (learner_id, tip_id)
+            SELECT ${intoLearnerId}, tip_id
             FROM tip_seen
             WHERE learner_id = ${fromLearnerId}
             ON CONFLICT (learner_id, tip_id) DO NOTHING

@@ -124,22 +124,28 @@ export const TipsLive = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const store = yield* TipStore;
     const current = yield* CurrentLearner;
-    const markSeen = (deviceLearnerId: string, tips: ReadonlyArray<TipId>) =>
-      Effect.flatMap(current.resolve(deviceLearnerId), ({ learnerId }) =>
-        store.markSeen(learnerId, tips),
-      );
+    const markSeen = Effect.fn("markSeen")(function* (
+      deviceLearnerId: string,
+      tips: ReadonlyArray<TipId>,
+    ) {
+      const { learnerId } = yield* current.resolve(deviceLearnerId);
+      yield* store.markSeen(learnerId, tips);
+    });
     return handlers
       .handle("seen", ({ params }) =>
-        Effect.flatMap(current.resolve(params.learnerId), ({ learnerId }) =>
-          Effect.map(store.seen(learnerId), (seen) => tipIds.filter((id) => seen.has(id))),
-        ),
+        Effect.gen(function* () {
+          const { learnerId } = yield* current.resolve(params.learnerId);
+          const seen = yield* store.seen(learnerId);
+          return tipIds.filter((id) => seen.has(id));
+        }),
       )
       .handle("markSeen", ({ params }) => markSeen(params.learnerId, [params.tipId]))
       .handle("markAllSeen", ({ params }) => markSeen(params.learnerId, tipIds))
       .handle("reset", ({ params }) =>
-        Effect.flatMap(current.resolve(params.learnerId), ({ learnerId }) =>
-          store.reset(learnerId),
-        ),
+        Effect.gen(function* () {
+          const { learnerId } = yield* current.resolve(params.learnerId);
+          yield* store.reset(learnerId);
+        }),
       );
   }),
 );
