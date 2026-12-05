@@ -437,18 +437,31 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   )
   .prefix("/sessions");
 
-export const ProgressGroup = HttpApiGroup.make("progress").add(
-  /**
-   * `learnerId` is the device's Learner ID: when signed in, the progress read
-   * is the Account's, whichever device asks.
-   */
-  HttpApiEndpoint.get("course", "/learners/:learnerId/courses/:courseId/progress", {
-    params: { learnerId: Schema.String, courseId: Schema.String },
-    query: { timeZone: Schema.optionalKey(TimeZone) },
-    success: CourseProgress,
-    error: [CourseNotFound, LearnerBelongsToAccount],
-  }),
-);
+export const ProgressGroup = HttpApiGroup.make("progress")
+  .add(
+    /**
+     * `learnerId` is the device's Learner ID: when signed in, the progress read
+     * is the Account's, whichever device asks.
+     */
+    HttpApiEndpoint.get("course", "/learners/:learnerId/courses/:courseId/progress", {
+      params: { learnerId: Schema.String, courseId: Schema.String },
+      query: { timeZone: Schema.optionalKey(TimeZone) },
+      success: CourseProgress,
+      error: [CourseNotFound, LearnerBelongsToAccount],
+    }),
+  )
+  .add(
+    /**
+     * The Learner's Daily goal and Streak, across Courses. `learnerId` is the
+     * device's Learner ID: when signed in, it is the Account's.
+     */
+    HttpApiEndpoint.get("dailyGoal", "/learners/:learnerId/daily-goal", {
+      params: { learnerId: Schema.String },
+      query: { timeZone: Schema.optionalKey(TimeZone) },
+      success: DailyGoal,
+      error: LearnerBelongsToAccount,
+    }),
+  );
 
 // ---------------------------------------------------------------------------
 // Courses

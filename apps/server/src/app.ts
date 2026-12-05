@@ -7,7 +7,7 @@ import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { CurrentAccount, CurrentLearner } from "./CurrentLearner.ts";
-import { today } from "./DailyGoal.ts";
+import { dailyGoalOn, today } from "./DailyGoal.ts";
 import { Leagues } from "./League.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
@@ -63,14 +63,22 @@ export const ProgressLive = HttpApiBuilder.group(
     const current = yield* CurrentLearner;
     const xpStore = yield* XpStore;
     const completedStore = yield* LessonCompletedStore;
-    return handlers.handle("course", ({ params, query }) =>
-      Effect.gen(function* () {
-        const course = yield* courses.get(params.courseId);
-        const { learnerId } = yield* current.resolve(params.learnerId);
-        const date = yield* today(timeZoneOf(query.timeZone));
-        return yield* progressOn(course, store, xpStore, completedStore, learnerId, date);
-      }),
-    );
+    return handlers
+      .handle("course", ({ params, query }) =>
+        Effect.gen(function* () {
+          const course = yield* courses.get(params.courseId);
+          const { learnerId } = yield* current.resolve(params.learnerId);
+          const date = yield* today(timeZoneOf(query.timeZone));
+          return yield* progressOn(course, store, xpStore, completedStore, learnerId, date);
+        }),
+      )
+      .handle("dailyGoal", ({ params, query }) =>
+        Effect.gen(function* () {
+          const { learnerId } = yield* current.resolve(params.learnerId);
+          const date = yield* today(timeZoneOf(query.timeZone));
+          return yield* dailyGoalOn(store, learnerId, date);
+        }),
+      );
   }),
 );
 
