@@ -242,8 +242,8 @@ export const ConceptCounts = Schema.Struct({
 });
 export type ConceptCounts = typeof ConceptCounts.Type;
 
-/** Where the Learner stands on one Concept. */
-export const ConceptProgressStatus = Schema.Literals(["Unseen", "InProgress", "Mastered"]);
+/** Where the Learner stands on one Concept: a {@link ConceptStatus}, or Unseen before its Introduction. */
+export const ConceptProgressStatus = Schema.Literals(["Unseen", ...ConceptStatus.literals]);
 export type ConceptProgressStatus = typeof ConceptProgressStatus.Type;
 
 export const ConceptProgress = Schema.Struct({

@@ -5,7 +5,7 @@ import type { Course, CourseShape } from "./Course.ts";
 import { dailyGoalOn } from "./DailyGoal.ts";
 import { recordCompletedThenLessonStates } from "./LessonStates.ts";
 import type { MasteryRow, ProgressStore } from "./ProgressStore.ts";
-import { Tuning } from "./Tuning.ts";
+import { conceptStatusOf, Tuning } from "./Tuning.ts";
 import type { XpStore } from "./XpStore.ts";
 
 /**
@@ -25,7 +25,7 @@ const lessonsProgress = (
   const statusOf = (conceptId: string): ConceptProgressStatus => {
     const mastery = masteryOf.get(conceptId);
     if (mastery === undefined) return "Unseen";
-    return mastery >= masteryThreshold ? "Mastered" : "InProgress";
+    return conceptStatusOf(mastery, { masteryThreshold });
   };
   const lessons = course.lessons.map((lesson) => {
     const concepts = lesson.conceptIds.map((conceptId) => ({

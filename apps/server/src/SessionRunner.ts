@@ -1,7 +1,6 @@
 import {
   type Answer,
   type AnsweredExercise,
-  type ConceptStatus,
   type CourseNotFound,
   ExerciseNotCurrent,
   type Feedback,
@@ -32,7 +31,7 @@ import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
 import { type LiveSession, SessionStore, type Step } from "./SessionStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
-import { Tuning, xpOfSession } from "./Tuning.ts";
+import { conceptStatusOf, Tuning, xpOfSession } from "./Tuning.ts";
 import { XpStore } from "./XpStore.ts";
 
 const progressOf = (session: LiveSession): Progress => ({
@@ -122,7 +121,8 @@ export class SessionRunner extends Context.Service<
         conceptId: string,
         verdict: Verdict,
       ) {
-        const { masteryThreshold } = yield* Tuning;
+        const tuning = yield* Tuning;
+        const { masteryThreshold } = tuning;
         const rows = yield* store.read(learnerId);
         const previous = rows.find((row) => row.conceptId === conceptId)?.mastery ?? 0;
         // Capped at the threshold, so one wrong answer always drops a Mastered Concept back.
@@ -131,8 +131,7 @@ export class SessionRunner extends Context.Service<
           Math.max(0, previous + (verdict === "wrong" ? -1 : 1)),
         );
         yield* store.upsert(learnerId, [{ conceptId, mastery, wrong: verdict === "wrong" }]);
-        const statusOf = (value: number): ConceptStatus =>
-          value >= masteryThreshold ? "Mastered" : "InProgress";
+        const statusOf = (value: number) => conceptStatusOf(value, tuning);
         return {
           conceptId,
           name: course.name(conceptId),
