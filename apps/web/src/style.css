@@ -87,12 +87,17 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-12: 3rem;
 
   --radius-sm: 0.375rem;
   --radius-md: 0.75rem;
   --radius-full: 999px;
 
   --shell-width: 32rem;
+  /* On a desktop screen: how wide each kind of screen lets its content run. */
+  --content-wide: 72rem;
+  --content-narrow: 40rem;
+  --content-session: 48rem;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   /* Goes a little past the end and settles: for celebrations only. */
   --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -172,7 +177,8 @@ button:disabled {
 }
 
 /* ==========================================================================
-   Layout shell: one column, phone-first, centered on wider screens
+   Layout shell: one column, phone-first, centered on wider screens.
+   On a desktop screen, see "Desktop" at the end of this file.
    ========================================================================== */
 
 .shell {
@@ -3005,5 +3011,274 @@ button.lesson-badge {
 @media (prefers-reduced-motion: no-preference) {
   .tip-card {
     animation: lolo-popup-in 400ms var(--ease-overshoot) both;
+  }
+}
+
+/* ==========================================================================
+   Desktop: wider than a tablet, the screens use the room instead of staying a
+   phone-wide column. The toolbar becomes a bar across the whole window, the
+   Course page sets its progress beside its Lessons, lists turn into grids,
+   and a Session's feedback bar spans the window with its button at the end.
+   Each screen centers its content in a column as wide as its kind allows,
+   through its inline padding, so backgrounds can still reach the edges.
+   ========================================================================== */
+
+@media (min-width: 64rem) {
+  .shell {
+    max-width: none;
+  }
+
+  /* --- Pages ------------------------------------------------------------- */
+
+  .screen-page {
+    --content-width: var(--content-wide);
+    --gutter: max(var(--space-8), (100% - var(--content-width)) / 2);
+  }
+
+  .screen-narrow {
+    --content-width: var(--content-narrow);
+  }
+
+  .page-body {
+    padding: 0 var(--gutter) var(--space-8);
+  }
+
+  /* A bar across the whole window, kept in view while the page scrolls. The
+     border image paints its background and bottom line past the column. */
+  .page-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 4.5rem;
+    margin-block: 0;
+    border-image: linear-gradient(
+        to top,
+        var(--color-border-subtle) 1px,
+        var(--color-bg-surface) 1px
+      )
+      fill 0 / 0 / 0 100vmax;
+  }
+
+  /* The narrow pages' bar still spans the wide column, like the others. */
+  .screen-narrow .page-toolbar {
+    margin-inline: min(0px, (var(--content-width) - var(--content-wide)) / 2);
+  }
+
+  .page-intro {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--space-6);
+  }
+
+  .page-intro > :not(.lolo) {
+    grid-column: 2;
+  }
+
+  .page-intro > .lolo {
+    grid-row: 1 / span 3;
+  }
+
+  .page-intro > .title {
+    align-self: end;
+  }
+
+  .page-intro > :last-child {
+    align-self: start;
+  }
+
+  .title {
+    font-size: 2.25rem;
+  }
+
+  /* In the flow below the content, the actions at its end, sized to their label. */
+  .page-footer {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 0 var(--gutter) var(--space-8);
+  }
+
+  .page-footer > .button {
+    min-width: 12rem;
+  }
+
+  /* --- Course list: a grid of tiles -------------------------------------- */
+
+  .course-list {
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: var(--space-4);
+  }
+
+  .course-choice {
+    align-items: flex-end;
+    min-height: 7rem;
+    padding: var(--space-6);
+    font: var(--text-display);
+    transition:
+      scale 150ms ease-out,
+      background-color 150ms ease-out,
+      box-shadow 150ms ease-out,
+      border-color 150ms ease-out;
+  }
+
+  /* --- Course page: progress on the left, the Lessons beside it ---------- */
+
+  .page-body-course {
+    display: grid;
+    grid-template-columns: 22rem minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    gap: var(--space-6) var(--space-12);
+    align-items: start;
+  }
+
+  .page-body-course > *,
+  .page-body-course .course-progress {
+    grid-column: 1;
+  }
+
+  .page-body-course > .page-toolbar {
+    grid-column: 1 / -1;
+  }
+
+  /* Its two sections take part in the page grid directly. */
+  .page-body-course .course-progress-sections {
+    display: contents;
+  }
+
+  .page-body-course .lessons {
+    grid-column: 2;
+    grid-row: 2 / -1;
+  }
+
+  .page-body-course .page-intro {
+    grid-template-columns: 1fr;
+  }
+
+  .page-body-course .page-intro > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .page-body-course .page-intro .title {
+    font-size: 2rem;
+  }
+
+  .page-body-course .lesson-graph-scroll {
+    padding: var(--space-6);
+  }
+
+  /* --- Achievements: a grid of cards ------------------------------------- */
+
+  .achievement-list {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: var(--space-4);
+  }
+
+  .screen-narrow .achievement-list {
+    grid-template-columns: 1fr;
+  }
+
+  .achievement {
+    padding: var(--space-4);
+  }
+
+  /* --- Session: a centered column, the feedback bar across the window ---- */
+
+  .session {
+    --gutter: max(var(--space-8), (100% - var(--content-session)) / 2);
+  }
+
+  .session-header {
+    gap: var(--space-4);
+    padding: var(--space-4) var(--gutter);
+  }
+
+  .step-body {
+    gap: var(--space-8);
+    padding: var(--space-8) var(--gutter);
+  }
+
+  .session-notice p {
+    margin-inline: var(--gutter);
+  }
+
+  .step-heading {
+    font-size: 1.5rem;
+  }
+
+  .prompt .flag {
+    height: min(14rem, 26dvh);
+  }
+
+  .prompt .map {
+    height: min(20rem, 34dvh);
+  }
+
+  /* Four options read as a two by two grid, each easy to aim at. */
+  .options:not([data-layout]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .options:not([data-layout]) .option {
+    min-height: 4.5rem;
+  }
+
+  /* Four flags or maps in one row, so they fit on screen with the prompt. */
+  .options[data-layout="pictures"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .step-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-8);
+    padding: var(--space-6) var(--gutter);
+    border-block-start: 1px solid var(--color-border-subtle);
+  }
+
+  .step-footer > :not(.button) {
+    grid-column: 1;
+  }
+
+  .step-footer > .button {
+    grid-column: 2;
+    min-width: 12rem;
+  }
+
+  .feedback[data-verdict] {
+    border-block-start-color: transparent;
+  }
+
+  /* Before an answer, the feedback bar is empty: no line, no room taken. */
+  .step-footer:not(:has(.button)) {
+    padding-block: 0;
+    border: 0;
+  }
+
+  /* Loading and error screens stay a short, centered column. */
+  .screen-centered {
+    width: 100%;
+    max-width: var(--content-narrow);
+    margin-inline: auto;
+  }
+
+  /* --- Overlays: the Lesson card opens in the middle, a little wider ----- */
+
+  .lesson-dialog {
+    width: min(100%, 30rem);
+    padding: var(--space-6);
+  }
+}
+
+@media (min-width: 64rem) and (hover: hover) {
+  .course-choice:hover {
+    border-color: var(--color-border-control);
+    background: var(--color-bg-surface);
+    box-shadow: 0 6px 20px color-mix(in oklch, var(--gray-900) 10%, transparent);
   }
 }
