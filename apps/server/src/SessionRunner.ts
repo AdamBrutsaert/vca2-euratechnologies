@@ -17,9 +17,10 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer } from "effect";
 import { AchievementStore } from "./AchievementStore.ts";
-import { achievements, type LearnerStats, listingOf } from "./Achievements.ts";
+import { achievements, earnedBy, listingOf, statsOf } from "./Achievements.ts";
 import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
+import { CurrentLearner } from "./CurrentLearner.ts";
 import { Leagues } from "./League.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
@@ -27,7 +28,7 @@ import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
 import { type LiveSession, SessionStore, type Step } from "./SessionStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
-import { Tuning } from "./Tuning.ts";
+import { Tuning, xpOfSession } from "./Tuning.ts";
 import { XpStore } from "./XpStore.ts";
 
 const progressOf = (session: LiveSession): Progress => ({
@@ -67,7 +68,7 @@ export interface SessionRequest {
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
  * grades the answers. Needs the Courses, a Progress store, a Session store,
- * an XP store, an Achievement store and the Leagues.
+ * an XP store, an Achievement store, the Leagues and the current Learner.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
@@ -92,6 +93,7 @@ export class SessionRunner extends Context.Service<
       const xpStore = yield* XpStore;
       const achievementStore = yield* AchievementStore;
       const leagues = yield* Leagues;
+      const currentLearner = yield* CurrentLearner;
 
       /** Gives the Exercise's Introductions: their Concepts are no longer Unseen. */
       const deliver = (learnerId: string, planned: PlannedExercise) => {
@@ -133,25 +135,25 @@ export class SessionRunner extends Context.Service<
 
       /**
        * Ends the Session: it counts toward the Daily goal of the Learner's local
-       * day, earns XP, then unlocks the Achievements it earned.
+       * day, earns XP, then unlocks the Achievements it earned. Saved under
+       * `learnerId`, where the Session's progress is kept now.
        */
       const summarize = Effect.fn("SessionRunner.summarize")(function* (
         course: Course,
         session: LiveSession,
+        learnerId: string,
       ) {
         const tuning = yield* Tuning;
         const { masteryThreshold, dailyGoal: goal } = tuning;
         const date = yield* today(timeZoneOf(session.timeZone));
-        const finishedToday = yield* store.finishSession(session.learnerId, date);
-        const rows = yield* store.read(session.learnerId);
+        const finishedToday = yield* store.finishSession(learnerId, date);
+        const rows = yield* store.read(learnerId);
         const total = session.planned.length;
-        const xpEarned =
-          session.firstTriesCorrect * tuning.xpPerFirstTry +
-          tuning.xpSessionFinished +
-          (session.firstTriesCorrect === total ? tuning.xpPerfectSession : 0);
-        yield* xpStore.credit(session.learnerId, xpEarned);
-        const courseProgress = yield* progressOn(course, store, xpStore, session.learnerId, date);
-        yield* leagues.earned(session.learnerId);
+        const perfectSession = session.firstTriesCorrect === total;
+        const xpEarned = xpOfSession(session.firstTriesCorrect, total, tuning);
+        yield* xpStore.credit(learnerId, xpEarned);
+        const courseProgress = yield* progressOn(course, store, xpStore, learnerId, date);
+        yield* leagues.earned(learnerId);
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
         const masteredAtStart = new Set(session.masteredAtStart);
         const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });
@@ -163,26 +165,15 @@ export class SessionRunner extends Context.Service<
           ),
         );
         // Judged on every Course of the catalogue, this Session included.
-        const isMastered = (id: string) => (masteryOf.get(id) ?? 0) >= masteryThreshold;
-        const lessons = courses.list.flatMap((each) => each.lessons);
-        const stats: LearnerStats = {
-          perfectSession: session.firstTriesCorrect === total,
+        const stats = statsOf({
+          lessons: courses.list.flatMap((each) => each.lessons),
+          masteryOf,
+          masteryThreshold,
+          perfectSession,
           streak: courseProgress.dailyGoal.streak,
           xp: courseProgress.xp,
-          masteredConcepts: lessons.flatMap(({ conceptIds }) => conceptIds.filter(isMastered))
-            .length,
-          masteredLessons: lessons.filter(
-            ({ conceptIds }) => conceptIds.length > 0 && conceptIds.every(isMastered),
-          ).length,
-        };
-        const unlockedNow = new Set(
-          yield* achievementStore.unlock(
-            session.learnerId,
-            achievements
-              .filter((achievement) => achievement.earned(stats))
-              .map(({ achievementId }) => achievementId),
-          ),
-        );
+        });
+        const unlockedNow = new Set(yield* achievementStore.unlock(learnerId, earnedBy(stats)));
         return {
           firstTry: {
             correct: session.firstTriesCorrect,
@@ -267,9 +258,6 @@ export class SessionRunner extends Context.Service<
           { readonly course: Course; readonly graded: Graded; readonly session: LiveSession },
           ExerciseNotCurrent | SessionNotFound
         > = (session) => {
-          // Treated as gone when its Course is no longer in the catalogue.
-          const course = courses.list.find(({ id }) => id === session.courseId);
-          if (course === undefined) return Effect.fail(new SessionNotFound({ sessionId }));
           const [current, ...rest] = session.queue;
           if (current === undefined || current.exercise.id !== exerciseId) {
             return Effect.fail(new ExerciseNotCurrent({ exerciseId }));
@@ -288,27 +276,36 @@ export class SessionRunner extends Context.Service<
             answered: session.answered + 1,
             retries: session.retries + comebacks.length,
           };
-          return Effect.succeed([
-            { course, graded, session: next },
-            next.queue.length > 0 ? next : undefined,
-          ] as const);
+          // Treated as gone when its Course is no longer in the catalogue.
+          return courses.get(session.courseId).pipe(
+            Effect.mapError(() => new SessionNotFound({ sessionId })),
+            Effect.map(
+              (course) =>
+                [
+                  { course, graded, session: next },
+                  next.queue.length > 0 ? next : undefined,
+                ] as const,
+            ),
+          );
         };
         const { course, graded, session } = yield* sessions.advance(sessionId, step);
+        // Signed in since the Session started, its progress now counts for the Account.
+        const learnerId = yield* currentLearner.keptUnder(session.learnerId);
         const masteryChanges = [];
         for (const { conceptId, verdict } of graded.scores) {
-          masteryChanges.push(yield* applyToMastery(course, session.learnerId, conceptId, verdict));
+          masteryChanges.push(yield* applyToMastery(course, learnerId, conceptId, verdict));
         }
         const feedback: Feedback = { ...graded.feedback, masteryChanges };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
         if (upcoming === undefined) {
-          const summary = yield* summarize(course, session);
+          const summary = yield* summarize(course, session, learnerId);
           return {
             feedback,
             next: { _tag: "Finished", progress, summary },
           } satisfies AnsweredExercise;
         }
-        const exercise = yield* deliver(session.learnerId, upcoming);
+        const exercise = yield* deliver(learnerId, upcoming);
         return {
           feedback,
           next: { _tag: "NextExercise", exercise, progress },

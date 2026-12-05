@@ -3,6 +3,7 @@ import { TestClock } from "effect/testing";
 import { expect, test } from "vite-plus/test";
 import { defaultTuning } from "../src/Tuning.ts";
 import {
+  answerExercise,
   choose,
   type Client,
   fixtureCourse,
@@ -11,6 +12,7 @@ import {
   runScenario,
   signInAs,
   signOut,
+  type Turn,
 } from "./harness.ts";
 
 /** Course progress, without the Daily goal, as read through a device's Learner ID. */
@@ -184,4 +186,48 @@ test("after a merge XP is the sum and Achievements the union of both devices, an
     achievements: ["first-session", "perfect-session", "lesson-mastered"],
   });
   expect(again).toEqual(merged);
+});
+
+/** The XP a played Session earned, from its summary. */
+const xpOf = (turns: ReadonlyArray<Turn>) => {
+  const last = turns.at(-1)!.answered.next;
+  return last._tag === "Finished" ? last.summary.xpEarned : 0;
+};
+
+test("a Session started before signing in counts for the Account, its League included, when finished after the merge", async () => {
+  const { earned, progress, league } = await runScenario((client) =>
+    Effect.gen(function* () {
+      const before = xpOf(yield* playSession(client, "phone"));
+      const started = yield* client.sessions.start({
+        payload: { learnerId: "phone", courseId: fixtureCourseId, lessonId: "west" },
+      });
+      yield* signInAs("ada");
+      yield* countsOn(client, "laptop"); // The Account takes over the laptop.
+      yield* countsOn(client, "phone"); // The phone is merged into the Account.
+      let exercise = started.exercise;
+      let during = 0;
+      for (;;) {
+        const answered = yield* answerExercise(client, started.sessionId, exercise, true);
+        if (answered.next._tag === "Finished") {
+          during = answered.next.summary.xpEarned;
+          break;
+        }
+        exercise = answered.next.exercise;
+      }
+      const after = xpOf(yield* playSession(client, "laptop"));
+      const progress = yield* client.progress.course({
+        params: { learnerId: "phone", courseId: fixtureCourseId },
+        query: {},
+      });
+      return {
+        earned: before + during + after,
+        progress,
+        league: yield* client.leagues.current(),
+      };
+    }),
+  );
+
+  expect(progress.dailyGoal.finishedToday).toBe(3);
+  expect(progress.xp).toBe(earned);
+  expect(league).toMatchObject({ _tag: "Ranked", standings: [{ name: "ada", xp: earned }] });
 });

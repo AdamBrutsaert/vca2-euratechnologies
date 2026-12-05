@@ -45,6 +45,12 @@ export class CurrentLearner extends Context.Service<
     readonly resolve: (
       deviceLearnerId: string,
     ) => Effect.Effect<Learner, LearnerBelongsToAccount, HttpServerRequest.HttpServerRequest>;
+    /**
+     * The Learner ID progress first kept under `learnerId` is kept under now:
+     * the Account's, once that Learner ID was merged into an Account, else
+     * itself. A Session started before signing in keeps counting this way.
+     */
+    readonly keptUnder: (learnerId: string) => Effect.Effect<string>;
   }
 >()("server/CurrentLearner") {
   /** Needs the current Account and the Account, Progress, XP and Achievement stores. */
@@ -108,6 +114,11 @@ export class CurrentLearner extends Context.Service<
             return yield* new LearnerBelongsToAccount({ learnerId: deviceLearnerId });
           }
           return { learnerId: deviceLearnerId, accountId };
+        }),
+        keptUnder: Effect.fn("CurrentLearner.keptUnder")(function* (learnerId: string) {
+          const owner = yield* accounts.accountOf(learnerId);
+          if (Option.isNone(owner)) return learnerId;
+          return Option.getOrElse(yield* accounts.learnerOf(owner.value), () => learnerId);
         }),
       });
     }),
