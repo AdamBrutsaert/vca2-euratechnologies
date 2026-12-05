@@ -1,8 +1,16 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
-import { Api, CourseListing, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
+import {
+  AchievementState,
+  Api,
+  CourseListing,
+  CourseProgress,
+  SessionKind,
+  SessionSummary,
+} from "@vca2/contracts";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { AchievementsView, unlockedCount } from "./achievements/AchievementsView.ts";
 import { CourseListView } from "./courses/CourseListView.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
@@ -36,9 +44,22 @@ const CourseProgressState = Schema.TaggedUnion({
   FailedToLoad: {},
 });
 
+/** The Achievements as the Achievements screen knows them. */
+const AchievementsState = Schema.TaggedUnion({
+  Loading: {},
+  Loaded: { achievements: Schema.Array(AchievementState) },
+  FailedToLoad: {},
+});
+
 export const AppModel = Schema.Struct({
-  /** `courses` lists the Courses; `home` is the chosen Course's page. */
-  screen: Schema.Literals(["courses", "home", "session", "summary"]),
+  /**
+   * `courses` lists the Courses; `home` is the chosen Course's page;
+   * `achievements` lists every Achievement.
+   */
+  screen: Schema.Literals(["courses", "home", "session", "summary", "achievements"]),
+  /** The screen the Achievements screen goes back to. */
+  backFromAchievements: Schema.Literals(["courses", "home"]),
+  achievements: AchievementsState,
   courses: CoursesState,
   /** The Course picked last; set on every screen but `courses` at first. */
   course: Schema.NullOr(CourseListing),
@@ -82,6 +103,11 @@ export const AppMessage = UiSchema.TaggedEnum({
   ReachedLoloMoments: { cues: Schema.Array(LoloCue) },
   PickedLoloLines: { lines: Schema.Array(LoloLine) },
   DismissedLoloPopup: { id: Schema.Int },
+  ClickedAchievements: {},
+  SucceededLoadAchievements: { achievements: Schema.Array(AchievementState) },
+  FailedLoadAchievements: {},
+  ClickedRetryLoadAchievements: {},
+  ClickedBackFromAchievements: {},
 });
 
 export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
@@ -125,6 +151,24 @@ export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
   );
 }
 
+export class LoadAchievements extends Command.Service<LoadAchievements>()("app/LoadAchievements", {
+  args: { learnerId: Schema.String },
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId }) =>
+        client.achievements.list({ params: { learnerId } }).pipe(
+          Effect.match({
+            onSuccess: (achievements) => AppMessage.SucceededLoadAchievements({ achievements }),
+            onFailure: () => AppMessage.FailedLoadAchievements(),
+          }),
+        );
+    }),
+  );
+}
+
 /** Picks what Lolo says at each moment, at random among its lines. */
 export class PickLoloLines extends Command.Service<PickLoloLines>()("app/PickLoloLines", {
   args: { cues: Schema.Array(LoloCue) },
@@ -150,6 +194,12 @@ const summaryCues = (summary: typeof SessionSummary.Type): Array<LoloCue> => {
             : { moment: "dailyGoalMet" as const, count: 0 },
         ]
       : []),
+    // Lolo celebrates each Achievement unlocked, one popup each.
+    ...summary.achievementsUnlocked.map(({ title }) => ({
+      moment: "achievement" as const,
+      count: 0,
+      title,
+    })),
   ];
 };
 
@@ -158,6 +208,7 @@ const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 
 const loading = CourseProgressState.cases.Loading.make({});
 const loadingCourses = CoursesState.cases.Loading.make({});
+const loadingAchievements = AchievementsState.cases.Loading.make({});
 
 export const AppNoDeps = Html.component({
   name: "App",
@@ -168,6 +219,8 @@ export const AppNoDeps = Html.component({
   init: ($) =>
     $.set({
       screen: "courses" as const,
+      backFromAchievements: "courses" as const,
+      achievements: loadingAchievements,
       courses: loadingCourses,
       course: null,
       sessions: 0,
@@ -269,6 +322,24 @@ export const AppNoDeps = Html.component({
           }),
     DismissedLoloPopup: ($, { id }) =>
       $.evolve({ loloPopups: (popups) => (popups[0]?.id === id ? popups.slice(1) : popups) }),
+    // Reloaded each time, so Achievements unlocked since show up.
+    ClickedAchievements: ($) =>
+      $.evolve({
+        screen: () => "achievements" as const,
+        backFromAchievements: (back) =>
+          $.model.screen === "home" || $.model.screen === "courses" ? $.model.screen : back,
+        achievements: () => loadingAchievements,
+      }).run(focusTitle, LoadAchievements.make({ learnerId: $.props.learnerId })),
+    SucceededLoadAchievements: ($, { achievements }) =>
+      $.evolve({ achievements: () => AchievementsState.cases.Loaded.make({ achievements }) }),
+    FailedLoadAchievements: ($) =>
+      $.evolve({ achievements: () => AchievementsState.cases.FailedToLoad.make({}) }),
+    ClickedRetryLoadAchievements: ($) =>
+      $.evolve({ achievements: () => loadingAchievements }).run(
+        LoadAchievements.make({ learnerId: $.props.learnerId }),
+      ),
+    ClickedBackFromAchievements: ($) =>
+      $.evolve({ screen: () => $.model.backFromAchievements }).run(focusTitle),
   },
   subscriptions: ({ model }) => {
     const popup = model.loloPopups[0];
@@ -296,7 +367,14 @@ export const AppNoDeps = Html.component({
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
-              .children(MuteToggle(h, model.muted, AppMessage.ToggledMute())),
+              .children(
+                h.button
+                  .class("icon-button")
+                  .attrs({ type: "button", "aria-label": "Mes succès" })
+                  .on("click", AppMessage.ClickedAchievements())
+                  .children(Icon(h, "award")),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
             h.div.class("page-intro").children(
               Lolo(h, {
                 expression:
@@ -352,6 +430,11 @@ export const AppNoDeps = Html.component({
                   .attr("type", "button")
                   .on("click", AppMessage.ClickedAllCourses())
                   .children(Icon(h, "arrow-left"), "Tous les cours"),
+                h.button
+                  .class("icon-button")
+                  .attrs({ type: "button", "aria-label": "Mes succès" })
+                  .on("click", AppMessage.ClickedAchievements())
+                  .children(Icon(h, "award")),
                 MuteToggle(h, model.muted, AppMessage.ToggledMute()),
               ),
             h.div.class("page-intro").children(
@@ -416,6 +499,62 @@ export const AppNoDeps = Html.component({
                   .children("Recharger ma progression"),
               ),
         ),
+      model.screen === "achievements" &&
+        h.div.class("screen screen-page").children(
+          h.div.class("page-body").children(
+            h.div.class("page-toolbar").children(
+              h.button
+                .class("back-link")
+                .attr("type", "button")
+                .on("click", AppMessage.ClickedBackFromAchievements())
+                .children(
+                  Icon(h, "arrow-left"),
+                  model.backFromAchievements === "home" && model.course !== null
+                    ? model.course.title
+                    : "Tous les cours",
+                ),
+              MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+            ),
+            h.div.class("page-intro").children(
+              Lolo(h, {
+                expression:
+                  model.achievements._tag === "Loading"
+                    ? "thinking"
+                    : model.achievements._tag === "FailedToLoad"
+                      ? "shocked"
+                      : model.achievements.achievements.some(({ unlocked }) => unlocked)
+                        ? "celebrating"
+                        : "happy",
+              }),
+              h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Mes succès"),
+              h.div
+                .class("course-progress-status")
+                .attrs({ role: "status" })
+                .children(
+                  model.achievements._tag === "Loading" &&
+                    h.p.class("summary-empty").children("Chargement de tes succès…"),
+                  model.achievements._tag === "FailedToLoad" &&
+                    h.p
+                      .class("summary-empty")
+                      .children("Tes succès n’ont pas pu être chargés. Vérifie ta connexion."),
+                  model.achievements._tag === "Loaded" &&
+                    h.p.class("lead").children(unlockedCount(model.achievements.achievements)),
+                ),
+            ),
+            model.achievements._tag === "Loaded" &&
+              AchievementsView(h, model.achievements.achievements),
+          ),
+          model.achievements._tag === "FailedToLoad" &&
+            h.div
+              .class("page-footer")
+              .children(
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedRetryLoadAchievements())
+                  .children("Recharger mes succès"),
+              ),
+        ),
       model.screen === "session" &&
         model.course !== null &&
         Session(h, {
@@ -463,6 +602,7 @@ export const App = AppNoDeps.pipe(
   Component.provide([
     LoadCourses.layer,
     LoadCourseProgress.layer,
+    LoadAchievements.layer,
     PickLoloLines.layer,
     PlaySound.layer,
     SaveMuted.layer,

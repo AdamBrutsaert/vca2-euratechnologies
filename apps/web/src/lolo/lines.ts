@@ -8,21 +8,27 @@ export const LoloMoment = Schema.Literals([
   "perfectSession",
   "dailyGoalMet",
   "streakUp",
+  "achievement",
 ]);
 export type LoloMoment = typeof LoloMoment.Type;
 
 /**
  * A moment that just happened, with its number: the answers in a row for a
- * run, the Streak's days for a Streak up, 0 when the moment has none.
+ * run, the Streak's days for a Streak up, 0 when the moment has none; and,
+ * for an Achievement unlocked, its title.
  */
-export const LoloCue = Schema.Struct({ moment: LoloMoment, count: Schema.Int });
+export const LoloCue = Schema.Struct({
+  moment: LoloMoment,
+  count: Schema.Int,
+  title: Schema.optionalKey(Schema.String),
+});
 export type LoloCue = typeof LoloCue.Type;
 
 /** What Lolo says, ready to show. */
 export const LoloLine = Schema.Struct({ moment: LoloMoment, line: Schema.String });
 export type LoloLine = typeof LoloLine.Type;
 
-type Line = (count: number) => string;
+type Line = (count: number, title: string) => string;
 
 /** Before `?`, `!` and `:` French takes a narrow no-break space. */
 const nnbsp = " ";
@@ -77,6 +83,18 @@ const moments: Record<
       (n) => `${n} jours d’affilée${nnbsp}! Reviens demain, sinon je boude. Un peu.`,
     ],
   },
+  achievement: {
+    expression: "celebrating",
+    lines: [
+      (_, title) =>
+        `Succès débloqué${nnbsp}: « ${title} »${nnbsp}! Je sors les confettis waterproof.`,
+      (_, title) =>
+        `« ${title} »${nnbsp}! Je l’accroche au mur de mon bocal, à côté de mes plus beaux cailloux.`,
+      (_, title) =>
+        `Nouveau succès${nnbsp}: « ${title} ». J’en ai les branchies qui frétillent${nnbsp}!`,
+      (_, title) => `« ${title} », débloqué${nnbsp}! Je ne pleure pas, c’est l’eau de mon bocal.`,
+    ],
+  },
 };
 
 /** How Lolo looks at a moment. */
@@ -84,9 +102,9 @@ export const expressionOf = (moment: LoloMoment): LoloExpression => moments[mome
 
 /** One line per cue, picked at random among the moment's lines. */
 export const pickLines = (cues: ReadonlyArray<LoloCue>) =>
-  Effect.forEach(cues, ({ moment, count }) =>
+  Effect.forEach(cues, ({ moment, count, title = "" }) =>
     Random.choice(moments[moment].lines).pipe(
-      Effect.map((line): LoloLine => ({ moment, line: line(count) })),
+      Effect.map((line): LoloLine => ({ moment, line: line(count, title) })),
     ),
   );
 

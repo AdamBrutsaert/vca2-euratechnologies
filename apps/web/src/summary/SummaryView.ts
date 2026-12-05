@@ -1,4 +1,5 @@
 import { Html } from "@effect/ui/html";
+import { AchievementsUnlockedView } from "../achievements/AchievementsView.ts";
 import type { ConceptName, SessionSummary } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
@@ -51,7 +52,7 @@ const loloFor = (summary: SessionSummary): LoloExpression => {
 
 /**
  * The end of a Session: the Daily goal (celebrated when this Session met it),
- * first-try accuracy, the XP earned, the Concepts introduced, the Concepts newly Mastered and
+ * first-try accuracy, the XP earned, the Achievements unlocked, the Concepts introduced, the Concepts newly Mastered and
  * Course progress.
  */
 export const SummaryView = <M>(
@@ -82,6 +83,7 @@ export const SummaryView = <M>(
           ),
       ),
     XpEarnedView(h, summary),
+    AchievementsUnlockedView(h, summary.achievementsUnlocked),
     ConceptList(h, {
       id: "summary-mastered-heading",
       heading: "Maîtrisés dans cette session",
