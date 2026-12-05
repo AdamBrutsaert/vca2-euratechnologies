@@ -1,11 +1,13 @@
-import { Command, Component, UiSchema } from "@effect/ui";
-import { Html, HtmlCommand } from "@effect/ui/html";
+import { Command, Component, Subscription, UiSchema } from "@effect/ui";
+import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Api, CourseListing, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { CourseListView } from "./courses/CourseListView.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
+import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloPopup.ts";
+import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { browserTimeZone } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
@@ -54,6 +56,10 @@ export const AppModel = Schema.Struct({
    */
   streakWentUp: Schema.Boolean,
   muted: Schema.Boolean,
+  /** Lolo's popups: the first is on screen, the rest wait their turn. */
+  loloPopups: Schema.Array(LoloPopupState),
+  /** Popups made so far: gives each one its ID. */
+  loloPopupsMade: Schema.Int,
 });
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -72,6 +78,9 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedLeaveSession: {},
   ClickedBackHome: {},
   ToggledMute: {},
+  ReachedLoloMoments: { cues: Schema.Array(LoloCue) },
+  PickedLoloLines: { lines: Schema.Array(LoloLine) },
+  DismissedLoloPopup: { id: Schema.Int },
 });
 
 export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
@@ -115,6 +124,34 @@ export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
   );
 }
 
+/** Picks what Lolo says at each moment, at random among its lines. */
+export class PickLoloLines extends Command.Service<PickLoloLines>()("app/PickLoloLines", {
+  args: { cues: Schema.Array(LoloCue) },
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(({ cues }) =>
+    pickLines(cues).pipe(Effect.map((lines) => AppMessage.PickedLoloLines({ lines }))),
+  );
+}
+
+/** The moments the end of a Session gives Lolo, in the order they pop up. */
+const summaryCues = (summary: typeof SessionSummary.Type): Array<LoloCue> => {
+  const { streak } = summary.courseProgress.dailyGoal;
+  return [
+    ...(summary.firstTry.total > 0 && summary.firstTry.accuracy === 100
+      ? [{ moment: "perfectSession" as const, count: 0 }]
+      : []),
+    // Meeting the Daily goal is what makes the Streak go up: past day one, the Streak is the news.
+    ...(summary.dailyGoalJustMet
+      ? [
+          streak > 1
+            ? { moment: "streakUp" as const, count: streak }
+            : { moment: "dailyGoalMet" as const, count: 0 },
+        ]
+      : []),
+  ];
+};
+
 const ScreenTitle = Html.ref("App.screenTitle", "h1");
 const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 
@@ -139,6 +176,8 @@ export const AppNoDeps = Html.component({
       summary: null,
       streakWentUp: false,
       muted: $.props.muted,
+      loloPopups: [],
+      loloPopupsMade: 0,
     }).run(LoadCourses.make({})),
   update: {
     SucceededLoadCourses: ($, { courses }) =>
@@ -201,6 +240,7 @@ export const AppNoDeps = Html.component({
       }).run(
         focusTitle,
         ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
+        PickLoloLines.make({ cues: summaryCues(summary) }),
       ),
     // The answers given so far moved Mastery, so the progress shown is stale.
     RequestedLeaveSession: ($) => {
@@ -216,6 +256,37 @@ export const AppNoDeps = Html.component({
       const muted = !$.model.muted;
       return $.evolve({ muted: () => muted }).run(SaveMuted.make({ muted }));
     },
+    ReachedLoloMoments: ($, { cues }) => $.run(PickLoloLines.make({ cues })),
+    // The newest moments replace any popup still up, so popups never pile up.
+    PickedLoloLines: ($, { lines }) =>
+      lines.length === 0
+        ? $.model
+        : $.evolve({
+            loloPopups: () =>
+              lines.map((line, index) => ({ id: $.model.loloPopupsMade + index, ...line })),
+            loloPopupsMade: (made) => made + lines.length,
+          }),
+    DismissedLoloPopup: ($, { id }) =>
+      $.evolve({ loloPopups: (popups) => (popups[0]?.id === id ? popups.slice(1) : popups) }),
+  },
+  subscriptions: ({ model }) => {
+    const popup = model.loloPopups[0];
+    return [
+      popup !== undefined &&
+        Subscription.make("loloPopupTimeout", popup.id, (id) =>
+          Stream.fromEffect(
+            Effect.sleep(loloPopupDuration).pipe(Effect.as(AppMessage.DismissedLoloPopup({ id }))),
+          ),
+        ),
+      popup !== undefined &&
+        HtmlSubscription.shortcuts([
+          {
+            key: "Escape",
+            message: AppMessage.DismissedLoloPopup({ id: popup.id }),
+            whileTyping: true,
+          },
+        ]),
+    ];
   },
   view: (h, model) =>
     h.main.class("shell").children(
@@ -356,6 +427,7 @@ export const AppNoDeps = Html.component({
           onEmit: {
             ToggledMute: () => AppMessage.ToggledMute(),
             Finished: ({ summary }) => AppMessage.FinishedSession({ summary }),
+            ReachedLoloMoment: ({ cue }) => AppMessage.ReachedLoloMoments({ cues: [cue] }),
             RequestedLeave: () => AppMessage.RequestedLeaveSession(),
           },
         }),
@@ -380,6 +452,7 @@ export const AppNoDeps = Html.component({
                   .children("Revenir à l’accueil"),
               ),
           ),
+      LoloPopup(h, model.loloPopups[0], (id) => AppMessage.DismissedLoloPopup({ id })),
     ),
 });
 
@@ -387,6 +460,7 @@ export const App = AppNoDeps.pipe(
   Component.provide([
     LoadCourses.layer,
     LoadCourseProgress.layer,
+    PickLoloLines.layer,
     PlaySound.layer,
     SaveMuted.layer,
   ]),
