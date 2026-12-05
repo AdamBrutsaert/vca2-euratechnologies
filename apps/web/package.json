@@ -12,6 +12,7 @@
   "dependencies": {
     "@effect/ui": "catalog:",
     "@effect/ui-kit": "catalog:",
+    "@fontsource-variable/nunito": "catalog:",
     "@vca2/contracts": "workspace:*",
     "@vca2/course": "workspace:*",
     "effect": "catalog:"

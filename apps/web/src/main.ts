@@ -6,6 +6,8 @@ import { App } from "./App.ts";
 import { loadLearnerId } from "./learner.ts";
 import { loadLessonsView } from "./progress/lessonsView.ts";
 import { loadMuted } from "./sound.ts";
+// Nunito, self-hosted: the variable font ships with the bundle, no CDN.
+import "@fontsource-variable/nunito/wght.css";
 import "./style.css";
 
 const Main = BrowserHost.mount(
