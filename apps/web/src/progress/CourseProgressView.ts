@@ -41,7 +41,7 @@ const viewLabels: Record<LessonsView, string> = { graph: "Graphe", list: "Liste"
 const viewHints: Record<LessonsView, string> = {
   graph: "Termine une leçon pour ouvrir celles qui la suivent. Touche une leçon pour la voir.",
   list: "Termine une leçon pour ouvrir celles qui la suivent.",
-  map: "Chaque pays se colore à mesure que tu maîtrises son drapeau, sa capitale et sa position.",
+  map: "Chaque lieu se colore à mesure que tu maîtrises ses faits.",
 };
 
 /** The ways to see the Lessons, the one shown pressed. */
@@ -112,7 +112,7 @@ export const CourseMeterView = <M>(h: Html.H<M>, progress: CourseProgress) =>
  * An open or Completed Lesson has a button that starts a Session in it, a
  * Locked one names the Prerequisites it is waiting for instead; each has a
  * button that opens its Lesson page, and the
- * Lessons can be shown as their graph, or for Pays du monde as the
+ * Lessons can be shown as their graph, or for a Course about Places as the
  * Knowledge map, instead of the list. The first open Lesson not yet Completed is
  * marked as the one to play next. Each meter measures the Mastered Concepts.
  */

@@ -36,7 +36,7 @@ const gradeOne = (
     case "TypeAnswer":
       return gradeTyped(planned, answer.text, typoMinLength);
     case "PickOnMap": {
-      const correct = solution._tag === "PickOnMap" && answer.countryCode === solution.countryCode;
+      const correct = solution._tag === "PickOnMap" && answer.place === solution.place;
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
     }
     case "PlaceOnTimeline": {

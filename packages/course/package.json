@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./atlas": "./src/atlas.ts",
     "./diagrams": "./src/diagrams.ts",
     "./elements": "./src/elements.ts",
     "./flags": "./src/flags.ts",

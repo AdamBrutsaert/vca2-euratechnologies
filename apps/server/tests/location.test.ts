@@ -20,7 +20,7 @@ test("location Concepts are introduced in Course order with a map Introduction, 
   expect(introductions[0]).toEqual({
     conceptId: "FR/location",
     heading: "Nouveau pays sur la carte",
-    fact: { _tag: "Map", countryCode: "FR" },
+    fact: { _tag: "Map", map: "world", place: "FR" },
     subject: { _tag: "Text", text: "France" },
     context: { _tag: "Flag", countryCode: "FR" },
     description: "À l’ouest de l’Europe, entre l’Atlantique et la Méditerranée.",

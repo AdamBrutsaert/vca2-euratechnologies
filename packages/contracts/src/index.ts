@@ -13,14 +13,15 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 // ---------------------------------------------------------------------------
 
 /**
- * Something the web app shows the Learner: a piece of text, a flag, a country
- * highlighted on a map, an element's cell highlighted in the periodic table,
- * or one part of a diagram highlighted.
+ * Something the web app shows the Learner: a piece of text, a flag, a Place
+ * highlighted on one of the Course package's maps, an element's cell
+ * highlighted in the periodic table, or one part of a diagram highlighted.
  */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Flag: { countryCode: Schema.String },
-  Map: { countryCode: Schema.String },
+  /** The map's ID, such as `"world"` or `"fr-departements"`, and the Place's code on it. */
+  Map: { map: Schema.String, place: Schema.String },
   /** The periodic table, which comes from the Course package, with one element's cell highlighted: its atomic number. */
   PeriodicTable: { number: Schema.Int },
   /** A diagram, which comes from the Course package, such as the human body, with one of its parts highlighted. */
@@ -79,13 +80,15 @@ export const Game = Schema.TaggedUnion({
     prompt: Face,
   },
   /**
-   * A Recall Game: the Learner taps the country named in the prompt on the
-   * world map, which comes from the Course package.
+   * A Recall Game: the Learner taps the Place named in the prompt on a map,
+   * which comes from the Course package.
    */
   PickOnMap: {
     /** What the Learner is asked to do, e.g. "Où se trouve ce pays ?". */
     instruction: Schema.String,
     prompt: Face,
+    /** The ID of the map to pick on, such as `"world"`. */
+    map: Schema.String,
   },
   /**
    * A Recall Game: the Learner places the event named in the prompt, whose
@@ -153,8 +156,8 @@ export const Answer = Schema.TaggedUnion({
   /** Every pairing tried, in order. */
   MatchPairs: { attempts: Schema.Array(PairingAttempt) },
   TypeAnswer: { text: Schema.String },
-  /** The ISO code of the country tapped on the map. */
-  PickOnMap: { countryCode: Schema.String },
+  /** The code of the Place tapped on the map, such as `"FR"` or `"FR-59"`. */
+  PickOnMap: { place: Schema.String },
   /** How many of the timeline's events come before the prompt's: 0 places it first. */
   PlaceOnTimeline: { position: Schema.Int },
   /** The cell tapped in the periodic table: the atomic number of the element that belongs there. */

@@ -15,8 +15,12 @@ A sentence or two written for one **Concept** that gives it meaning: what it is,
 _Avoid_: Explanation, anecdote, blurb, definition
 
 **Fact**:
-The kind of **Concept** the Pays du monde **Course** uses: one attribute of one country: its flag, its capital or its location. Two attributes of the same country are two separate **Concepts**.
+The kind of **Concept** the Géographie **Courses** use: one attribute of one **Place**, such as a country's flag, a département's number or a river's location. Two attributes of the same Place are two separate **Concepts**.
 _Avoid_: Country (as a Concept)
+
+**Place**:
+Something on a map that **Facts** are about, and whose name the **Learner** learns alongside them: a country, a département, a state or province, a river, a mountain range, a sea.
+_Avoid_: Territory, region, location (as the thing itself)
 
 **Lesson**:
 An authored, themed group of **Concepts** that sit next to each other in a **Course**. The **Learner** picks any one that is not **Locked**, and every **Session** is played inside one.

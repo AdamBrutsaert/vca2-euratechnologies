@@ -1,4 +1,5 @@
 import { expect, it } from "vite-plus/test";
+import { atlasConceptId, atlasCourses } from "../src/atlas.ts";
 import { elements } from "../src/elements.ts";
 import { historyCourses } from "../src/history.ts";
 import { humanBody } from "../src/humanBody.ts";
@@ -25,6 +26,18 @@ const courses: Record<string, ReadonlyArray<readonly [string, string]>> = {
       course.title,
       course.lessons.flatMap((lesson) =>
         lesson.events.map((event) => [event.id, event.description] as const),
+      ),
+    ]),
+  ),
+  ...Object.fromEntries(
+    atlasCourses.map((course) => [
+      course.title,
+      course.lessons.flatMap((lesson) =>
+        lesson.places.flatMap((place) =>
+          course.factKinds.map(
+            (kind) => [atlasConceptId(place.code, kind), place.descriptions[kind] ?? ""] as const,
+          ),
+        ),
       ),
     ]),
   ),

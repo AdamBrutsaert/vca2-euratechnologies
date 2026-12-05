@@ -22,7 +22,7 @@ interface FactKindAdapter {
 }
 
 const flag = (country: Country) => ({ _tag: "Flag", countryCode: country.code }) as const;
-const map = (country: Country) => ({ _tag: "Map", countryCode: country.code }) as const;
+const map = (country: Country) => ({ _tag: "Map", map: "world", place: country.code }) as const;
 const countryName = (country: Country) => ({ _tag: "Text", text: country.name }) as const;
 /** The capital shown to the Learner: the first official one. */
 const capitalName = (country: Country) =>
