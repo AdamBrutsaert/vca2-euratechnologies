@@ -38,6 +38,7 @@ import {
   measuredAnchor,
   measureTipAnchor,
   requestTips,
+  tipAnchor,
   TipAnchorRect,
   TipsState,
 } from "./tips/tips.ts";
@@ -110,6 +111,8 @@ export const AppModel = Schema.Struct({
   /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
   lessonId: Schema.NullOr(Schema.String),
   courseProgress: CourseProgressState,
+  /** The Locked Lesson touched last: the Locked Tip points at it. */
+  lockedLessonTouched: Schema.NullOr(Schema.String),
   league: LeagueState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
@@ -138,6 +141,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedRetryLoadCourseProgress: {},
   ClickedPlayLesson: { lessonId: Schema.String },
   ClickedWeakSpots: {},
+  /** A Locked Lesson can't be played: touching it only explains why. */
+  TouchedLockedLesson: { lessonId: Schema.String },
   ClickedPlayAgain: {},
   FinishedSession: { summary: SessionSummary },
   RequestedLeaveSession: {},
@@ -332,6 +337,16 @@ const loadingCourses = CoursesState.cases.Loading.make({});
 const loadingAchievements = AchievementsState.cases.Loading.make({});
 const loadingLeague = LeagueState.cases.Loading.make({});
 
+/** The Weak spots button is offered when the Course has Concepts In progress to drill. */
+const offersWeakSpots = (progress: typeof CourseProgressState.Type) =>
+  progress._tag === "Loaded" && progress.progress.inProgress > 0;
+
+/** On the Course's page, the Weak spots Tip comes the first time its button is there. */
+const weakSpotsTip =
+  (screen: typeof AppModel.Type.screen, progress: typeof CourseProgressState.Type) =>
+  (tips: TipsState): TipsState =>
+    screen === "home" && offersWeakSpots(progress) ? requestTips(tips, ["weak-spots"]) : tips;
+
 /** The Account entry point: who is signed in, or an invitation to sign in. */
 const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
   account._tag !== "Loading" &&
@@ -394,6 +409,7 @@ export const AppNoDeps = Html.component({
       sessionKind: "Regular" as const,
       lessonId: null,
       courseProgress: loading,
+      lockedLessonTouched: null,
       league: loadingLeague,
       summary: null,
       streakWentUp: false,
@@ -423,8 +439,13 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       ),
     ClickedAllCourses: ($) => $.evolve({ screen: () => "courses" as const }).run(focusTitle),
-    SucceededLoadCourseProgress: ($, { progress }) =>
-      $.evolve({ courseProgress: () => CourseProgressState.cases.Loaded.make({ progress }) }),
+    SucceededLoadCourseProgress: ($, { progress }) => {
+      const courseProgress = CourseProgressState.cases.Loaded.make({ progress });
+      return $.evolve({
+        courseProgress: () => courseProgress,
+        tips: weakSpotsTip($.model.screen, courseProgress),
+      });
+    },
     FailedLoadCourseProgress: ($) =>
       $.evolve({ courseProgress: () => CourseProgressState.cases.FailedToLoad.make({}) }),
     ClickedRetryLoadCourseProgress: ($) => {
@@ -449,6 +470,11 @@ export const AppNoDeps = Html.component({
         sessionKind: () => "WeakSpots" as const,
         lessonId: () => null,
         streakWentUp: () => false,
+      }),
+    TouchedLockedLesson: ($, { lessonId }) =>
+      $.evolve({
+        lockedLessonTouched: () => lessonId,
+        tips: (tips) => requestTips(tips, ["locked"]),
       }),
     // Another Session of the same kind, in the same Lesson.
     ClickedPlayAgain: ($) =>
@@ -479,7 +505,11 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       );
     },
-    ClickedBackHome: ($) => $.evolve({ screen: () => "home" as const }).run(focusTitle),
+    ClickedBackHome: ($) =>
+      $.evolve({
+        screen: () => "home" as const,
+        tips: weakSpotsTip("home", $.model.courseProgress),
+      }).run(focusTitle),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
     ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
     LeftAccount: ($) =>
@@ -490,6 +520,7 @@ export const AppNoDeps = Html.component({
         screen: () => "league" as const,
         backFromPage: backFrom($.model),
         league: () => loadingLeague,
+        tips: (tips) => requestTips(tips, ["league"]),
       }).run(focusTitle, LoadLeague.make({})),
     SucceededLoadLeague: ($, { league }) =>
       $.evolve({ league: () => LeagueState.cases.Loaded.make({ league }) }),
@@ -527,7 +558,11 @@ export const AppNoDeps = Html.component({
       $.evolve({ achievements: () => loadingAchievements }).run(
         LoadAchievements.make({ learnerId: $.props.learnerId }),
       ),
-    ClickedBackFromPage: ($) => $.evolve({ screen: () => $.model.backFromPage }).run(focusTitle),
+    ClickedBackFromPage: ($) =>
+      $.evolve({
+        screen: () => $.model.backFromPage,
+        tips: weakSpotsTip($.model.backFromPage, $.model.courseProgress),
+      }).run(focusTitle),
     SucceededLoadTipsSeen: ($, { seen }) => $.evolve({ tips: (tips) => loadedSeen(tips, seen) }),
     // Tips stay off: better none than every one again.
     FailedLoadTipsSeen: ($) => $.model,
@@ -668,20 +703,26 @@ export const AppNoDeps = Html.component({
             model.courseProgress._tag === "Loaded" &&
               XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
-              CourseProgressView(h, model.courseProgress.progress, (lessonId) =>
-                AppMessage.ClickedPlayLesson({ lessonId }),
+              CourseProgressView(
+                h,
+                model.courseProgress.progress,
+                (lessonId) => AppMessage.ClickedPlayLesson({ lessonId }),
+                {
+                  touchedId: model.lockedLessonTouched,
+                  onTouch: (lessonId) => AppMessage.TouchedLockedLesson({ lessonId }),
+                },
               ),
           ),
           // Each Lesson has its own play button; Weak spots spans the whole Course, so it sits here,
           // offered only when there is something In progress to drill.
-          model.courseProgress._tag === "Loaded" &&
-            model.courseProgress.progress.inProgress > 0 &&
+          offersWeakSpots(model.courseProgress) &&
             h.div
               .class("page-footer")
               .children(
                 h.button
                   .class("button button-secondary")
                   .attr("type", "button")
+                  .attrs(tipAnchor("weak-spots"))
                   .on("click", AppMessage.ClickedWeakSpots())
                   .children("Points faibles"),
               ),
@@ -777,6 +818,7 @@ export const AppNoDeps = Html.component({
               .ref(ScreenTitle)
               .class("title")
               .attr("tabindex", "-1")
+              .attrs(tipAnchor("league"))
               .children("Ta ligue de la semaine"),
             h.div
               .class("course-progress-status")
