@@ -46,6 +46,8 @@ export type Game = typeof Game.Type;
 
 export const Exercise = Schema.Struct({
   id: Schema.String,
+  /** Whether the Exercise is a Review: it asks about a Concept the Learner has Mastered. */
+  review: Schema.Boolean,
   /** Shown, in order, before the Exercise itself. */
   introductions: Schema.Array(Introduction),
   game: Game,
@@ -61,12 +63,30 @@ export type Answer = typeof Answer.Type;
 export const Verdict = Schema.Literals(["correct", "wrong"]);
 export type Verdict = typeof Verdict.Type;
 
+/** Where a Concept the Learner has had an Introduction to stands. */
+export const ConceptStatus = Schema.Literals(["InProgress", "Mastered"]);
+export type ConceptStatus = typeof ConceptStatus.Type;
+
+/** How an answer moved the Mastery of one Concept. */
+export const MasteryChange = Schema.Struct({
+  conceptId: Schema.String,
+  /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
+  name: Schema.String,
+  previous: Schema.Int,
+  mastery: Schema.Int,
+  /** The Concept's new status, when the answer changed it; null otherwise. */
+  became: Schema.NullOr(ConceptStatus),
+});
+export type MasteryChange = typeof MasteryChange.Type;
+
 export const Feedback = Schema.Struct({
   verdict: Verdict,
   /** The correct answer, as the Learner should read it. */
   correctAnswer: Face,
   /** The correct answer, shaped like the Learner's answer. */
   solution: Answer,
+  /** One entry per Concept the answer scored. */
+  masteryChanges: Schema.Array(MasteryChange),
 });
 export type Feedback = typeof Feedback.Type;
 

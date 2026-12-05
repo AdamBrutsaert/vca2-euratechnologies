@@ -1,8 +1,10 @@
 import {
   type Answer,
   type AnsweredExercise,
+  type ConceptStatus,
   ExerciseNotCurrent,
   type Feedback,
+  type MasteryChange,
   type Progress,
   SessionNotFound,
   type StartedSession,
@@ -70,16 +72,30 @@ export class SessionRunner extends Context.Service<
         );
       };
 
-      /** Saves the answer's effect on the Concept's Mastery: +1 if correct, −1 if wrong, never below 0. */
+      /** Saves the answer's effect on the Concept's Mastery: +1 if correct, −1 if wrong, between 0 and the mastery threshold. */
       const applyToMastery = Effect.fn("SessionRunner.applyToMastery")(function* (
         learnerId: string,
         conceptId: string,
         verdict: Verdict,
       ) {
+        const { masteryThreshold } = yield* Tuning;
         const rows = yield* store.read(learnerId);
-        const mastery = rows.find((row) => row.conceptId === conceptId)?.mastery ?? 0;
-        const change = verdict === "wrong" ? -1 : 1;
-        yield* store.upsert(learnerId, [{ conceptId, mastery: Math.max(0, mastery + change) }]);
+        const previous = rows.find((row) => row.conceptId === conceptId)?.mastery ?? 0;
+        // Capped at the threshold, so one wrong answer always drops a Mastered Concept back.
+        const mastery = Math.min(
+          masteryThreshold,
+          Math.max(0, previous + (verdict === "wrong" ? -1 : 1)),
+        );
+        yield* store.upsert(learnerId, [{ conceptId, mastery }]);
+        const statusOf = (value: number): ConceptStatus =>
+          value >= masteryThreshold ? "Mastered" : "InProgress";
+        return {
+          conceptId,
+          name: course.name(conceptId),
+          previous,
+          mastery,
+          became: statusOf(mastery) === statusOf(previous) ? null : statusOf(mastery),
+        } satisfies MasteryChange;
       });
 
       const start = Effect.fn("SessionRunner.start")(function* (learnerId: string) {
@@ -101,7 +117,7 @@ export class SessionRunner extends Context.Service<
         answer: Answer,
       ) {
         // Grade and advance in one step, so an answer is never counted twice.
-        const graded = yield* Ref.modify(
+        const step = yield* Ref.modify(
           sessions,
           (
             all,
@@ -109,7 +125,7 @@ export class SessionRunner extends Context.Service<
             Effect.Effect<
               {
                 readonly current: PlannedExercise;
-                readonly feedback: Feedback;
+                readonly graded: Omit<Feedback, "masteryChanges">;
                 readonly session: LiveSession;
               },
               SessionNotFound | ExerciseNotCurrent
@@ -123,8 +139,8 @@ export class SessionRunner extends Context.Service<
             if (current === undefined || current.exercise.id !== exerciseId) {
               return [Effect.fail(new ExerciseNotCurrent({ exerciseId })), all];
             }
-            const feedback = grade(current, answer);
-            const wrong = feedback.verdict === "wrong";
+            const graded = grade(current, answer);
+            const wrong = graded.verdict === "wrong";
             const next: LiveSession = {
               ...session,
               queue: wrong ? [...rest, retryOf(current, session.retries + 1)] : rest,
@@ -134,11 +150,12 @@ export class SessionRunner extends Context.Service<
             const updated = new Map(all);
             if (next.queue.length > 0) updated.set(sessionId, next);
             else updated.delete(sessionId);
-            return [Effect.succeed({ current, feedback, session: next }), updated];
+            return [Effect.succeed({ current, graded, session: next }), updated];
           },
         );
-        const { current, feedback, session } = yield* graded;
-        yield* applyToMastery(session.learnerId, current.conceptId, feedback.verdict);
+        const { current, graded, session } = yield* step;
+        const change = yield* applyToMastery(session.learnerId, current.conceptId, graded.verdict);
+        const feedback: Feedback = { ...graded, masteryChanges: [change] };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
         if (upcoming === undefined) {

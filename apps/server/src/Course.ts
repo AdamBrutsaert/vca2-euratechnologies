@@ -30,6 +30,8 @@ export interface Question {
 export interface CourseShape {
   /** In Course order. */
   readonly lessons: ReadonlyArray<CourseLesson>;
+  /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
+  readonly name: (conceptId: string) => string;
   readonly introduction: (conceptId: string) => Introduction;
   /** Every Question the Concept can be asked through, for any Game. */
   readonly questions: (conceptId: string) => ReadonlyArray<Question>;

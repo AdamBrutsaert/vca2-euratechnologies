@@ -3,8 +3,8 @@
    Primitives name a value and are never used in a rule below. Rules use the
    semantic tokens, which name a role. Contrast pairs were measured in OKLCH:
    text on page 16.6:1, secondary text on page 6.5:1, on-accent on accent
-   5.8:1, success and danger text on their backgrounds 6.2:1 and 6.1:1,
-   control border on page 3.8:1.
+   5.8:1, accent text on accent subtle 6.5:1, success and danger text on
+   their backgrounds 6.2:1 and 6.1:1, control border on page 3.8:1.
    ========================================================================== */
 
 :root {
@@ -38,6 +38,7 @@
   --color-accent-solid: var(--blue-600);
   --color-accent-solid-hover: var(--blue-700);
   --color-accent-subtle: var(--blue-100);
+  --color-accent-text: var(--blue-700);
   --color-on-accent: var(--gray-0);
   --color-focus: var(--blue-600);
   --color-success-bg: var(--green-100);
@@ -303,6 +304,18 @@ button:disabled {
   text-wrap: balance;
 }
 
+/* Sits above the heading text it belongs to. */
+.tag {
+  display: block;
+  width: fit-content;
+  margin-block-end: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+  font: var(--text-caption);
+}
+
 .step-footer {
   position: sticky;
   bottom: 0;
@@ -451,6 +464,23 @@ button:disabled {
 .feedback[data-verdict="wrong"] .feedback-verdict,
 .feedback[data-verdict="wrong"] .feedback-detail {
   color: var(--color-danger-text);
+}
+
+.feedback-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.feedback-status .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.feedback-status[data-became="Mastered"] {
+  color: var(--color-success-text);
 }
 
 .feedback-message > * {

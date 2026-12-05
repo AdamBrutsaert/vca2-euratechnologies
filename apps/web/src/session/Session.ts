@@ -317,7 +317,16 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
   const locked = !canPick(model);
   return h.div.class("step").children(
     h.div.class("step-body").children(
-      h.h1.ref(StepHeading).class("step-heading").attr("tabindex", "-1").children(game.question),
+      h.h1
+        .ref(StepHeading)
+        .class("step-heading")
+        .attr("tabindex", "-1")
+        .children(
+          // Inside the heading, so it is read out when focus lands on the Exercise.
+          model.exercise.review && h.span.class("tag").children("Révision"),
+          model.exercise.review && " ",
+          game.question,
+        ),
       h.div.class("prompt").children(FaceView(h, game.prompt, { flagAlt: "Drapeau à identifier" })),
       h.ol.class("options").children(
         ...game.options.map((option, index) => {
@@ -373,6 +382,19 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
               h.p
                 .class("feedback-detail")
                 .children(`Réponse\u00a0: ${feedback.correctAnswer.text}`),
+            ...(feedback?.masteryChanges ?? []).map(
+              (change) =>
+                change.became !== null &&
+                h.p
+                  .class("feedback-detail feedback-status")
+                  .attr("data-became", change.became)
+                  .children(
+                    change.became === "Mastered" && Icon(h, "star"),
+                    change.became === "Mastered"
+                      ? `Maîtrise atteinte\u00a0: ${change.name}`
+                      : `À retravailler\u00a0: ${change.name}`,
+                  ),
+            ),
             model.failedToSubmit &&
               h.p
                 .class("feedback-detail")
