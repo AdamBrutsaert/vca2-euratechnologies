@@ -7,11 +7,13 @@ import {
   type MasteryChange,
   type Progress,
   SessionNotFound,
+  type SessionSummary,
   type StartedSession,
   type Verdict,
 } from "@vca2/contracts";
 import { Context, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
+import { courseProgress } from "./CourseProgress.ts";
 import { grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, type PlannedExercise } from "./SessionBuilder.ts";
@@ -25,6 +27,15 @@ interface LiveSession {
   readonly answered: number;
   /** Retries queued so far, to give each one its own Exercise ID. */
   readonly retries: number;
+  /**
+   * The Exercises planned when the Session started. Retries always queue
+   * after them, so the first `planned.length` answers are the first tries.
+   */
+  readonly planned: ReadonlyArray<PlannedExercise>;
+  /** First tries answered right so far. */
+  readonly firstTriesCorrect: number;
+  /** The Concepts already Mastered when the Session started. */
+  readonly masteredAtStart: ReadonlySet<string>;
 }
 
 const progressOf = (session: LiveSession): Progress => ({
@@ -98,6 +109,32 @@ export class SessionRunner extends Context.Service<
         } satisfies MasteryChange;
       });
 
+      const summarize = Effect.fn("SessionRunner.summarize")(function* (session: LiveSession) {
+        const { masteryThreshold } = yield* Tuning;
+        const rows = yield* store.read(session.learnerId);
+        const total = session.planned.length;
+        const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
+        const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });
+        const practiced = new Set(session.planned.map((planned) => planned.conceptId));
+        return {
+          firstTry: {
+            correct: session.firstTriesCorrect,
+            total,
+            accuracy: total === 0 ? 0 : Math.round((100 * session.firstTriesCorrect) / total),
+          },
+          introduced: session.planned.flatMap(({ exercise }) =>
+            exercise.introductions.map(({ conceptId }) => named(conceptId)),
+          ),
+          newlyMastered: Array.from(practiced)
+            .filter(
+              (id) =>
+                !session.masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
+            )
+            .map(named),
+          courseProgress: courseProgress(course, rows, masteryThreshold),
+        } satisfies SessionSummary;
+      });
+
       const start = Effect.fn("SessionRunner.start")(function* (learnerId: string) {
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
@@ -105,7 +142,19 @@ export class SessionRunner extends Context.Service<
         const first = planned[0];
         if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
-        const session: LiveSession = { learnerId, queue: planned, answered: 0, retries: 0 };
+        const session: LiveSession = {
+          learnerId,
+          queue: planned,
+          answered: 0,
+          retries: 0,
+          planned,
+          firstTriesCorrect: 0,
+          masteredAtStart: new Set(
+            rows
+              .filter((row) => row.mastery >= tuning.masteryThreshold)
+              .map((row) => row.conceptId),
+          ),
+        };
         yield* Ref.update(sessions, (all) => new Map(all).set(sessionId, session));
         const exercise = yield* deliver(learnerId, first);
         return { sessionId, exercise, progress: progressOf(session) };
@@ -141,8 +190,10 @@ export class SessionRunner extends Context.Service<
             }
             const graded = grade(current, answer);
             const wrong = graded.verdict === "wrong";
+            const firstTry = session.answered < session.planned.length;
             const next: LiveSession = {
               ...session,
+              firstTriesCorrect: session.firstTriesCorrect + (firstTry && !wrong ? 1 : 0),
               queue: wrong ? [...rest, retryOf(current, session.retries + 1)] : rest,
               answered: session.answered + 1,
               retries: wrong ? session.retries + 1 : session.retries,
@@ -159,7 +210,11 @@ export class SessionRunner extends Context.Service<
         const progress = progressOf(session);
         const upcoming = session.queue[0];
         if (upcoming === undefined) {
-          return { feedback, next: { _tag: "Finished", progress } } satisfies AnsweredExercise;
+          const summary = yield* summarize(session);
+          return {
+            feedback,
+            next: { _tag: "Finished", progress, summary },
+          } satisfies AnsweredExercise;
         }
         const exercise = yield* deliver(session.learnerId, upcoming);
         return {

@@ -10,7 +10,7 @@ import type { FlagsAndCapitals } from "@vca2/course";
 import { Effect, Layer, Random } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
-import { SessionsLive } from "../src/app.ts";
+import { ProgressLive, SessionsLive } from "../src/app.ts";
 import { Course } from "../src/Course.ts";
 import { ProgressStore, type MasteryRow } from "../src/ProgressStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
@@ -110,7 +110,7 @@ export const countryName = (code: string): string => {
   return country.name;
 };
 
-const makeClient = HttpApiTest.groups(Api, ["sessions"]);
+const makeClient = HttpApiTest.groups(Api, ["sessions", "progress"]);
 export type Client = Effect.Success<typeof makeClient>;
 
 export interface Scenario {
@@ -122,7 +122,7 @@ export interface Scenario {
 }
 
 /**
- * Runs a test program against the sessions API, with the fixture Course, an
+ * Runs a test program against the sessions and progress API, with the fixture Course, an
  * in-memory Progress store and a seeded Random. The program may also read
  * the same Progress store.
  */
@@ -132,7 +132,7 @@ export const runScenario = <A, E>(
 ): Promise<A> =>
   Effect.flatMap(makeClient, program).pipe(
     Effect.provide(
-      Layer.mergeAll(SessionsLive, HttpServer.layerServices).pipe(
+      Layer.mergeAll(SessionsLive, ProgressLive, HttpServer.layerServices).pipe(
         Layer.provideMerge(
           Layer.mergeAll(
             Course.layer(fixtureCourse),
