@@ -1,6 +1,7 @@
 import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/contracts";
 import { flagsAndCapitals } from "@vca2/course";
 import { Context, Effect, Layer } from "effect";
+import { elementsInCatalogue } from "./elements.ts";
 import { flagsAndCapitalsCourse } from "./flagsAndCapitals.ts";
 
 /** A Lesson as the Session engine sees it: Concept IDs in Course order. */
@@ -137,5 +138,5 @@ export class Courses extends Context.Service<
     );
 
   /** The app's real Courses. */
-  static readonly layerLive = Courses.layer([flagsAndCapitalsInCatalogue]);
+  static readonly layerLive = Courses.layer([flagsAndCapitalsInCatalogue, elementsInCatalogue]);
 }
