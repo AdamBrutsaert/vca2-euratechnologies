@@ -1,4 +1,4 @@
-// Transactional email: today only the password reset link (ADR 0005). Sent
+// Transactional email: today only the password reset link (ADR 0006). Sent
 // through Resend's HTTP API when configured, else written to the log so a
 // developer can follow the link without an email provider.
 

@@ -22,22 +22,26 @@ const playLabel = (lesson: LessonProgress) =>
       ? "Réviser"
       : "Continuer";
 
-/** "3 maîtrisés · 2 en cours · 11 à découvrir" */
+/** "2 en cours · 11 à découvrir": the Mastered ones are on the meter already. */
 const countsLine = (counts: ConceptCounts) =>
-  `${counts.mastered} ${plural(counts.mastered, "maîtrisé", "maîtrisés")} · ${counts.inProgress} en cours · ${counts.unseen} à découvrir`;
+  `${counts.inProgress} en cours · ${counts.unseen} à découvrir`;
 
 /**
  * Where the Learner stands in the Course: one meter for the whole Course,
- * then every Lesson in Course order, each with its counts and a button that
- * starts a Session in it when `onPlay` is given. Each meter measures the
- * Mastered Concepts.
+ * then every Lesson in Course order, each a compact row with its counts and a
+ * button that starts a Session in it when `onPlay` is given. The Course order
+ * is a suggestion: the first Lesson not yet fully Mastered is marked as the
+ * one to play next. Each meter measures the Mastered Concepts.
  */
 export const CourseProgressView = <M>(
   h: Html.H<M>,
   progress: CourseProgress,
   onPlay?: (lessonId: string) => M,
-) =>
-  h.div.class("course-progress-sections").children(
+) => {
+  const suggestedId = progress.lessons.find(
+    (lesson) => lesson.inProgress + lesson.unseen > 0,
+  )?.lessonId;
+  return h.div.class("course-progress-sections").children(
     h.section
       .class("course-progress")
       .attr("aria-labelledby", "course-progress-heading")
@@ -78,14 +82,23 @@ export const CourseProgressView = <M>(
       .class("lessons")
       .attr("aria-labelledby", "lessons-heading")
       .children(
-        h.h2.class("section-heading").attr("id", "lessons-heading").children("Leçons"),
+        h.div
+          .class("lessons-header")
+          .children(
+            h.h2.class("section-heading").attr("id", "lessons-heading").children("Leçons"),
+            h.p
+              .class("lessons-hint")
+              .children("Dans l’ordre conseillé, mais joue celle qui te tente."),
+          ),
         h.ul.class("lesson-list").children(
           ...progress.lessons.map((lesson) => {
             const label = playLabel(lesson);
+            const suggested = lesson.lessonId === suggestedId;
             return h.li
               .key(lesson.lessonId)
               .class("lesson-card")
               .attr("data-state", label === "Réviser" ? "mastered" : "open")
+              .attr("data-suggested", suggested ? "" : undefined)
               .children(
                 Meter(h, {
                   key: lesson.lessonId,
@@ -105,6 +118,8 @@ export const CourseProgressView = <M>(
                               .class("lesson-title")
                               .children(
                                 meter.label(h.span.class("meter-label")).children(lesson.title),
+                                suggested &&
+                                  h.span.class("lesson-suggested").children("Conseillée"),
                               ),
                             meter
                               .value(h.span.class("meter-value"))
@@ -131,3 +146,4 @@ export const CourseProgressView = <M>(
         ),
       ),
   );
+};

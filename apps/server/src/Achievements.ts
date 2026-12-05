@@ -14,6 +14,32 @@ export interface LearnerStats {
   readonly masteredLessons: number;
 }
 
+/**
+ * The stats of a Learner as a Session ends, from their Mastery of each
+ * Concept: Mastered Concepts and Lessons are counted over `lessons`, every
+ * Lesson of the catalogue.
+ */
+export const statsOf = (input: {
+  readonly lessons: ReadonlyArray<{ readonly conceptIds: ReadonlyArray<string> }>;
+  readonly masteryOf: ReadonlyMap<string, number>;
+  readonly masteryThreshold: number;
+  readonly perfectSession: boolean;
+  readonly streak: number;
+  readonly xp: number;
+}): LearnerStats => {
+  const isMastered = (id: string) => (input.masteryOf.get(id) ?? 0) >= input.masteryThreshold;
+  return {
+    perfectSession: input.perfectSession,
+    streak: input.streak,
+    xp: input.xp,
+    masteredConcepts: input.lessons.flatMap(({ conceptIds }) => conceptIds.filter(isMastered))
+      .length,
+    masteredLessons: input.lessons.filter(
+      ({ conceptIds }) => conceptIds.length > 0 && conceptIds.every(isMastered),
+    ).length,
+  };
+};
+
 /** An Achievement of the catalogue, with what unlocks it. */
 export interface Achievement extends AchievementListing {
   readonly earned: (stats: LearnerStats) => boolean;
@@ -86,3 +112,9 @@ export const listingOf = ({ achievementId, title, description }: Achievement) =>
   title,
   description,
 });
+
+/** The IDs of every Achievement the stats earn, unlocked already or not. */
+export const earnedBy = (stats: LearnerStats): ReadonlyArray<string> =>
+  achievements
+    .filter((achievement) => achievement.earned(stats))
+    .map(({ achievementId }) => achievementId);

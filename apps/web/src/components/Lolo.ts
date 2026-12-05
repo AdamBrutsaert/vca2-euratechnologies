@@ -116,11 +116,9 @@ const Face = <M>(h: Html.H<M>, expression: LoloExpression) => {
 /** Arms first, so the body hides their shoulder ends. */
 const Arms = <M>(h: Html.H<M>, expression: LoloExpression) => {
   switch (expression) {
+    // Both paws thrown up, in front of the gills (see Extras).
     case "celebrating":
-      return [
-        h.path.class("lolo-arm").attr("d", "M40 90 L18 70"),
-        h.path.class("lolo-arm").attr("d", "M80 90 L102 70"),
-      ];
+      return [];
     case "shocked":
       return [
         h.path.class("lolo-arm").attr("d", "M40 94 L22 90"),
@@ -139,22 +137,30 @@ const Arms = <M>(h: Html.H<M>, expression: LoloExpression) => {
 
 const confettiTones = ["accent", "streak", "success"] as const;
 
+const celebratingConfetti = <M>(h: Html.H<M>) =>
+  [
+    h.rect.attrs({ x: "14", y: "6", width: "5", height: "5", rx: "1" }),
+    h.circle.attrs({ cx: "104", cy: "10", r: "3" }),
+    h.rect.attrs({ x: "96", y: "100", width: "5", height: "5", rx: "1" }),
+    h.circle.attrs({ cx: "10", cy: "96", r: "2.5" }),
+    h.path.attr("d", "M60 0 L62 5 L67 6 L62 7 L60 12 L58 7 L53 6 L58 5 Z"),
+  ].map((piece, index) =>
+    piece
+      .class("lolo-confetti")
+      .attr("data-tone", confettiTones[index % confettiTones.length])
+      .attr("style", `--i:${index}`),
+  );
+
 /** Things around Lolo: confetti, a thought bubble. Drawn last, on top. */
 const Extras = <M>(h: Html.H<M>, expression: LoloExpression) => {
   switch (expression) {
     case "celebrating":
       return [
-        h.rect.attrs({ x: "14", y: "6", width: "5", height: "5", rx: "1" }),
-        h.circle.attrs({ cx: "104", cy: "10", r: "3" }),
-        h.rect.attrs({ x: "96", y: "100", width: "5", height: "5", rx: "1" }),
-        h.circle.attrs({ cx: "10", cy: "96", r: "2.5" }),
-        h.path.attr("d", "M60 0 L62 5 L67 6 L62 7 L60 12 L58 7 L53 6 L58 5 Z"),
-      ].map((piece, index) =>
-        piece
-          .class("lolo-confetti")
-          .attr("data-tone", confettiTones[index % confettiTones.length])
-          .attr("style", `--i:${index}`),
-      );
+        // Paws thrown up, drawn over the gills so they show whole.
+        h.path.class("lolo-arm").attr("d", "M40 92 Q24 92 15 76"),
+        h.path.class("lolo-arm").attr("d", "M80 92 Q96 92 105 76"),
+        ...celebratingConfetti(h),
+      ];
     case "thinking":
       return [
         // A paw raised to the chin.

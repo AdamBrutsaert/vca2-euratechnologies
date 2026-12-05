@@ -81,3 +81,12 @@ export const defaultTuning: TuningShape = {
 export const Tuning = Context.Reference<TuningShape>("server/Tuning", {
   defaultValue: () => defaultTuning,
 });
+
+/**
+ * The XP a finished Session earns: some for each Exercise right the first
+ * time, some for finishing it, and more when every Exercise was.
+ */
+export const xpOfSession = (firstTriesCorrect: number, total: number, tuning: TuningShape) =>
+  firstTriesCorrect * tuning.xpPerFirstTry +
+  tuning.xpSessionFinished +
+  (firstTriesCorrect === total ? tuning.xpPerfectSession : 0);

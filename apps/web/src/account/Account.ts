@@ -5,7 +5,7 @@ import { Icon } from "../components/Icon.ts";
 import { Lolo } from "../components/Lolo.ts";
 import { forgetLearnerId } from "../learner.ts";
 
-// Accounts are Better Auth's (ADR 0005): its routes under /api/auth set a
+// Accounts are Better Auth's (ADR 0006): its routes under /api/auth set a
 // same-origin session cookie, which every later API request carries. After
 // signing in, up or out the page reloads, so everything is read again as the
 // new Learner.

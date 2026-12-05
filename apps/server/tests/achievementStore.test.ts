@@ -8,7 +8,10 @@ import { migrate } from "../src/migrations.ts";
  * The behaviour every Achievement store shares, so the Postgres store can be
  * checked against the in-memory one.
  */
-const behavesLikeAnAchievementStore = (layer: Layer.Layer<AchievementStore, unknown>) => {
+const behavesLikeAnAchievementStore = (
+  layer: Layer.Layer<AchievementStore, unknown>,
+  kind: "memory" | "Postgres",
+) => {
   test("an Achievement unlocks once per Learner, and only the fresh ones come back", async () => {
     const learner = crypto.randomUUID();
     const other = crypto.randomUUID();
@@ -34,28 +37,32 @@ const behavesLikeAnAchievementStore = (layer: Layer.Layer<AchievementStore, unkn
     });
   });
 
-  test("merging one Learner's Achievements into another's unlocks the union for them", async () => {
-    const device = crypto.randomUUID();
-    const account = crypto.randomUUID();
-    const result = await Effect.gen(function* () {
-      const store = yield* AchievementStore;
-      yield* store.unlock(device, ["first-session", "perfect-session"]);
-      yield* store.unlock(account, ["first-session", "streak-3"]);
-      yield* store.merge(device, account);
-      return {
-        account: [...(yield* store.unlocked(account))].sort(),
-        device: [...(yield* store.unlocked(device))].sort(),
-      };
-    }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
-    expect(result).toEqual({
-      account: ["first-session", "perfect-session", "streak-3"],
-      device: ["first-session", "perfect-session"],
-    });
-  });
+  // In memory, accounts.test.ts checks this through the HTTP API already.
+  test.skipIf(kind === "memory")(
+    "merging one Learner's Achievements into another's unlocks the union for them",
+    async () => {
+      const device = crypto.randomUUID();
+      const account = crypto.randomUUID();
+      const result = await Effect.gen(function* () {
+        const store = yield* AchievementStore;
+        yield* store.unlock(device, ["first-session", "perfect-session"]);
+        yield* store.unlock(account, ["first-session", "streak-3"]);
+        yield* store.merge(device, account);
+        return {
+          account: [...(yield* store.unlocked(account))].sort(),
+          device: [...(yield* store.unlocked(device))].sort(),
+        };
+      }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
+      expect(result).toEqual({
+        account: ["first-session", "perfect-session", "streak-3"],
+        device: ["first-session", "perfect-session"],
+      });
+    },
+  );
 };
 
 describe("in-memory Achievement store", () => {
-  behavesLikeAnAchievementStore(AchievementStore.layerMemory);
+  behavesLikeAnAchievementStore(AchievementStore.layerMemory, "memory");
 });
 
 // Opt-in: needs a throwaway Postgres, e.g.
@@ -69,5 +76,6 @@ describe.skipIf(testDatabaseUrl === undefined)("Postgres Achievement store", () 
       Layer.provide(Layer.effectDiscard(migrate)),
       Layer.provide(client),
     ),
+    "Postgres",
   );
 });

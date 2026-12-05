@@ -9,7 +9,16 @@ vp run start
 
 ## Stores
 
-Learner progress (the Progress store) and the Sessions in play (the Session store) are kept in memory without `DATABASE_URL`, and lost on restart (the server logs a warning). With `DATABASE_URL`, both are stored in Postgres (ADR 0002). A Session untouched for 24 hours expires.
+The server keeps its data in stores:
+
+- the Progress store: Learner progress (Mastery and finished Sessions);
+- the Session store: the Sessions in play;
+- the XP store: every XP earned, with when;
+- the Achievement store: the Achievements each Learner unlocked;
+- the Account store: which Learner IDs belong to which Account;
+- the League store: the week's Leagues, their members and last week's results.
+
+Without `DATABASE_URL` they are kept in memory, and lost on restart (the server logs a warning); Accounts then use Better Auth's in-memory adapter. With `DATABASE_URL`, all are stored in Postgres (ADR 0002), next to Better Auth's tables (ADR 0006). A Session untouched for 24 hours expires.
 
 The server reads `DATABASE_URL` from the environment or from `apps/server/.env`. `.env` is git-ignored: never commit a connection string.
 
@@ -53,7 +62,7 @@ localStorage.setItem("vca2.learnerId", "demo-learner");
 
 ### Testing against Postgres
 
-The Postgres Progress store and Session store tests are skipped unless `TEST_DATABASE_URL` points to a throwaway database. It runs the migrations and writes rows for random Learner IDs. For example:
+The Postgres store tests (Progress, Session, XP, Achievement and League stores) are skipped unless `TEST_DATABASE_URL` points to a throwaway database. It runs the migrations and writes rows for random Learner IDs. For example:
 
 ```sh
 docker run -d --rm --name vca2-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17-alpine

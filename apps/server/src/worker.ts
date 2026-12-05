@@ -10,7 +10,7 @@ import { StoresPostgres } from "./database.ts";
 import { emailSender } from "./email.ts";
 
 // The Cloudflare Worker (ADR 0003). It serves `/api`, Better Auth's
-// `/api/auth` included (ADR 0005); Cloudflare serves the web app's static
+// `/api/auth` included (ADR 0006); Cloudflare serves the web app's static
 // files without reaching the Worker.
 
 /**
