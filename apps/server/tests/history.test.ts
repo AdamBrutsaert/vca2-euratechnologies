@@ -65,7 +65,7 @@ const catalogue: ReadonlyArray<Course> = [
   {
     id: courseId,
     title: "Histoire",
-    look: { color: "amber", icon: "hourglass" },
+    subject: { title: "Histoire", look: { color: "amber", icon: "hourglass" } },
     ...historyCourse(fixtureHistory),
   },
 ];
@@ -145,15 +145,19 @@ const allEventsAt = (mastery: number) => ({
   learner: fixtureEvents.map(({ id }) => ({ conceptId: `history/${id}`, mastery })),
 });
 
-test("History is listed, in Lessons by period, and its first Session introduces the oldest event with its date", async () => {
+test("History is four Courses, one per period, listed under Histoire, and the Antiquité's first Session introduces the oldest event with its date", async () => {
   const { courses, introduction, lessons } = await runScenario(
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: "history", lessonId: "antiquity" },
+          payload: {
+            learnerId: "learner",
+            courseId: "antiquity",
+            lessonId: "egypt-and-mesopotamia",
+          },
         });
         const progress = yield* client.progress.course({
-          params: { learnerId: "learner", courseId: "history" },
+          params: { learnerId: "learner", courseId: "antiquity" },
           query: {},
         });
         return {
@@ -162,26 +166,35 @@ test("History is listed, in Lessons by period, and its first Session introduces 
           lessons: progress.lessons.map(({ title }) => title),
         };
       }),
-    { courses: [historyInCatalogue] },
+    { courses: historyInCatalogue },
   );
 
-  expect(courses).toEqual([
-    { courseId: "history", title: "Histoire", color: "amber", icon: "hourglass" },
-  ]);
+  expect(courses).toEqual(
+    [
+      ["antiquity", "Antiquité"],
+      ["middle-ages", "Moyen Âge"],
+      ["early-modern", "Temps modernes"],
+      ["contemporary", "Époque contemporaine"],
+    ].map(([courseId, title]) => ({
+      courseId,
+      title,
+      subject: "Histoire",
+      color: "amber",
+      icon: "hourglass",
+    })),
+  );
   expect(lessons).toEqual([
-    "Antiquité",
-    "Moyen Âge",
-    "Temps modernes",
-    "Révolutions et XIXe siècle",
-    "De 1900 à 1945",
-    "Depuis 1945",
+    "Égypte et Mésopotamie",
+    "Grèce antique",
+    "Rome, de la Ville à l’Empire",
+    "Empire romain et fin de l’Antiquité",
   ]);
   expect(introduction).toEqual({
-    conceptId: "history/great-pyramid-of-giza",
+    conceptId: "history/invention-of-cuneiform",
     heading: "Nouvel événement",
-    fact: { _tag: "Text", text: "XXVIe siècle av. J.-C." },
-    subject: { _tag: "Text", text: "Construction de la pyramide de Khéops" },
-    description: expect.stringContaining("Khéops"),
+    fact: { _tag: "Text", text: "XXXIIe siècle av. J.-C." },
+    subject: { _tag: "Text", text: "Invention de l’écriture cunéiforme" },
+    description: expect.stringContaining("Sumer"),
   });
 });
 

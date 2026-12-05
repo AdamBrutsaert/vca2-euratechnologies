@@ -190,7 +190,7 @@ export const countriesOfTheWorldCourse = (content: CountriesOfTheWorld): CourseS
       const { country, kind } = factOf(id);
       return `${country.name} (${adapters[kind].name(country)})`;
     },
-    subject: (id) => factOf(id).country.code,
+    about: (id) => factOf(id).country.code,
     introduction: (id) => {
       const { country, kind } = factOf(id);
       return {

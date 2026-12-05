@@ -281,9 +281,9 @@ test("Courses whose Prerequisites form a cycle or name an unknown Lesson are ref
   await expect(load(["atlantis"])).rejects.toThrow(/unknown Lesson atlantis/);
 });
 
-test("a new Learner finds only the starting Lessons of the real Courses open, and Éléments chimiques and Histoire are chains", async () => {
-  const real = [countriesOfTheWorldInCatalogue, elementsInCatalogue, historyInCatalogue];
-  const [flags, elements, history] = await runScenario(
+test("a new Learner finds only the starting Lessons of the real Courses open, Éléments chimiques is a chain, and each History Course opens on its own", async () => {
+  const real = [countriesOfTheWorldInCatalogue, elementsInCatalogue, ...historyInCatalogue];
+  const [flags, elements, ...history] = await runScenario(
     (client) =>
       Effect.forEach(real, ({ id }) =>
         client.progress.course({ params: { learnerId: "learner", courseId: id }, query: {} }),
@@ -295,12 +295,15 @@ test("a new Learner finds only the starting Lessons of the real Courses open, an
     progress.lessons.filter(({ locked }) => !locked).map(({ lessonId }) => lessonId);
   expect(openIn(flags)).toHaveLength(5);
   expect(openIn(elements)).toEqual([elements.lessons[0]?.lessonId]);
-  expect(openIn(history)).toEqual([history.lessons[0]?.lessonId]);
-  for (const { lessons } of [elements, history]) {
-    expect(lessons.slice(1).map(({ prerequisites }) => prerequisites)).toEqual(
-      lessons.slice(0, -1).map(({ lessonId }) => [lessonId]),
-    );
-  }
+  expect(elements.lessons.slice(1).map(({ prerequisites }) => prerequisites)).toEqual(
+    elements.lessons.slice(0, -1).map(({ lessonId }) => [lessonId]),
+  );
+  expect(history.map(openIn)).toEqual([
+    ["egypt-and-mesopotamia", "ancient-greece"],
+    ["franks-and-carolingians", "byzantium-and-islam"],
+    ["age-of-discovery", "renaissance-and-reformation"],
+    ["revolutions"],
+  ]);
 });
 
 test("Course progress gives each introduced Concept its name, Fact and Description, and an Unseen one only its status, in a Locked Lesson too", async () => {

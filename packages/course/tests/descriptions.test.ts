@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { elements } from "../src/elements.ts";
-import { history } from "../src/history.ts";
+import { historyCourses } from "../src/history.ts";
 import { countriesOfTheWorld, factConceptId, factKinds } from "../src/index.ts";
 
 /** About two short sentences: what fits on the Introduction card on a phone. */
@@ -15,8 +15,13 @@ const courses: Record<string, ReadonlyArray<readonly [string, string]>> = {
       ),
     ),
   ),
-  Histoire: history.lessons.flatMap((lesson) =>
-    lesson.events.map((event) => [event.id, event.description] as const),
+  ...Object.fromEntries(
+    historyCourses.map((course) => [
+      course.title,
+      course.lessons.flatMap((lesson) =>
+        lesson.events.map((event) => [event.id, event.description] as const),
+      ),
+    ]),
   ),
   Sciences: elements.lessons.flatMap((lesson) =>
     lesson.elements.map((element) => [element.symbol, element.description] as const),

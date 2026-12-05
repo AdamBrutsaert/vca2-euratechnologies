@@ -222,7 +222,7 @@ const exerciseCounter = (tuning: TuningShape) => {
 type ExerciseCounter = ReturnType<typeof exerciseCounter>;
 
 /**
- * Plans one Exercise per slot. Wrong options are drawn from subjects already
+ * Plans one Exercise per slot. Wrong options are drawn from what is already
  * seen first (a country any of whose Facts is introduced), then from the same
  * Lesson. A share of the practice Exercises are match pairs, which pair
  * introduced Concepts only, among those `pairable` allows.
@@ -244,17 +244,17 @@ const planSlots = Effect.fn("planSlots")(function* (
   const planned: Array<PlannedExercise> = [];
   for (const [index, slot] of slots.entries()) {
     introduced.add(slot.conceptId);
-    // A subject counts as seen once any of its Concepts is introduced, e.g. a country through its flag.
-    const seenSubjects = new Set(Array.from(introduced, course.subject));
-    const seenSubject = (id: string) => seenSubjects.has(course.subject(id));
-    // Wrong options come first from seen subjects, then from the same Lesson, then from anywhere.
+    // What a Concept is about counts as seen once any Concept about it is introduced, e.g. a country through its flag.
+    const seenAbout = new Set(Array.from(introduced, course.about));
+    const isAboutSeen = (id: string) => seenAbout.has(course.about(id));
+    // Wrong options come first from what is already seen, then from the same Lesson, then from anywhere.
     const tiers = [
-      inCourse.filter(seenSubject),
+      inCourse.filter(isAboutSeen),
       inCourse.filter(
-        (id) => !seenSubject(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
+        (id) => !isAboutSeen(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
       ),
       inCourse.filter(
-        (id) => !seenSubject(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
+        (id) => !isAboutSeen(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
       ),
     ];
     const candidates: Array<string> = [];

@@ -44,17 +44,23 @@ const catalogue: ReadonlyArray<Course> = [
   {
     id: "islands",
     title: "Îles",
-    look: { color: "violet", icon: "flask" },
+    subject: { title: "Sciences", look: { color: "violet", icon: "flask" } },
     ...countriesOfTheWorldCourse(islands),
   },
 ];
 
-test("the Course list gives each Course's ID, title, colour and icon, in catalogue order", async () => {
+test("the Course list gives each Course's ID, title, Subject, colour and icon, in catalogue order", async () => {
   const courses = await runScenario((client) => client.courses.list(), { courses: catalogue });
 
   expect(courses).toEqual([
-    { courseId: fixtureCourseId, title: "Pays du monde", color: "sky", icon: "globe" },
-    { courseId: "islands", title: "Îles", color: "violet", icon: "flask" },
+    {
+      courseId: fixtureCourseId,
+      title: "Pays du monde",
+      subject: "Géographie",
+      color: "sky",
+      icon: "globe",
+    },
+    { courseId: "islands", title: "Îles", subject: "Sciences", color: "violet", icon: "flask" },
   ]);
 });
 
