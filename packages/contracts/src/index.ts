@@ -157,6 +157,8 @@ export type SessionKind = typeof SessionKind.Type;
 
 export const StartSessionRequest = Schema.Struct({
   learnerId: Schema.String,
+  /** The Course to play: a Course ID from the Course list. */
+  courseId: Schema.String,
   /** `Regular` when missing. */
   kind: Schema.optionalKey(SessionKind),
   timeZone: Schema.optionalKey(TimeZone),
@@ -271,12 +273,19 @@ export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
   { httpApiStatus: 409 },
 ) {}
 
+/** No Course has this Course ID. */
+export class CourseNotFound extends Schema.TaggedError<CourseNotFound>()(
+  "CourseNotFound",
+  { courseId: Schema.String },
+  { httpApiStatus: 404 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
-      error: NothingInProgress,
+      error: [CourseNotFound, NothingInProgress],
     }),
   )
   .add(
@@ -290,11 +299,30 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   .prefix("/sessions");
 
 export const ProgressGroup = HttpApiGroup.make("progress").add(
-  HttpApiEndpoint.get("course", "/learners/:learnerId/progress", {
-    params: { learnerId: Schema.String },
+  HttpApiEndpoint.get("course", "/learners/:learnerId/courses/:courseId/progress", {
+    params: { learnerId: Schema.String, courseId: Schema.String },
     query: { timeZone: Schema.optionalKey(TimeZone) },
     success: CourseProgress,
+    error: CourseNotFound,
   }),
+);
+
+// ---------------------------------------------------------------------------
+// Courses
+// ---------------------------------------------------------------------------
+
+/** A Course as the Course list shows it. */
+export const CourseListing = Schema.Struct({
+  /** Stable, e.g. "flags-and-capitals": what starting a Session and reading progress take. */
+  courseId: Schema.String,
+  /** As the Learner reads it, e.g. "Drapeaux et capitales". */
+  title: Schema.String,
+});
+export type CourseListing = typeof CourseListing.Type;
+
+export const CoursesGroup = HttpApiGroup.make("courses").add(
+  /** Every Course, in the order the home page shows them. */
+  HttpApiEndpoint.get("list", "/courses", { success: Schema.Array(CourseListing) }),
 );
 
 // Single source of truth: the server implements it, the web app derives a client from it.
@@ -302,4 +330,5 @@ export const Api = HttpApi.make("api")
   .add(HealthGroup)
   .add(SessionsGroup)
   .add(ProgressGroup)
+  .add(CoursesGroup)
   .prefix("/api");

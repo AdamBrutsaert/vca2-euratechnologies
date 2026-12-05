@@ -6,6 +6,7 @@ import { type LiveSession, SessionStore } from "../src/SessionStore.ts";
 
 const session: LiveSession = {
   learnerId: "learner",
+  courseId: "flags-and-capitals",
   timeZone: "Europe/Paris",
   queue: [],
   answered: 0,

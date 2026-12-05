@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { Layer, Redacted } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { ApiLive } from "./app.ts";
-import { Course } from "./Course.ts";
+import { Courses } from "./Course.ts";
 import { StoresPostgres } from "./database.ts";
 
 // The Cloudflare Worker (ADR 0003). It serves `/api`; Cloudflare serves the
@@ -19,7 +19,7 @@ const makeApp = () =>
   HttpRouter.toWebHandler(
     ApiLive.pipe(
       Layer.provide([
-        Course.layerFlagsAndCapitals,
+        Courses.layerLive,
         StoresPostgres.pipe(
           Layer.provide(PgClient.layer({ url: Redacted.make(env.HYPERDRIVE.connectionString) })),
         ),

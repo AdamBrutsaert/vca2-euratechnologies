@@ -9,6 +9,7 @@ import {
   read,
   rightOptionId,
   runScenario,
+  fixtureCourseId,
 } from "./harness.ts";
 
 test("a first Session introduces at most 3 Concepts, each right before its first Exercise, over 10 Exercises", async () => {
@@ -39,7 +40,9 @@ test("giving a Concept its Introduction stores Mastery 0 for that Learner", asyn
     Effect.gen(function* () {
       const store = yield* ProgressStore;
       const before = yield* store.read("new-learner");
-      const started = yield* client.sessions.start({ payload: { learnerId: "new-learner" } });
+      const started = yield* client.sessions.start({
+        payload: { learnerId: "new-learner", courseId: fixtureCourseId },
+      });
       const after = yield* store.read("new-learner");
       const introduced = started.exercise.introductions.map(({ conceptId }) => conceptId);
       return { before, after, introduced };
