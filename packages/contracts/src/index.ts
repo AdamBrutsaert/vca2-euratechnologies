@@ -41,6 +41,12 @@ export const Game = Schema.TaggedUnion({
     prompt: Face,
     options: Schema.Array(Option),
   },
+  /** A Recall Game: the Learner types the answer, a country or capital name. */
+  TypeAnswer: {
+    /** The instruction, e.g. "Quelle est la capitale de ce pays ?". */
+    question: Schema.String,
+    prompt: Face,
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -57,6 +63,7 @@ export type Exercise = typeof Exercise.Type;
 /** What the Learner did, shaped by the Game. */
 export const Answer = Schema.TaggedUnion({
   MultipleChoice: { optionId: Schema.String },
+  TypeAnswer: { text: Schema.String },
 });
 export type Answer = typeof Answer.Type;
 
@@ -85,6 +92,11 @@ export const Feedback = Schema.Struct({
   correctAnswer: Face,
   /** The correct answer, shaped like the Learner's answer. */
   solution: Answer,
+  /**
+   * Set when a typed answer was accepted despite a typo: the name the Learner
+   * meant, spelled right.
+   */
+  watchSpelling: Schema.optionalKey(Schema.String),
   /** One entry per Concept the answer scored. */
   masteryChanges: Schema.Array(MasteryChange),
 });
