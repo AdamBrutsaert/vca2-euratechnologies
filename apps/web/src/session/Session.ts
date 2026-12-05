@@ -1,0 +1,374 @@
+import { Command, Component, UiSchema } from "@effect/ui";
+import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
+import { Progress } from "@effect/ui-kit";
+import {
+  AnsweredExercise,
+  Api,
+  Exercise,
+  type Introduction,
+  Progress as SessionProgress,
+  StartedSession,
+} from "@vca2/contracts";
+import { Effect, Schema } from "effect";
+import { HttpApiClient } from "effect/http-api";
+import { FaceView } from "../components/FaceView.ts";
+import { Icon } from "../components/Icon.ts";
+
+const Playing = {
+  sessionId: Schema.String,
+  exercise: Exercise,
+  progress: SessionProgress,
+  /** How many of the Exercise's Introductions the Learner has moved past. */
+  introductionsSeen: Schema.Int,
+  /** The option sent and waiting for its feedback. */
+  picked: Schema.NullOr(Schema.String),
+  answered: Schema.NullOr(AnsweredExercise),
+  failedToSubmit: Schema.Boolean,
+};
+
+export const SessionModel = Schema.TaggedUnion({
+  Starting: {},
+  FailedToStart: {},
+  Playing,
+});
+export type SessionModel = typeof SessionModel.Type;
+type PlayingModel = Extract<SessionModel, { _tag: "Playing" }>;
+
+export const SessionProps = Schema.Struct({ learnerId: Schema.String });
+
+export const SessionMessage = UiSchema.TaggedEnum({
+  SucceededStartSession: { started: StartedSession },
+  FailedStartSession: {},
+  ClickedRetryStart: {},
+  ClickedContinueIntroduction: {},
+  PickedOption: { optionId: Schema.String },
+  SucceededSubmitAnswer: { answered: AnsweredExercise },
+  FailedSubmitAnswer: {},
+  ClickedContinue: {},
+  ClickedLeave: {},
+});
+
+export const SessionEvents = UiSchema.TaggedEnum({
+  Finished: {},
+  RequestedLeave: {},
+});
+
+export class StartSession extends Command.Service<StartSession>()("session/StartSession", {
+  args: { learnerId: Schema.String },
+  success: SessionMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId }) =>
+        client.sessions.start({ payload: { learnerId } }).pipe(
+          Effect.match({
+            onSuccess: (started) => SessionMessage.SucceededStartSession({ started }),
+            onFailure: () => SessionMessage.FailedStartSession(),
+          }),
+        );
+    }),
+  );
+}
+
+export class SubmitAnswer extends Command.Service<SubmitAnswer>()("session/SubmitAnswer", {
+  args: { sessionId: Schema.String, exerciseId: Schema.String, optionId: Schema.String },
+  success: SessionMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ sessionId, exerciseId, optionId }) =>
+        client.sessions
+          .answer({
+            params: { sessionId },
+            payload: { exerciseId, answer: { _tag: "MultipleChoice", optionId } },
+          })
+          .pipe(
+            Effect.match({
+              onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
+              onFailure: () => SessionMessage.FailedSubmitAnswer(),
+            }),
+          );
+    }),
+  );
+}
+
+/** The heading of whatever step is on screen; focus moves to it on each step. */
+const StepHeading = Html.ref("Session.stepHeading", "h1");
+const ContinueButton = Html.ref("Session.continue", "button");
+
+const focusStep = HtmlCommand.focus(StepHeading, () => Component.noop);
+
+const playing = (model: SessionModel, f: (model: PlayingModel) => SessionModel): SessionModel =>
+  model._tag === "Playing" ? f(model) : model;
+
+const currentIntroduction = (model: PlayingModel): Introduction | undefined =>
+  model.exercise.introductions[model.introductionsSeen];
+
+/** Whether the Learner can pick an option right now. */
+const canPick = (model: PlayingModel) =>
+  currentIntroduction(model) === undefined && model.picked === null && model.answered === null;
+
+export const SessionNoDeps = Html.component({
+  name: "Session",
+  props: SessionProps,
+  model: SessionModel,
+  message: SessionMessage,
+  events: SessionEvents,
+}).make({
+  init: ($) =>
+    $.set(SessionModel.cases.Starting.make({})).run(
+      StartSession.make({ learnerId: $.props.learnerId }),
+    ),
+  update: {
+    SucceededStartSession: ($, { started }) =>
+      $.set(
+        SessionModel.cases.Playing.make({
+          sessionId: started.sessionId,
+          exercise: started.exercise,
+          progress: started.progress,
+          introductionsSeen: 0,
+          picked: null,
+          answered: null,
+          failedToSubmit: false,
+        }),
+      ).run(focusStep),
+    FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
+    ClickedRetryStart: ($) =>
+      $.set(SessionModel.cases.Starting.make({})).run(
+        StartSession.make({ learnerId: $.props.learnerId }),
+      ),
+    ClickedContinueIntroduction: ($) =>
+      $.set(
+        playing($.model, (model) => ({
+          ...model,
+          introductionsSeen: model.introductionsSeen + 1,
+        })),
+      ).run(focusStep),
+    PickedOption: ($, { optionId }) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || !canPick(model)) return $.model;
+      return $.set({ ...model, picked: optionId, failedToSubmit: false }).run(
+        SubmitAnswer.make({ sessionId: model.sessionId, exerciseId: model.exercise.id, optionId }),
+      );
+    },
+    SucceededSubmitAnswer: ($, { answered }) =>
+      $.set(
+        playing($.model, (model) => ({ ...model, answered, progress: answered.next.progress })),
+      ).run(HtmlCommand.focus(ContinueButton, () => Component.noop)),
+    FailedSubmitAnswer: ($) =>
+      $.set(playing($.model, (model) => ({ ...model, picked: null, failedToSubmit: true }))),
+    ClickedContinue: ($) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || model.answered === null) return $.model;
+      const { next } = model.answered;
+      if (next._tag === "Finished") return $.emit(SessionEvents.Finished());
+      return $.set({
+        ...model,
+        exercise: next.exercise,
+        progress: next.progress,
+        introductionsSeen: 0,
+        picked: null,
+        answered: null,
+        failedToSubmit: false,
+      }).run(focusStep);
+    },
+    ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
+  },
+  subscriptions: ({ model }) => [
+    model._tag === "Playing" &&
+      canPick(model) &&
+      HtmlSubscription.shortcuts(
+        model.exercise.game.options.map((option, index) => ({
+          key: String(index + 1),
+          message: SessionMessage.PickedOption({ optionId: option.id }),
+        })),
+      ),
+  ],
+  view: (h, model) => {
+    switch (model._tag) {
+      case "Starting":
+        return h.div
+          .class("screen screen-centered")
+          .children(h.p.attrs({ role: "status" }).children("Préparation de la session…"));
+      case "FailedToStart":
+        return h.div
+          .class("screen screen-centered")
+          .children(
+            h.h1
+              .ref(StepHeading)
+              .class("title")
+              .attr("tabindex", "-1")
+              .children("La session n’a pas pu démarrer"),
+            h.p.class("lead").children("Vérifie ta connexion, puis réessaie."),
+            h.div
+              .class("actions")
+              .children(
+                h.button
+                  .class("button button-primary")
+                  .attr("type", "button")
+                  .on("click", SessionMessage.ClickedRetryStart())
+                  .children("Réessayer"),
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", SessionMessage.ClickedLeave())
+                  .children("Revenir à l’accueil"),
+              ),
+          );
+      case "Playing": {
+        const introduction = currentIntroduction(model);
+        return h.div
+          .class("screen session")
+          .children(
+            h.header
+              .class("session-header")
+              .children(
+                h.button
+                  .class("icon-button")
+                  .attrs({ type: "button", "aria-label": "Quitter la session" })
+                  .on("click", SessionMessage.ClickedLeave())
+                  .children(Icon(h, "cross")),
+                ProgressBar(h, model.progress),
+              ),
+            introduction === undefined
+              ? MultipleChoice(h, model)
+              : IntroductionCard(h, introduction),
+          );
+      }
+    }
+  },
+});
+
+export const Session = SessionNoDeps.pipe(
+  Component.provide([StartSession.layer, SubmitAnswer.layer]),
+);
+
+const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => {
+  const total = progress.answered + progress.remaining;
+  return Progress(h, {
+    props: {
+      value: progress.answered,
+      max: total,
+      valueText: `${progress.answered} sur ${total}`,
+    },
+    view: (bar) =>
+      bar
+        .root(h.div.class("progress"))
+        .children(
+          bar.label(h.span.class("visually-hidden")).children("Progression de la session"),
+          bar
+            .track(h.div.class("progress-track"))
+            .children(bar.indicator(h.div.class("progress-indicator"))),
+        ),
+  });
+};
+
+const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: Introduction) =>
+  h.div.class("step").children(
+    h.div.class("step-body").children(
+      h.h1
+        .ref(StepHeading)
+        .class("step-heading")
+        .attr("tabindex", "-1")
+        .children(introduction.heading),
+      h.figure.class("introduction").children(
+        // The caption names the country, so the image adds nothing to read out.
+        FaceView(h, introduction.fact, { flagAlt: "" }),
+        h.figcaption
+          .class("introduction-subject")
+          .children(FaceView(h, introduction.subject, { flagAlt: "" })),
+      ),
+    ),
+    h.div
+      .class("step-footer")
+      .children(
+        h.button
+          .class("button button-primary")
+          .attr("type", "button")
+          .on("click", SessionMessage.ClickedContinueIntroduction())
+          .children("Continuer"),
+      ),
+  );
+
+const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {
+  const { game } = model.exercise;
+  const feedback = model.answered?.feedback ?? null;
+  const solution = feedback?.solution._tag === "MultipleChoice" ? feedback.solution.optionId : null;
+  const locked = !canPick(model);
+  return h.div.class("step").children(
+    h.div.class("step-body").children(
+      h.h1.ref(StepHeading).class("step-heading").attr("tabindex", "-1").children(game.question),
+      h.div.class("prompt").children(FaceView(h, game.prompt, { flagAlt: "Drapeau à identifier" })),
+      h.ol.class("options").children(
+        ...game.options.map((option, index) => {
+          const isSolution = option.id === solution;
+          const isWrongPick = feedback !== null && option.id === model.picked && !isSolution;
+          return h.li.key(option.id).children(
+            h.button
+              .class("option")
+              .attrs({
+                type: "button",
+                "aria-keyshortcuts": String(index + 1),
+                "data-state": isSolution ? "correct" : isWrongPick ? "wrong" : undefined,
+                "data-picked": option.id === model.picked ? "" : undefined,
+              })
+              .disabled(locked)
+              .on("click", SessionMessage.PickedOption({ optionId: option.id }))
+              .children(
+                h.kbd
+                  .class("option-key")
+                  .attr("aria-hidden", "true")
+                  .children(String(index + 1)),
+                h.span
+                  .class("option-label")
+                  .children(FaceView(h, option.face, { flagAlt: `Option ${index + 1}` })),
+                isSolution && Icon(h, "check"),
+                isSolution && h.span.class("visually-hidden").children("(bonne réponse)"),
+                isWrongPick && Icon(h, "cross"),
+                isWrongPick && h.span.class("visually-hidden").children("(ta réponse)"),
+              ),
+          );
+        }),
+      ),
+    ),
+    // Rendered before it has text, so screen readers announce what lands in it.
+    h.div
+      .class("step-footer feedback")
+      .attrs({ "data-verdict": feedback?.verdict })
+      .children(
+        h.div
+          .attrs({ role: "status" })
+          .class("feedback-message")
+          .children(
+            feedback !== null &&
+              h.p
+                .class("feedback-verdict")
+                .children(
+                  Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
+                  feedback.verdict === "correct" ? "Bonne réponse" : "Mauvaise réponse",
+                ),
+            feedback !== null &&
+              feedback.verdict === "wrong" &&
+              feedback.correctAnswer._tag === "Text" &&
+              h.p
+                .class("feedback-detail")
+                .children(`Réponse\u00a0: ${feedback.correctAnswer.text}`),
+            model.failedToSubmit &&
+              h.p
+                .class("feedback-detail")
+                .children(
+                  "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
+                ),
+          ),
+        feedback !== null &&
+          h.button
+            .ref(ContinueButton)
+            .class("button button-primary")
+            .attr("type", "button")
+            .on("click", SessionMessage.ClickedContinue())
+            .children("Continuer"),
+      ),
+  );
+};

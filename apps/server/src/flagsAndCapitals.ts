@@ -47,7 +47,7 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
         {
           game: "MultipleChoice",
           key: "flag-to-name",
-          text: "À quel pays appartient ce drapeau ?",
+          text: "À quel pays appartient ce drapeau\u202f?",
           prompt: { _tag: "Flag", countryCode: country.code },
           answer: { _tag: "Text", text: country.name },
         },
