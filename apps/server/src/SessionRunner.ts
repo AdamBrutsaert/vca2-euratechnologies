@@ -110,7 +110,7 @@ export class SessionRunner extends Context.Service<
           masteryThreshold,
           Math.max(0, previous + (verdict === "wrong" ? -1 : 1)),
         );
-        yield* store.upsert(learnerId, [{ conceptId, mastery }]);
+        yield* store.upsert(learnerId, [{ conceptId, mastery, wrong: verdict === "wrong" }]);
         const statusOf = (value: number): ConceptStatus =>
           value >= masteryThreshold ? "Mastered" : "InProgress";
         return {

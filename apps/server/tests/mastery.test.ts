@@ -1,5 +1,7 @@
 import type { Exercise, Progress } from "@vca2/contracts";
-import { Effect } from "effect";
+import { Duration, Effect } from "effect";
+import { TestClock } from "effect/testing";
+import { ProgressStore } from "../src/ProgressStore.ts";
 import { expect, test } from "vite-plus/test";
 import {
   answerExercise,
@@ -7,6 +9,7 @@ import {
   multipleChoice,
   playSession,
   runScenario,
+  scenarioStart,
   storedMastery,
 } from "./harness.ts";
 
@@ -44,6 +47,29 @@ test("each answer is saved right away: correct gives +1, wrong gives -1, never b
   expect(changes.some(({ correct, before }) => !correct && before === 0)).toBe(true);
   expect(changes.some(({ correct, before }) => !correct && before > 0)).toBe(true);
   expect(changes.some(({ correct }) => correct)).toBe(true);
+});
+
+test("a wrong answer is remembered with its time, even when the Session is quit right after", async () => {
+  const { right, wrong } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+        const answered = yield* answerExercise(client, started.sessionId, started.exercise, true);
+        if (answered.next._tag !== "NextExercise") throw new Error("Expected a second Exercise");
+        yield* TestClock.adjust(Duration.hours(1));
+        yield* answerExercise(client, started.sessionId, answered.next.exercise, false);
+        // The Learner quits: nothing else is answered.
+        const rows = yield* (yield* ProgressStore).read("learner");
+        const rowOf = (exercise: Exercise) =>
+          rows.find((row) => row.conceptId === conceptOf(exercise));
+        return { right: rowOf(started.exercise), wrong: rowOf(answered.next.exercise) };
+      }),
+    { mastery: { learner: everyFlag.map((code) => ({ conceptId: `${code}/flag`, mastery: 2 })) } },
+  );
+
+  const anHourIn = scenarioStart + Duration.toMillis(Duration.hours(1));
+  expect(right).toMatchObject({ lastAnsweredAt: scenarioStart, lastWrongAt: null });
+  expect(wrong).toMatchObject({ lastAnsweredAt: anHourIn, lastWrongAt: anHourIn });
 });
 
 test("a wrong Exercise comes back after the remaining ones until it is answered correctly, and the Session waits for it", async () => {

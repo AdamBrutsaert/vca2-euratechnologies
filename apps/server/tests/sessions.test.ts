@@ -49,7 +49,7 @@ test("giving a Concept its Introduction stores Mastery 0 for that Learner", asyn
 
   expect(before).toEqual([]);
   expect(introduced).toHaveLength(1);
-  expect(after).toEqual([{ conceptId: introduced[0], mastery: 0 }]);
+  expect(after).toEqual([expect.objectContaining({ conceptId: introduced[0], mastery: 0 })]);
 });
 
 test("each Exercise shows 4 different options, exactly one of them correct and already introduced", async () => {
