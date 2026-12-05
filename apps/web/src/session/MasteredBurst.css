@@ -1,0 +1,104 @@
+/* The Concept Mastered burst: Lolo, the Concepts and a ring of stars, over
+   the feedback panel. It never takes a click, so Continue stays usable. The
+   Session removes it after 1.2 s; under reduced motion it shows still. */
+
+.mastered-burst {
+  --burst-star: oklch(0.8 0.16 85);
+
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-3));
+  inset-inline: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-3);
+  border: 2px solid var(--burst-star);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: 0 12px 32px color-mix(in oklch, var(--gray-900) 25%, transparent);
+  pointer-events: none;
+}
+
+.mastered-burst-text {
+  display: grid;
+  min-width: 0;
+}
+
+.mastered-burst-title {
+  font: var(--text-heading);
+  color: var(--color-success-text);
+}
+
+.mastered-burst-name {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.mastered-burst-stars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.mastered-burst-star {
+  grid-area: 1 / 1;
+  display: none;
+  color: var(--burst-star);
+}
+
+.mastered-burst-star .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mastered-burst {
+    animation:
+      mastered-burst-in 350ms var(--ease-overshoot) both,
+      mastered-burst-out 250ms var(--ease-out) 950ms forwards;
+  }
+
+  /* The stars fly out from the middle and fade, one after the other. */
+  .mastered-burst-star {
+    display: block;
+    opacity: 0;
+    animation: mastered-burst-star 800ms var(--ease-out) calc(var(--star) * 25ms) both;
+  }
+}
+
+@keyframes mastered-burst-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+    translate: 0 12px;
+  }
+}
+
+@keyframes mastered-burst-out {
+  to {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+
+@keyframes mastered-burst-star {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateX(0) scale(0.4);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(7rem) scale(1) rotate(calc(-1 * var(--angle)));
+  }
+}

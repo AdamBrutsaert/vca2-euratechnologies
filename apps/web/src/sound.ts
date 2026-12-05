@@ -3,7 +3,7 @@ import type { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 
 /** The moments the app plays a sound for. */
-export const SoundName = Schema.Literals(["right", "wrong", "finished", "dailyGoal"]);
+export const SoundName = Schema.Literals(["right", "wrong", "finished", "dailyGoal", "mastered"]);
 export type SoundName = typeof SoundName.Type;
 
 const storageKey = "vca2.muted";
@@ -27,6 +27,8 @@ const E5 = 659.25;
 const G5 = 783.99;
 const C6 = 1046.5;
 const E6 = 1318.51;
+const G6 = 1567.98;
+const C7 = 2093;
 const G4 = 392;
 
 const sounds: Record<SoundName, ReadonlyArray<Note>> = {
@@ -56,6 +58,15 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: C6, at: 0.56, duration: 0.7, wave: "triangle" },
     { frequency: E6, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
     { frequency: G5, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
+  ],
+  // A sparkling chime climbing high, held as it rings out. It starts after
+  // "right", which plays with it.
+  mastered: [
+    { frequency: C6, at: 0.22, duration: 0.12, wave: "sine", volume: 0.1 },
+    { frequency: E6, at: 0.3, duration: 0.12, wave: "sine", volume: 0.1 },
+    { frequency: G6, at: 0.38, duration: 0.12, wave: "sine", volume: 0.1 },
+    { frequency: C7, at: 0.46, duration: 0.6, wave: "sine", volume: 0.09 },
+    { frequency: G6, at: 0.46, duration: 0.6, wave: "triangle", volume: 0.05 },
   ],
 };
 
