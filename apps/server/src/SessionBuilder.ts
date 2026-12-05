@@ -1,5 +1,5 @@
 import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
-import { Effect, Random } from "effect";
+import { Duration, Effect, Random } from "effect";
 import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 import type { TuningShape } from "./Tuning.ts";
@@ -64,9 +64,6 @@ interface Slot {
  * Concepts, weighted toward the lowest Mastery; and a few Reviews of the Mastered Concepts
  * answered longest ago are mixed in.
  * Recall Games are used only for Concepts whose Mastery has reached the unlock level.
- * Wrong options are drawn from subjects already seen first (a country any of whose
- * Facts is introduced), then from the same Lesson.
- * A share of the practice Exercises are match pairs, which pair introduced Concepts only.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
   course: CourseShape,
@@ -98,10 +95,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
   });
   const slots: Array<Slot> = [];
   const practiced = [...inProgress];
-  // Exercises each Concept takes part in, so none goes past `exercisesPerConcept`.
-  const uses = new Map<string, number>();
-  const use = (id: string) => uses.set(id, (uses.get(id) ?? 0) + 1);
-  const canUse = (id: string) => (uses.get(id) ?? 0) < tuning.exercisesPerConcept;
+  const { use, canUse } = exerciseCounter(tuning);
   let previous: string | undefined;
   for (let index = 0; index < tuning.sessionLength - reviewCount; index++) {
     const practicable = practiced.filter(canUse);
@@ -139,6 +133,100 @@ export const buildSession = Effect.fn("buildSession")(function* (
     use(conceptId);
   }
 
+  return yield* planSlots(course, tuning, seen, slots, { use, canUse }, () => true);
+});
+
+/**
+ * Plans a Weak spots Session: In progress Concepts only, no Introductions and
+ * no Reviews. Each Concept's priority is how far its Mastery is below the
+ * threshold, plus `weakSpotsRecencyWeight` times how recently it was answered
+ * wrong (1 just now, down to 0 at `weakSpotsRecencyWindow` or never). Concepts
+ * are taken highest priority first, ties in random order, each in up to
+ * `exercisesPerConcept` Exercises, until `sessionLength` is reached: with few
+ * In progress Concepts the Session is shorter. The Exercises go round the
+ * chosen Concepts, so the same one is not asked twice in a row.
+ * Returns an empty Session when nothing is In progress.
+ */
+export const buildWeakSpotsSession = Effect.fn("buildWeakSpotsSession")(function* (
+  course: CourseShape,
+  rows: ReadonlyArray<MasteryRow>,
+  tuning: TuningShape,
+  /** The current time, in epoch milliseconds. */
+  now: number,
+) {
+  const inCourse = new Set(course.lessons.flatMap((lesson) => lesson.conceptIds));
+  const seenRows = rows.filter((row) => inCourse.has(row.conceptId));
+  const window = Duration.toMillis(tuning.weakSpotsRecencyWindow);
+  const priority = (row: MasteryRow) => {
+    const recency =
+      row.lastWrongAt === null ? 0 : Math.max(0, 1 - (now - row.lastWrongAt) / window);
+    return tuning.masteryThreshold - row.mastery + tuning.weakSpotsRecencyWeight * recency;
+  };
+  // Shuffled first, so the stable sort leaves ties in random order.
+  const ranked = [
+    ...(yield* Random.shuffle(seenRows.filter((row) => row.mastery < tuning.masteryThreshold))),
+  ].sort((a, b) => priority(b) - priority(a));
+
+  const allotted: Array<{ readonly row: MasteryRow; left: number }> = [];
+  let planned = 0;
+  for (const row of ranked) {
+    if (planned === tuning.sessionLength) break;
+    const count = Math.min(tuning.exercisesPerConcept, tuning.sessionLength - planned);
+    allotted.push({ row, left: count });
+    planned += count;
+  }
+  const counter = exerciseCounter(tuning);
+  const slots: Array<Slot> = [];
+  while (slots.length < planned) {
+    for (const entry of allotted) {
+      if (entry.left === 0) continue;
+      entry.left--;
+      slots.push({
+        conceptId: entry.row.conceptId,
+        introduce: false,
+        review: false,
+        recall: entry.row.mastery >= tuning.recallUnlockMastery,
+      });
+      counter.use(entry.row.conceptId);
+    }
+  }
+  const weak = new Set(ranked.map((row) => row.conceptId));
+  return yield* planSlots(
+    course,
+    tuning,
+    seenRows.map((row) => row.conceptId),
+    slots,
+    counter,
+    (id) => weak.has(id),
+  );
+});
+
+/** Counts the Exercises each Concept takes part in, so none goes past `exercisesPerConcept`. */
+const exerciseCounter = (tuning: TuningShape) => {
+  const uses = new Map<string, number>();
+  return {
+    use: (id: string) => void uses.set(id, (uses.get(id) ?? 0) + 1),
+    canUse: (id: string) => (uses.get(id) ?? 0) < tuning.exercisesPerConcept,
+  };
+};
+type ExerciseCounter = ReturnType<typeof exerciseCounter>;
+
+/**
+ * Plans one Exercise per slot. Wrong options are drawn from subjects already
+ * seen first (a country any of whose Facts is introduced), then from the same
+ * Lesson. A share of the practice Exercises are match pairs, which pair
+ * introduced Concepts only, among those `pairable` allows.
+ */
+const planSlots = Effect.fn("planSlots")(function* (
+  course: CourseShape,
+  tuning: TuningShape,
+  /** The Concepts introduced before the Session. */
+  seen: ReadonlyArray<string>,
+  slots: ReadonlyArray<Slot>,
+  { use, canUse }: ExerciseCounter,
+  pairable: (conceptId: string) => boolean,
+) {
+  const inCourse = course.lessons.flatMap((lesson) => lesson.conceptIds);
   const lessonOf = new Map(
     course.lessons.flatMap((lesson) => lesson.conceptIds.map((id) => [id, lesson.id] as const)),
   );
@@ -170,7 +258,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
             tuning,
             candidates,
             // Only introduced Concepts with Exercises to spare may be paired in.
-            (id) => introduced.has(id) && canUse(id),
+            (id) => introduced.has(id) && canUse(id) && pairable(id),
             slot,
             exerciseId,
           );

@@ -143,8 +143,17 @@ export type Progress = typeof Progress.Type;
  */
 export const TimeZone = Schema.String;
 
+/**
+ * What a Session is built from: `Regular` introduces, practises and reviews;
+ * `WeakSpots` practises only In progress Concepts, the weakest first.
+ */
+export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
+export type SessionKind = typeof SessionKind.Type;
+
 export const StartSessionRequest = Schema.Struct({
   learnerId: Schema.String,
+  /** `Regular` when missing. */
+  kind: Schema.optionalKey(SessionKind),
   timeZone: Schema.optionalKey(TimeZone),
 });
 
@@ -235,11 +244,19 @@ export class ExerciseNotCurrent extends Schema.TaggedError<ExerciseNotCurrent>()
   { httpApiStatus: 409 },
 ) {}
 
+/** A Weak spots Session was asked for, but the Learner has no In progress Concept. */
+export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
+  "NothingInProgress",
+  { learnerId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
+      error: NothingInProgress,
     }),
   )
   .add(
