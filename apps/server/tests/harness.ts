@@ -7,12 +7,13 @@ import {
   type Game,
 } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
-import { Effect, Layer, Random } from "effect";
+import { Duration, Effect, Layer, Random } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
+import { TestClock } from "effect/testing";
 import { ProgressLive, SessionsLive } from "../src/app.ts";
 import { Course } from "../src/Course.ts";
-import { ProgressStore, type MasteryRow } from "../src/ProgressStore.ts";
+import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 
 /**
@@ -132,30 +133,40 @@ export const countryName = (code: string): string => {
 const makeClient = HttpApiTest.groups(Api, ["sessions", "progress"]);
 export type Client = Effect.Success<typeof makeClient>;
 
+/**
+ * When every scenario starts, on the `TestClock`: noon UTC on 15 January 2026.
+ * Move time from there with `TestClock.adjust`.
+ */
+export const scenarioStart = Date.UTC(2026, 0, 15, 12);
+
+/** The time `days` days before the scenario starts, to seed answer times with. */
+export const daysAgo = (days: number): number =>
+  scenarioStart - Duration.toMillis(Duration.days(days));
+
 export interface Scenario {
-  /** Mastery rows already stored, per Learner ID. */
-  readonly mastery?: Record<string, ReadonlyArray<MasteryRow>>;
+  /** Mastery rows already stored, per Learner ID, optionally with answer times. */
+  readonly mastery?: Record<string, ReadonlyArray<SeededRow>>;
   readonly seed?: string;
   /** Overrides some tuning numbers. */
   readonly tuning?: Partial<TuningShape>;
 }
 
 /**
- * Runs a test program against the sessions and progress API, with the fixture Course, an
- * in-memory Progress store and a seeded Random. The program may also read
- * the same Progress store.
- */
-/**
  * Match pairs is off unless a scenario turns it on, so Sessions stay made of
  * Exercises about one Concept for the tests that read them one at a time.
  */
 const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
+/**
+ * Runs a test program against the sessions and progress API, with the fixture Course, an
+ * in-memory Progress store, a seeded Random and a `TestClock` set to
+ * {@link scenarioStart}. The program may also read the same Progress store.
+ */
 export const runScenario = <A, E>(
   program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
   scenario: Scenario = {},
 ): Promise<A> =>
-  Effect.flatMap(makeClient, program).pipe(
+  Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
     Effect.provide(
       Layer.mergeAll(SessionsLive, ProgressLive, HttpServer.layerServices).pipe(
         Layer.provideMerge(
@@ -168,6 +179,7 @@ export const runScenario = <A, E>(
     ),
     Effect.provideService(Tuning, { ...harnessTuning, ...scenario.tuning }),
     Random.withSeed(scenario.seed ?? "seed"),
+    Effect.provide(TestClock.layer()),
     Effect.scoped,
     Effect.runPromise,
   );

@@ -5,6 +5,7 @@ import { Course } from "./Course.ts";
 import { courseProgress } from "./CourseProgress.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
+import { timeZoneOf } from "./timeZone.ts";
 import { Tuning } from "./Tuning.ts";
 
 export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
@@ -18,9 +19,16 @@ export const SessionsLive = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const runner = yield* SessionRunner;
     return handlers
-      .handle("start", ({ payload }) => runner.start(payload.learnerId))
+      .handle("start", ({ payload }) =>
+        runner.start(payload.learnerId, timeZoneOf(payload.timeZone)),
+      )
       .handle("answer", ({ params, payload }) =>
-        runner.answer(params.sessionId, payload.exerciseId, payload.answer),
+        runner.answer(
+          params.sessionId,
+          payload.exerciseId,
+          payload.answer,
+          timeZoneOf(payload.timeZone),
+        ),
       );
   }),
 ).pipe(Layer.provide(SessionRunner.layer));
