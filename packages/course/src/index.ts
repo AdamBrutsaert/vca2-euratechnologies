@@ -50,14 +50,19 @@ export interface Country {
   readonly alternativeNames: ReadonlyArray<string>;
   /** Every official capital; the first is the one shown to the Learner. */
   readonly capitals: readonly [Capital, ...Array<Capital>];
-  /**
-   * Its official languages, the one shown first leading. A country without
-   * any yet has no language Fact.
-   */
-  readonly languages?: readonly [Language, ...Array<Language>];
+  /** Its official languages, the one shown first leading. */
+  readonly languages: readonly [Language, ...Array<Language>];
 }
 
-/** The official languages of some countries, by country code. */
+/** A country as its region's Lessons list it, before its languages are merged in. */
+export type CountryDraft = Omit<Country, "languages">;
+
+/** A Lesson as its region lists it: its countries without their languages. */
+export interface LessonDraft extends Omit<Lesson, "countries"> {
+  readonly countries: ReadonlyArray<CountryDraft>;
+}
+
+/** The official languages of a region's countries, by country code. */
 export type OfficialLanguages = Readonly<
   Record<CountryCode, readonly [Language, ...Array<Language>]>
 >;
@@ -75,7 +80,7 @@ export interface FlagsAndCapitals {
   readonly lessons: ReadonlyArray<Lesson>;
 }
 
-/** Languages are filled in region by region; a country not listed yet has no language Fact. */
+/** Every country's official languages, listed region by region next to its Lessons. */
 const officialLanguages: OfficialLanguages = {
   ...europeLanguages,
   ...americasLanguages,
@@ -85,11 +90,13 @@ const officialLanguages: OfficialLanguages = {
   ...oceaniaLanguages,
 };
 
-const withLanguages = (lesson: Lesson): Lesson => ({
+/** Gives every country of a Lesson its languages: a country without any is a content error. */
+const withLanguages = (lesson: LessonDraft): Lesson => ({
   ...lesson,
   countries: lesson.countries.map((country) => {
     const languages = officialLanguages[country.code];
-    return languages === undefined ? country : { ...country, languages };
+    if (languages === undefined) throw new Error(`${country.code} has no official languages`);
+    return { ...country, languages };
   }),
 });
 

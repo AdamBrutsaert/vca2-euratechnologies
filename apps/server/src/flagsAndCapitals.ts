@@ -9,11 +9,8 @@ import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 
 const conceptId = (country: Country, kind: FactKind): string => `${country.code}/${kind}`;
 
-/** The Facts of one country, in the order they are introduced: a country without languages has no language Fact. */
-const factKinds = (country: Country): ReadonlyArray<FactKind> =>
-  country.languages === undefined
-    ? ["flag", "capital", "location"]
-    : ["flag", "capital", "location", "language"];
+/** The Facts of each country, in the order they are introduced. */
+const factKinds: ReadonlyArray<FactKind> = ["flag", "capital", "location", "language"];
 
 /** What a Fact kind may know about the rest of the Course. */
 interface Content {
@@ -50,17 +47,12 @@ const capitalNames = (country: Country) => {
   ] as const;
 };
 
-/** The official languages of a country that has a language Fact. */
-const languagesOf = (country: Country) => {
-  if (country.languages === undefined) throw new Error(`${country.code} has no languages`);
-  return country.languages;
-};
 const languageName = (language: Language) => ({ _tag: "Text", text: language.name }) as const;
 const languageNames = (country: Country) =>
-  ({ _tag: "Languages", names: languagesOf(country).map((language) => language.name) }) as const;
+  ({ _tag: "Languages", names: country.languages.map((language) => language.name) }) as const;
 /** Every name the Learner may type for one of its languages: any official language counts. */
 const typedLanguageNames = (country: Country) => {
-  const [first, ...others] = languagesOf(country);
+  const [first, ...others] = country.languages;
   return [
     first.name,
     ...first.alternativeNames,
@@ -187,11 +179,10 @@ const adapters: Record<FactKind, FactKindAdapter> = {
     ],
   },
   language: {
-    name: (country) =>
-      languagesOf(country).length > 1 ? "langues officielles" : "langue officielle",
+    name: (country) => (country.languages.length > 1 ? "langues officielles" : "langue officielle"),
     introduction: (country) => ({
       heading:
-        languagesOf(country).length > 1
+        country.languages.length > 1
           ? "Nouvelles langues officielles"
           : "Nouvelle langue officielle",
       fact: languageNames(country),
@@ -199,7 +190,7 @@ const adapters: Record<FactKind, FactKindAdapter> = {
     }),
     // Pick on a map is never used: a language may be official in many countries.
     exerciseTemplates: (country, content) => {
-      const languages = languagesOf(country);
+      const languages = country.languages;
       const ownLanguages = languages.map(languageName);
       return [
         // One variant per language: any of them may be the right option.
@@ -245,13 +236,13 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
   const countries = content.lessons.flatMap((lesson) => lesson.countries);
   const officialIn = (language: Language) =>
     countries.filter((country) =>
-      country.languages?.some((official) => official.name === language.name),
+      country.languages.some((official) => official.name === language.name),
     );
   const lessons = content.lessons.map((lesson) => ({
     id: lesson.id,
     title: lesson.title,
     conceptIds: lesson.countries.flatMap((country) =>
-      factKinds(country).map((kind) => {
+      factKinds.map((kind) => {
         const id = conceptId(country, kind);
         facts.set(id, { country, kind });
         return id;

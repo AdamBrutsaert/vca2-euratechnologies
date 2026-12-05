@@ -1,4 +1,4 @@
-import type { Capital, Country, Lesson, OfficialLanguages } from "../index.ts";
+import type { Capital, CountryDraft, LessonDraft, OfficialLanguages } from "../index.ts";
 import { languages } from "./languages.ts";
 
 /** A capital, with the other names a Learner may type for it. */
@@ -13,7 +13,7 @@ const country = (
   name: string,
   capitals: string | readonly [Capital, ...Array<Capital>],
   alternativeNames: ReadonlyArray<string> = [],
-): Country => ({
+): CountryDraft => ({
   code,
   name,
   alternativeNames,
@@ -26,7 +26,7 @@ const country = (
  * Jerusalem's status is disputed: Israel's capital is given as Jérusalem and
  * Palestine's as Jérusalem-Est, with Ramallah, its seat of government.
  */
-export const middleEast: ReadonlyArray<Lesson> = [
+export const middleEast: ReadonlyArray<LessonDraft> = [
   {
     id: "arabian-peninsula",
     title: "Péninsule arabique",
@@ -107,7 +107,7 @@ export const middleEastLanguages: OfficialLanguages = {
 };
 
 /** Africa's Lessons, in Course order. */
-export const africa: ReadonlyArray<Lesson> = [
+export const africa: ReadonlyArray<LessonDraft> = [
   {
     id: "north-africa",
     title: "Afrique du Nord",

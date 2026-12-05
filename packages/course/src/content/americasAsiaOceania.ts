@@ -1,4 +1,4 @@
-import type { Capital, Country, Lesson, OfficialLanguages } from "../index.ts";
+import type { Capital, CountryDraft, LessonDraft, OfficialLanguages } from "../index.ts";
 import { languages } from "./languages.ts";
 
 /** A capital with the other names a Learner may type for it. */
@@ -16,7 +16,7 @@ const country = (
   name: string,
   capitals: string | Capital | readonly [Capital, ...Array<Capital>],
   alternativeNames: ReadonlyArray<string> = [],
-): Country => ({
+): CountryDraft => ({
   code,
   name,
   alternativeNames,
@@ -25,7 +25,7 @@ const country = (
 });
 
 /** The Americas' Lessons, in Course order. */
-export const americas: ReadonlyArray<Lesson> = [
+export const americas: ReadonlyArray<LessonDraft> = [
   {
     id: "north-america",
     title: "Amérique du Nord",
@@ -160,7 +160,7 @@ export const americasLanguages: OfficialLanguages = {
  * Asia's Lessons, in Course order. Western Asia (Turkey, Iran, the Arabian
  * Peninsula, the Levant and the Caucasus) is in the Middle East's Lessons.
  */
-export const asia: ReadonlyArray<Lesson> = [
+export const asia: ReadonlyArray<LessonDraft> = [
   {
     id: "east-asia",
     title: "Asie de l’Est",
@@ -291,7 +291,7 @@ export const asiaLanguages: OfficialLanguages = {
 };
 
 /** Oceania's Lessons, in Course order. */
-export const oceania: ReadonlyArray<Lesson> = [
+export const oceania: ReadonlyArray<LessonDraft> = [
   {
     id: "oceania",
     title: "Océanie",
