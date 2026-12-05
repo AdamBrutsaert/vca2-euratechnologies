@@ -1,14 +1,16 @@
 import {
   type Division,
   divisions,
+  type LeagueOutcome,
   type LeagueStanding,
   type LeagueStatus,
+  type LeagueWeekResult,
   type LeagueZone,
 } from "@vca2/contracts";
 import { Clock, Context, Duration, Effect, Layer, Option } from "effect";
 import { AccountNames } from "./AccountNames.ts";
 import { AccountStore } from "./AccountStore.ts";
-import { LeagueStore } from "./LeagueStore.ts";
+import { type League, LeagueStore } from "./LeagueStore.ts";
 import { Tuning, type TuningShape } from "./Tuning.ts";
 import { XpStore } from "./XpStore.ts";
 
@@ -32,6 +34,9 @@ export const weekOf = (millis: number): Week => {
   const start = (days - ((days + 3) % 7)) * day;
   return { key: new Date(start).toISOString().slice(0, 10), start, end: start + weekLength };
 };
+
+/** The week stored under `key`, the Monday it starts on. */
+const weekStarting = (key: string): Week => weekOf(Date.parse(key));
 
 /** The week now is in, on the server clock. */
 export const currentWeek = Effect.map(Clock.currentTimeMillis, weekOf);
@@ -62,8 +67,17 @@ const zoneAt = (
 ): LeagueZone =>
   place <= zones.promoted ? "promotion" : place > size - zones.demoted ? "demotion" : "stay";
 
-/** The Division an Account's next League is in. Everyone starts in Bronze; #52 moves them. */
-const divisionOf = (_accountId: string): Effect.Effect<Division> => Effect.succeed("Bronze");
+/** How moving from one Division to another reads. */
+const outcomeOf = (from: Division, to: Division): LeagueOutcome => {
+  const step = divisions.indexOf(to) - divisions.indexOf(from);
+  return step > 0 ? "promoted" : step < 0 ? "demoted" : "stayed";
+};
+
+/** The Division a League's `zone` leads to. */
+const divisionAfter = (division: Division, zone: LeagueZone): Division => {
+  const step = zone === "promotion" ? 1 : zone === "demotion" ? -1 : 0;
+  return divisions[divisions.indexOf(division) + step] ?? division;
+};
 
 /**
  * Weekly Leagues of Accounts. Needs a League store, an XP store, the
@@ -88,6 +102,52 @@ export class Leagues extends Context.Service<
       const xpStore = yield* XpStore;
       const accounts = yield* AccountStore;
       const { namesOf } = yield* AccountNames;
+      /** The League's members, by XP earned in its week, most first; ties keep the order they joined in. */
+      const ranking = Effect.fn("Leagues.ranking")(function* (league: League) {
+        const week = weekStarting(league.week);
+        const xp = yield* xpStore.earnedBetween(
+          league.members.map((member) => member.learnerId),
+          week.start,
+          week.end,
+        );
+        return league.members
+          .map((member) => ({ ...member, xp: xp.get(member.learnerId) ?? 0 }))
+          .sort((a, b) => b.xp - a.xp);
+      });
+
+      /**
+       * How the Account's last League before `week` ended. The first time
+       * anyone of a League asks after its week, the whole League is settled:
+       * the top moves up a Division, the bottom down.
+       */
+      const lastResult = Effect.fn("Leagues.lastResult")(function* (accountId: string, week: Week) {
+        const lastWeek = yield* store.lastWeekBefore(accountId, week.key);
+        if (Option.isNone(lastWeek)) return Option.none();
+        const recorded = yield* store.resultOf(accountId, lastWeek.value);
+        if (Option.isSome(recorded)) return recorded;
+        const league = yield* store.leagueOf(accountId, lastWeek.value);
+        if (Option.isNone(league)) return Option.none();
+        const { division } = league.value;
+        const ranked = yield* ranking(league.value);
+        const zones = zonesOf(ranked.length, division, yield* Tuning);
+        yield* store.record(
+          ranked.map((member, index) => ({
+            accountId: member.accountId,
+            week: lastWeek.value,
+            place: index + 1,
+            from: division,
+            to: divisionAfter(division, zoneAt(index + 1, ranked.length, zones)),
+          })),
+        );
+        return yield* store.resultOf(accountId, lastWeek.value);
+      });
+
+      /** The Division the Account's League of `week` is in: where its last League sent it, else Bronze. */
+      const divisionOf = (accountId: string, week: Week): Effect.Effect<Division> =>
+        Effect.map(lastResult(accountId, week), (result) =>
+          Option.match(result, { onNone: () => "Bronze" as const, onSome: ({ to }) => to }),
+        );
+
       return Leagues.of({
         earned: Effect.fn("Leagues.earned")(function* (learnerId: string) {
           const accountId = yield* accounts.accountOf(learnerId);
@@ -98,32 +158,36 @@ export class Leagues extends Context.Service<
             accountId: accountId.value,
             learnerId,
             week: week.key,
-            division: yield* divisionOf(accountId.value),
+            division: yield* divisionOf(accountId.value, week),
             size: leagueSize,
           });
         }),
         current: Effect.fn("Leagues.current")(function* (accountId: Option.Option<string>) {
           if (Option.isNone(accountId)) return { _tag: "NoAccount" } as const;
           const week = yield* currentWeek;
+          const result = yield* lastResult(accountId.value, week);
+          // Told once: the next visit no longer shows it.
+          const lastWeek: { lastWeek?: LeagueWeekResult } = {};
+          if (Option.isSome(result) && !result.value.shown) {
+            const { place, from, to } = result.value;
+            lastWeek.lastWeek = { place, outcome: outcomeOf(from, to), from, to };
+            yield* store.markShown(accountId.value, result.value.week);
+          }
           const league = yield* store.leagueOf(accountId.value, week.key);
           if (Option.isNone(league)) {
             return {
               _tag: "NotJoined",
-              division: yield* divisionOf(accountId.value),
+              division: Option.match(result, {
+                onNone: () => "Bronze" as const,
+                onSome: ({ to }) => to,
+              }),
               weekEndsAt: week.end,
+              ...lastWeek,
             } as const;
           }
-          const { division, members } = league.value;
-          const xp = yield* xpStore.earnedBetween(
-            members.map((member) => member.learnerId),
-            week.start,
-            week.end,
-          );
-          const names = yield* namesOf(members.map((member) => member.accountId));
-          // Most XP first; ties keep the order they joined in.
-          const ranked = members
-            .map((member) => ({ ...member, xp: xp.get(member.learnerId) ?? 0 }))
-            .sort((a, b) => b.xp - a.xp);
+          const { division } = league.value;
+          const ranked = yield* ranking(league.value);
+          const names = yield* namesOf(ranked.map((member) => member.accountId));
           const zones = zonesOf(ranked.length, division, yield* Tuning);
           const standings = ranked.map((member, index): LeagueStanding => ({
             place: index + 1,
@@ -136,6 +200,7 @@ export class Leagues extends Context.Service<
             _tag: "Ranked",
             division,
             weekEndsAt: week.end,
+            ...lastWeek,
             place: standings.find((standing) => standing.you)!.place,
             standings,
           } as const;

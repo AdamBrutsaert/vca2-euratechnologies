@@ -1,5 +1,11 @@
 import type { Html } from "@effect/ui/html";
-import { type Division, divisions, type LeagueStanding, type LeagueStatus } from "@vca2/contracts";
+import {
+  type Division,
+  divisions,
+  type LeagueStanding,
+  type LeagueStatus,
+  type LeagueWeekResult,
+} from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 
@@ -76,6 +82,39 @@ const zonesLine = (standings: ReadonlyArray<LeagueStanding>, division: Division)
   ].join(", ");
 };
 
+/** "1re", "2e"… */
+const ordinal = (place: number) => `${place}${place === 1 ? "re" : "e"}`;
+
+/** How last week's League ended, as Lolo tells it: shown once, the first visit after it ended. */
+const LastWeekView = <M>(h: Html.H<M>, result: LeagueWeekResult) => {
+  const finished = `${ordinal(result.place)} place la semaine dernière.`;
+  const told = {
+    promoted: {
+      expression: "celebrating",
+      line: `Promotion ! Bienvenue en division ${divisionNames[result.to]}. Lolo a sorti les confettis, et il n’a aucune intention de les ramasser.`,
+    },
+    stayed: {
+      expression: "happy",
+      line: `Tu restes en division ${divisionNames[result.to]}. Lolo appelle ça « prendre son élan ».`,
+    },
+    demoted: {
+      expression: "sad",
+      line: `Retour en division ${divisionNames[result.to]}. Lolo a versé une petite larme… puis il a fait tes valises pour remonter.`,
+    },
+  } as const satisfies Record<
+    LeagueWeekResult["outcome"],
+    { readonly expression: LoloExpression; readonly line: string }
+  >;
+  const { expression, line } = told[result.outcome];
+  return h.div
+    .class("league-result")
+    .attr("data-outcome", result.outcome)
+    .children(
+      Lolo(h, { expression, size: "small" }),
+      h.p.children(h.strong.children(`${finished} `), line),
+    );
+};
+
 const zoneLabels = { promotion: "Monte", demotion: "Descend" } as const;
 
 const StandingRow = <M>(h: Html.H<M>, standing: LeagueStanding) =>
@@ -132,7 +171,8 @@ export const LeagueView = <M>(
       return h.div
         .class("league-empty")
         .children(
-          Lolo(h, { expression: "thinking" }),
+          league.lastWeek !== undefined && LastWeekView(h, league.lastWeek),
+          league.lastWeek === undefined && Lolo(h, { expression: "thinking" }),
           h.p.class("league-week").children(weekLine(league.division, league.weekEndsAt)),
           h.p
             .class("lead")
@@ -146,15 +186,13 @@ export const LeagueView = <M>(
       return h.div
         .class("league")
         .children(
+          league.lastWeek !== undefined && LastWeekView(h, league.lastWeek),
           h.p.class("league-week").children(weekLine(league.division, league.weekEndsAt)),
           h.div
             .class("league-mood")
             .children(
               Lolo(h, { expression: mood.expression, size: "small" }),
-              h.p.children(
-                h.strong.children(`${you.place}${you.place === 1 ? "re" : "e"} place. `),
-                mood.line,
-              ),
+              h.p.children(h.strong.children(`${ordinal(you.place)} place. `), mood.line),
             ),
           h.p.class("league-zones").children(zonesLine(league.standings, league.division)),
           h.ol

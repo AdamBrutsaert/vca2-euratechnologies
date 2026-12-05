@@ -99,3 +99,91 @@ test("a new week starts with no League, and ranks only that week's XP", async ()
     { name: "ada", xp: 14 },
   ]);
 });
+
+/** Moves the `TestClock` to the same time of day, `weeks` weeks later. */
+const weeksLater = (weeks: number) => TestClock.adjust(Duration.weeks(weeks));
+
+/** The signed-in status of each Account, by name. */
+const statusesOf = (client: Client, accountIds: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const statuses: Record<string, LeagueStatus> = {};
+    for (const accountId of accountIds) {
+      yield* signInAs(accountId);
+      statuses[accountId] = yield* client.leagues.current();
+    }
+    return statuses;
+  });
+
+test("at the week's end the top of each League moves up a Division and the bottom down, never below Bronze, and next week's Leagues use the new Divisions", async () => {
+  const { secondWeek, secondWeekLeagues, thirdWeek } = await runScenario((client) =>
+    Effect.gen(function* () {
+      // Week 1, in Bronze: 9 Accounts, so the top 3 go up and nobody goes down.
+      for (const accountId of ["ada", "bob", "cy"]) yield* playAs(client, accountId);
+      for (const accountId of ["ada", "bob", "cy", "dan", "eve", "fay", "gus", "hal", "ivy"]) {
+        yield* playAs(client, accountId);
+      }
+      yield* weeksLater(1);
+      const secondWeek = yield* statusesOf(client, ["ada", "bob", "cy", "ivy"]);
+      // Week 2: ada, bob and cy share a Silver League; the top one goes up, the bottom one down.
+      yield* playAs(client, "ada", 3);
+      yield* playAs(client, "bob");
+      yield* playAs(client, "cy");
+      yield* playAs(client, "cy");
+      yield* playAs(client, "ivy");
+      const secondWeekLeagues = yield* statusesOf(client, ["ada", "ivy"]);
+      yield* weeksLater(1);
+      return {
+        secondWeek,
+        secondWeekLeagues,
+        thirdWeek: yield* statusesOf(client, ["ada", "bob", "cy", "ivy"]),
+      };
+    }),
+  );
+
+  expect(secondWeek).toMatchObject({
+    ada: { _tag: "NotJoined", division: "Silver" },
+    bob: { _tag: "NotJoined", division: "Silver" },
+    cy: { _tag: "NotJoined", division: "Silver" },
+    ivy: { _tag: "NotJoined", division: "Bronze" },
+  });
+  expect(secondWeekLeagues.ada).toMatchObject({ _tag: "Ranked", division: "Silver" });
+  // cy played twice, ada got one answer wrong.
+  expect(rankingOf(secondWeekLeagues.ada!).map(({ name, zone }) => ({ name, zone }))).toEqual([
+    { name: "cy", zone: "promotion" },
+    { name: "bob", zone: "stay" },
+    { name: "ada", zone: "demotion" },
+  ]);
+  expect(rankingOf(secondWeekLeagues.ivy!).map(({ name }) => name)).toEqual(["ivy"]);
+  expect(thirdWeek).toMatchObject({
+    ada: { _tag: "NotJoined", division: "Bronze" },
+    bob: { _tag: "NotJoined", division: "Silver" },
+    cy: { _tag: "NotJoined", division: "Gold" },
+    // Alone in its League, nobody moves.
+    ivy: { _tag: "NotJoined", division: "Bronze" },
+  });
+});
+
+test("the League page tells how last week's League ended, once", async () => {
+  const { ada, adaAgain, bob } = await runScenario((client) =>
+    Effect.gen(function* () {
+      // 3 Accounts in Bronze: the top one goes up, nobody goes down.
+      yield* playAs(client, "ada");
+      for (const accountId of ["ada", "bob", "cy"]) yield* playAs(client, accountId);
+      yield* weeksLater(1);
+      const { ada, bob } = yield* statusesOf(client, ["ada", "bob"]);
+      yield* playAs(client, "ada");
+      return { ada, bob, adaAgain: (yield* statusesOf(client, ["ada"])).ada! };
+    }),
+  );
+
+  expect(ada).toMatchObject({
+    _tag: "NotJoined",
+    lastWeek: { place: 1, outcome: "promoted", from: "Bronze", to: "Silver" },
+  });
+  expect(bob).toMatchObject({
+    _tag: "NotJoined",
+    lastWeek: { place: 2, outcome: "stayed", from: "Bronze", to: "Bronze" },
+  });
+  expect(adaAgain).toMatchObject({ _tag: "Ranked", division: "Silver" });
+  expect(adaAgain).not.toHaveProperty("lastWeek");
+});

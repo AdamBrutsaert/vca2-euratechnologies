@@ -480,6 +480,22 @@ export const LeagueStanding = Schema.Struct({
 });
 export type LeagueStanding = typeof LeagueStanding.Type;
 
+/** How a League ended for an Account: up a Division, the same one, or down. */
+export const LeagueOutcome = Schema.Literals(["promoted", "stayed", "demoted"]);
+export type LeagueOutcome = typeof LeagueOutcome.Type;
+
+/** How the Account's last League ended, told once on the League page. */
+export const LeagueWeekResult = Schema.Struct({
+  /** Final place in that League, from 1. */
+  place: Schema.Int,
+  outcome: LeagueOutcome,
+  /** That League's Division. */
+  from: Division,
+  /** The Division the Account is in now. */
+  to: Division,
+});
+export type LeagueWeekResult = typeof LeagueWeekResult.Type;
+
 /**
  * The signed-in Account's League this week: none when anonymous (Leagues need
  * an Account), not joined until it earns XP this week, else its ranking.
@@ -490,10 +506,13 @@ export const LeagueStatus = Schema.TaggedUnion({
     division: Division,
     /** When this week ends, in epoch milliseconds (server clock, UTC weeks from Monday). */
     weekEndsAt: Schema.Number,
+    /** How the Account's last League ended: only the first time the page asks after it ended. */
+    lastWeek: Schema.optionalKey(LeagueWeekResult),
   },
   Ranked: {
     division: Division,
     weekEndsAt: Schema.Number,
+    lastWeek: Schema.optionalKey(LeagueWeekResult),
     /** The Account's own place in `standings`. */
     place: Schema.Int,
     /** Every Account of the League, by XP earned this week, most first. */
