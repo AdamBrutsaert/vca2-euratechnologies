@@ -1,4 +1,4 @@
-import type { RunMilestone } from "@vca2/contracts";
+import type { ConceptStatus, RunMilestone } from "@vca2/contracts";
 import { Context, Duration } from "effect";
 
 /**
@@ -118,6 +118,12 @@ export const xpOfSession = (
   xpOfAnswers(firstTriesCorrect, runBonuses, tuning) +
   tuning.xpSessionFinished +
   (firstTriesCorrect === total ? tuning.xpPerfectSession : 0);
+
+/** Where a Concept with this Mastery stands: Mastered from the threshold on, In progress below. */
+export const conceptStatusOf = (
+  mastery: number,
+  tuning: Pick<TuningShape, "masteryThreshold">,
+): ConceptStatus => (mastery >= tuning.masteryThreshold ? "Mastered" : "InProgress");
 
 /** The bonus XP a Run earns as it reaches `run`: 0 unless `run` is a milestone. */
 export const runBonusAt = (run: number, { runMilestones }: TuningShape): number => {

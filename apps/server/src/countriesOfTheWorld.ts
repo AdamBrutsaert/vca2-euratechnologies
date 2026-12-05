@@ -1,16 +1,18 @@
 import type { Introduction } from "@vca2/contracts";
-import type { Capital, CountriesOfTheWorld, Country, FactKind } from "@vca2/course";
+import {
+  type Capital,
+  type CountriesOfTheWorld,
+  type Country,
+  type FactKind,
+  factConceptId,
+  factKinds,
+} from "@vca2/course";
 import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
  * The Pays du monde adapter: turns countries into Fact Concepts and knows
  * how each Fact kind is introduced and asked.
  */
-
-const conceptId = (country: Country, kind: FactKind): string => `${country.code}/${kind}`;
-
-/** The Facts of each country, in the order they are introduced. */
-const factKinds: ReadonlyArray<FactKind> = ["flag", "capital", "location"];
 
 interface FactKindAdapter {
   /** How the Fact kind is named after the country, as in "France (drapeau)". */
@@ -169,7 +171,7 @@ export const countriesOfTheWorldCourse = (content: CountriesOfTheWorld): CourseS
     prerequisites: lesson.prerequisites ?? [],
     conceptIds: lesson.countries.flatMap((country) =>
       factKinds.map((kind) => {
-        const id = conceptId(country, kind);
+        const id = factConceptId(country.code, kind);
         facts.set(id, { country, kind });
         return id;
       }),

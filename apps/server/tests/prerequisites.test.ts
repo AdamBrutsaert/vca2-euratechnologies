@@ -301,3 +301,23 @@ test("a new Learner finds only the starting Lessons of the real Courses open, an
     );
   }
 });
+
+test("Course progress reports each Concept's status in a Locked Lesson too", async () => {
+  const progress = await runScenario(progressOf, {
+    mastery: {
+      learner: [
+        // South is Locked: West isn't Completed.
+        { conceptId: "ES/flag", mastery: 5 },
+        { conceptId: "ES/capital", mastery: 1 },
+      ],
+    },
+  });
+
+  const south = progress.lessons.find((lesson) => lesson.lessonId === "south")!;
+  expect(south.locked).toBe(true);
+  expect(south.concepts.filter(({ conceptId }) => conceptId.startsWith("ES/"))).toEqual([
+    { conceptId: "ES/flag", status: "Mastered" },
+    { conceptId: "ES/capital", status: "InProgress" },
+    { conceptId: "ES/location", status: "Unseen" },
+  ]);
+});

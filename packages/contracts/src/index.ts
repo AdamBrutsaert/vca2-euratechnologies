@@ -256,6 +256,16 @@ export const ConceptCounts = Schema.Struct({
 });
 export type ConceptCounts = typeof ConceptCounts.Type;
 
+/** Where the Learner stands on one Concept: a {@link ConceptStatus}, or Unseen before its Introduction. */
+export const ConceptProgressStatus = Schema.Literals(["Unseen", ...ConceptStatus.literals]);
+export type ConceptProgressStatus = typeof ConceptProgressStatus.Type;
+
+export const ConceptProgress = Schema.Struct({
+  conceptId: Schema.String,
+  status: ConceptProgressStatus,
+});
+export type ConceptProgress = typeof ConceptProgress.Type;
+
 export const LessonProgress = Schema.Struct({
   ...ConceptCounts.fields,
   lessonId: Schema.String,
@@ -266,6 +276,8 @@ export const LessonProgress = Schema.Struct({
   locked: Schema.Boolean,
   /** Whether its Concepts have all been Mastered at once; it stays so when Mastery drops. */
   completed: Schema.Boolean,
+  /** The Lesson's Concepts, in Lesson order, with their status; Locked or not. */
+  concepts: Schema.Array(ConceptProgress),
 });
 export type LessonProgress = typeof LessonProgress.Type;
 
