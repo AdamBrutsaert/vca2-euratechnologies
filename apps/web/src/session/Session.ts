@@ -13,6 +13,7 @@ import {
   Progress as SessionProgress,
   SessionSummary,
   SessionKind,
+  type Feedback,
   StartedSession,
   TipId,
 } from "@vca2/contracts";
@@ -371,6 +372,7 @@ export const SessionNoDeps = Html.component({
       if (model._tag !== "Playing") return model;
       const right = answered.feedback.verdict === "correct";
       const mastered = masteredNames(answered.feedback).length > 0;
+      const milestone = answered.feedback.runMilestone;
       const rightInARow = right ? model.rightInARow + 1 : 0;
       const wrongInARow = right ? 0 : model.wrongInARow + 1;
       const cue: LoloCue | null =
@@ -392,6 +394,9 @@ export const SessionNoDeps = Html.component({
           HtmlCommand.focus(ContinueButton, () => Component.noop),
           ...playSound($.props.muted, right ? "right" : "wrong"),
           ...(mastered ? playSound($.props.muted, "mastered") : []),
+          ...(milestone === null
+            ? []
+            : playSound($.props.muted, "runMilestone", milestonePitch(milestone.run))),
         )
         .emit(
           ...(cue === null ? [] : [SessionEvents.ReachedLoloMoment({ cue })]),
@@ -520,7 +525,12 @@ export const SessionNoDeps = Html.component({
                 .on("click", SessionMessage.ClickedLeave())
                 .children(Icon(h, "cross")),
               ProgressBar(h, model.progress),
-              RunMeter(h, model.run),
+              RunMeter(
+                h,
+                model.run,
+                model.answered?.feedback.runMilestone ?? null,
+                burstKey(model),
+              ),
               MuteToggle(h, h.props.muted, SessionMessage.ClickedMute()),
             ),
           // Rendered before it has text, so screen readers announce what lands in it.
@@ -580,12 +590,30 @@ const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => 
 /** How hot the Run meter looks: from 0 (cold) to 3, at a Run of 3, 5 and 10 or more. */
 const heatOf = (run: number) => (run >= 10 ? 3 : run >= 5 ? 2 : run >= 3 ? 1 : 0);
 
-/** The Run in the Session header: a flame and a count that heat up as the Run grows. */
-const RunMeter = <M>(h: Html.H<M>, run: number) =>
+/**
+ * How many semitones higher the milestone sound plays: a step of 3 for each
+ * milestone after the first (3, 5, 10, then every 5 more), up to an octave.
+ */
+const milestonePitch = (run: number) =>
+  3 * Math.min(4, run < 5 ? 0 : run < 10 ? 1 : 2 + Math.floor((run - 10) / 5));
+
+/**
+ * The Run in the Session header: a flame and a count that heat up as the Run
+ * grows. A milestone the last answer reached flares it with a "🔥 x5 +5 XP"
+ * beat, hidden from screen readers: the feedback announces it.
+ */
+const RunMeter = <M>(h: Html.H<M>, run: number, milestone: Feedback["runMilestone"], key: string) =>
   h.div
     .class("run-meter")
     .attr("data-heat", String(heatOf(run)))
     .children(
+      milestone !== null &&
+        h.span
+          // Keyed, so each beat mounts and plays afresh.
+          .key(`run-beat-${key}`)
+          .class("run-beat")
+          .attr("aria-hidden", "true")
+          .children(`🔥 x${milestone.run} +${milestone.bonus} XP`),
       Icon(h, "flame"),
       // Keyed by the Run, so the count mounts and pops each time it changes.
       h.span.key(`run-${run}`).class("run-count").attr("aria-hidden", "true").children(String(run)),
@@ -843,17 +871,27 @@ const FeedbackFooter = (
           .class("feedback-message")
           .children(
             feedback !== null &&
+              h.p.class("feedback-verdict").children(
+                Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
+                pairs
+                  ? feedback.verdict === "correct"
+                    ? "Toutes les paires du premier coup"
+                    : "Paires trouvées, avec des erreurs"
+                  : feedback.verdict === "correct"
+                    ? "Bonne réponse"
+                    : "Mauvaise réponse",
+                // Keyed, so each fly-up mounts and plays afresh.
+                feedback.xpEarned > 0 &&
+                  h.span
+                    .key(`xp-fly-${burstKey(model)}`)
+                    .class("xp-fly")
+                    .children(`+${feedback.xpEarned}\u00a0XP`),
+              ),
+            feedback?.runMilestone != null &&
               h.p
-                .class("feedback-verdict")
+                .class("visually-hidden")
                 .children(
-                  Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
-                  pairs
-                    ? feedback.verdict === "correct"
-                      ? "Toutes les paires du premier coup"
-                      : "Paires trouvées, avec des erreurs"
-                    : feedback.verdict === "correct"
-                      ? "Bonne réponse"
-                      : "Mauvaise réponse",
+                  `Série de ${feedback.runMilestone.run}\u00a0: +${feedback.runMilestone.bonus}\u00a0XP en bonus`,
                 ),
             feedback !== null &&
               feedback.verdict === "wrong" &&

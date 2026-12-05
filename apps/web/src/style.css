@@ -3365,3 +3365,89 @@ button.lesson-badge {
     box-shadow: 0 6px 20px color-mix(in oklch, var(--gray-900) 10%, transparent);
   }
 }
+
+/* A Run milestone: the meter flares and a "🔥 x5 +5 XP" beat shows under it. */
+.run-meter {
+  position: relative;
+}
+
+.run-meter:has(.run-beat) {
+  background: var(--color-streak-bg);
+  color: var(--color-streak-text);
+  box-shadow: 0 0 0 2px var(--color-run-hot);
+}
+
+.run-beat {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-end: 0;
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-run-hot);
+  color: var(--color-on-accent);
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The XP a right answer earned, beside the verdict. */
+.xp-fly {
+  margin-inline-start: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .run-meter:has(.run-beat) {
+    animation: run-flare 600ms var(--ease-out);
+  }
+
+  /* Without movement, the beat stays until the next Exercise. */
+  .run-beat {
+    animation: run-beat 1400ms var(--ease-out) both;
+  }
+
+  .xp-fly {
+    animation: xp-fly 600ms var(--ease-overshoot) both;
+  }
+}
+
+@keyframes run-flare {
+  30% {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 6px var(--color-run-hot);
+  }
+}
+
+@keyframes run-beat {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  35% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+@keyframes xp-fly {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem) scale(0.7);
+  }
+}
