@@ -2,19 +2,19 @@ import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
 import {
   answerExercise,
-  countryName,
-  flagOf,
+  choose,
+  conceptOf,
   playSession,
+  read,
   runScenario,
-  textOf,
   type Turn,
 } from "./harness.ts";
 
-const inProgress = (codes: ReadonlyArray<string>, mastery = 1) =>
-  codes.map((code) => ({ conceptId: `${code}/flag`, mastery }));
+const inProgress = (codes: ReadonlyArray<string>, mastery = 1, kind = "flag") =>
+  codes.map((code) => ({ conceptId: `${code}/${kind}`, mastery }));
 
 const introducedIn = (turns: ReadonlyArray<Turn>) =>
-  turns.flatMap(({ exercise }) => exercise.introductions.map(({ fact }) => flagOf(fact)));
+  turns.flatMap(({ exercise }) => exercise.introductions.map(({ conceptId }) => conceptId));
 
 test("with 6 Concepts In progress a Session introduces none; with 5 it introduces one", async () => {
   const { six, five } = await runScenario(
@@ -31,13 +31,37 @@ test("with 6 Concepts In progress a Session introduces none; with 5 it introduce
   expect(introducedIn(five)).toHaveLength(1);
 });
 
-test("new Concepts are introduced in Course order, across Lessons, skipping those already seen", async () => {
+test("flag and capital Concepts are introduced in Course order, each with its own Introduction, skipping those already seen", async () => {
   const turns = await runScenario((client) => playSession(client, "learner"), {
-    mastery: { learner: inProgress(["FR", "BE", "CH"]) },
+    mastery: {
+      // Mastered, so they don't take In-progress slots.
+      learner: [
+        ...inProgress(["FR", "DE", "BE", "CH"], 5),
+        ...inProgress(["FR", "BE", "CH"], 5, "capital"),
+      ],
+    },
   });
 
-  // Spain opens the second Lesson.
-  expect(introducedIn(turns)).toEqual(["DE", "ES", "IT"]);
+  // Germany's capital is still Unseen; Spain opens the second Lesson.
+  expect(introducedIn(turns)).toEqual(["DE/capital", "ES/flag", "ES/capital"]);
+
+  const introductions = turns.flatMap(({ exercise }) => exercise.introductions);
+  expect(introductions.find(({ conceptId }) => conceptId === "ES/flag")).toEqual({
+    conceptId: "ES/flag",
+    heading: "Nouveau drapeau",
+    fact: { _tag: "Flag", countryCode: "ES" },
+    subject: { _tag: "Text", text: "Espagne" },
+  });
+  expect(introductions.find(({ conceptId }) => conceptId === "ES/capital")).toEqual({
+    conceptId: "ES/capital",
+    heading: "Nouvelle capitale",
+    fact: { _tag: "Text", text: "Madrid" },
+    subject: { _tag: "Text", text: "Espagne" },
+  });
+  const capitalTurn = turns.find(({ exercise }) => conceptOf(exercise) === "ES/capital")!;
+  expect(capitalTurn.answered.feedback.masteryChanges).toEqual([
+    expect.objectContaining({ conceptId: "ES/capital", name: "Espagne (capitale)" }),
+  ]);
 });
 
 test("reaching Mastery 5 makes a Concept Mastered, the feedback says so, and Mastery stops there", async () => {
@@ -77,13 +101,11 @@ test("a Session includes 1–2 Reviews of Mastered Concepts, and a wrong Review 
   const turns = await runScenario(
     (client) =>
       playSession(client, "learner", (exercise) => {
-        const country = flagOf(exercise.game.prompt);
+        const concept = conceptOf(exercise);
         // Each Review is answered wrong once, then right on its Retry.
-        const correct = !exercise.review || reviewed.has(country);
-        if (exercise.review) reviewed.add(country);
-        const right = countryName(country);
-        return exercise.game.options.find((option) => (textOf(option.face) === right) === correct)!
-          .id;
+        const correct = !exercise.review || reviewed.has(concept);
+        if (exercise.review) reviewed.add(concept);
+        return choose(exercise, correct);
       }),
     {
       mastery: { learner: [...inProgress(["FR", "DE"], 5), ...inProgress(["BE", "CH"], 1)] },
@@ -95,7 +117,7 @@ test("a Session includes 1–2 Reviews of Mastered Concepts, and a wrong Review 
   expect(reviews.length).toBeGreaterThanOrEqual(1);
   expect(reviews.length).toBeLessThanOrEqual(2);
   for (const { exercise, answered } of reviews) {
-    const conceptId = `${flagOf(exercise.game.prompt)}/flag`;
+    const conceptId = conceptOf(exercise);
     expect(["FR/flag", "DE/flag"]).toContain(conceptId);
     expect(answered.feedback.masteryChanges).toEqual([
       expect.objectContaining({ conceptId, previous: 5, mastery: 4, became: "InProgress" }),
@@ -103,7 +125,7 @@ test("a Session includes 1–2 Reviews of Mastered Concepts, and a wrong Review 
   }
   // Only Reviews ask about Mastered Concepts.
   for (const { exercise } of turns.slice(0, 10).filter(({ exercise }) => !exercise.review)) {
-    expect(["FR", "DE"]).not.toContain(flagOf(exercise.game.prompt));
+    expect(["FR/flag", "DE/flag"]).not.toContain(conceptOf(exercise));
   }
 });
 
@@ -117,7 +139,7 @@ test("across many seeded Sessions, low-Mastery Concepts come up more often than 
       mastery: { learner: [...inProgress(low, 0), ...inProgress(high, 4)] },
     });
     for (const { exercise } of turns) {
-      counts[low.includes(flagOf(exercise.game.prompt)) ? "low" : "high"]++;
+      counts[low.includes(read(exercise).country) ? "low" : "high"]++;
     }
   }
 
