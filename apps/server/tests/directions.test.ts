@@ -11,6 +11,7 @@ test("across seeded Sessions, each Fact is asked in both directions", async () =
         learner: [
           { conceptId: "FR/flag", mastery: 1 },
           { conceptId: "FR/capital", mastery: 1 },
+          { conceptId: "FR/location", mastery: 1 },
         ],
       },
     });
@@ -24,6 +25,7 @@ test("across seeded Sessions, each Fact is asked in both directions", async () =
     new Map([
       ["FR/flag", new Set(["flag-to-name", "name-to-flag"])],
       ["FR/capital", new Set(["country-to-capital", "capital-to-country"])],
+      ["FR/location", new Set(["map-to-name", "name-to-map"])],
     ]),
   );
 });

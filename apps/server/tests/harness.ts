@@ -126,9 +126,9 @@ export const textOf = (face: Face): string => {
   return face.text;
 };
 
-/** The fixture country a Face stands for: its flag, its name or its capital. */
+/** The fixture country a Face stands for: its flag, its map, its name or its capital. */
 export const countryOf = (face: Face): string => {
-  if (face._tag === "Flag") return face.countryCode;
+  if (face._tag === "Flag" || face._tag === "Map") return face.countryCode;
   const country = fixtureCountries.find(
     (candidate) =>
       candidate.name === face.text || candidate.capitals.some(({ name }) => name === face.text),
@@ -145,7 +145,9 @@ export type Direction =
   | "flag-to-name"
   | "name-to-flag"
   | "country-to-capital"
-  | "capital-to-country";
+  | "capital-to-country"
+  | "map-to-name"
+  | "name-to-map";
 
 /** What an Exercise asks, read the way a Learner who knows the fixture Course would. */
 export interface Reading {
@@ -162,12 +164,23 @@ export const read = (exercise: Exercise): Reading => {
   const direction: Direction =
     prompt._tag === "Flag"
       ? "flag-to-name"
-      : options[0]!.face._tag === "Flag"
-        ? "name-to-flag"
-        : fixtureNames.includes(prompt.text)
-          ? "country-to-capital"
-          : "capital-to-country";
-  const kind = direction === "flag-to-name" || direction === "name-to-flag" ? "flag" : "capital";
+      : prompt._tag === "Map"
+        ? "map-to-name"
+        : options[0]!.face._tag === "Flag"
+          ? "name-to-flag"
+          : options[0]!.face._tag === "Map"
+            ? "name-to-map"
+            : fixtureNames.includes(prompt.text)
+              ? "country-to-capital"
+              : "capital-to-country";
+  const kind = {
+    "flag-to-name": "flag",
+    "name-to-flag": "flag",
+    "country-to-capital": "capital",
+    "capital-to-country": "capital",
+    "map-to-name": "location",
+    "name-to-map": "location",
+  }[direction];
   const right = options.filter((option) => countryOf(option.face) === country);
   if (right.length !== 1) throw new Error(`Expected one right option, got ${right.length}`);
   return { conceptId: `${country}/${kind}`, country, direction, rightOptionId: right[0]!.id };
