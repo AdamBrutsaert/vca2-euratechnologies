@@ -14,6 +14,7 @@
   --gray-50: oklch(0.985 0.003 250);
   --gray-100: oklch(0.955 0.006 250);
   --gray-200: oklch(0.915 0.008 250);
+  --gray-300: oklch(0.86 0.01 250);
   --gray-500: oklch(0.6 0.015 250);
   --gray-600: oklch(0.47 0.017 250);
   --gray-900: oklch(0.22 0.018 250);
@@ -47,6 +48,11 @@
   --color-danger-bg: var(--red-100);
   --color-danger-border: var(--red-600);
   --color-danger-text: var(--red-700);
+  /* Map: highlight on land 3.8:1, on sea 5.0:1; land on sea 1.3:1. */
+  --color-map-sea: var(--gray-100);
+  --color-map-land: var(--gray-300);
+  --color-map-border: var(--gray-0);
+  --color-map-highlight: var(--blue-600);
 
   /* Type scale: each role is a size, a line-height and a weight. */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -336,6 +342,36 @@ button:disabled {
   outline-offset: -1px;
 }
 
+/* A part of the world map with one country highlighted, see MapView. */
+.map {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--color-map-sea);
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+.map-land {
+  fill: var(--color-map-land);
+  stroke: var(--color-map-border);
+  stroke-linejoin: round;
+}
+
+/* The outline in the same color makes tiny islands a little bigger. */
+.map-highlight {
+  fill: var(--color-map-highlight);
+  stroke: var(--color-map-highlight);
+  stroke-linejoin: round;
+}
+
+.map-marker {
+  fill: none;
+  stroke: var(--color-map-highlight);
+}
+
 .introduction {
   display: grid;
   gap: var(--space-4);
@@ -351,6 +387,10 @@ button:disabled {
 
 .introduction .flag {
   max-width: 16rem;
+}
+
+.introduction .map {
+  max-width: 20rem;
 }
 
 .introduction-subject {
@@ -385,6 +425,13 @@ button:disabled {
 .prompt .flag {
   width: auto;
   height: min(10.5rem, 22dvh);
+}
+
+/* A map needs more room than a flag to show its neighbours. */
+.prompt .map {
+  width: auto;
+  max-width: 100%;
+  height: min(14rem, 28dvh);
 }
 
 .options {
@@ -438,12 +485,12 @@ button:disabled {
   }
 }
 
-/* Four flags in a 2 × 2 grid: two to a row still leaves each flag wide enough at 320px. */
-.options[data-layout="flags"] {
+/* Four flags or maps in a 2 × 2 grid: two to a row still leaves each wide enough at 320px. */
+.options[data-layout="pictures"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.options[data-layout="flags"] .option {
+.options[data-layout="pictures"] .option {
   position: relative;
   height: 100%;
   flex-direction: column;
@@ -452,14 +499,14 @@ button:disabled {
   padding: var(--space-2);
 }
 
-/* …but it also names a flag ("Drapeau 2"), so there it shows on touch screens too. */
-.options[data-layout="flags"] .option-key {
+/* …but it also names a flag or a map ("Drapeau 2"), so there it shows on touch screens too. */
+.options[data-layout="pictures"] .option-key {
   display: inline-grid;
   align-self: start;
 }
 
-/* Beside the number, so the verdict icon doesn't push the flag down. */
-.options[data-layout="flags"] .option > .icon {
+/* Beside the number, so the verdict icon doesn't push the picture down. */
+.options[data-layout="pictures"] .option > .icon {
   position: absolute;
   inset-block-start: var(--space-2);
   inset-inline-end: var(--space-2);

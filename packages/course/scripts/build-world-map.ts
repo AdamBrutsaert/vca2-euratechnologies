@@ -7,7 +7,7 @@
  * It projects every country with the Miller projection, simplifies the
  * outlines and writes `map/world.svg`, a sprite with one `<path>` per Course
  * country, plus `src/worldMapData.ts`, the box around each country's main
- * landmass. Run `vp fmt` afterwards.
+ * landmass and its land area. Run `vp fmt` afterwards.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -78,7 +78,7 @@ if (missing.length > 0) throw new Error(`No shape for ${missing.join(", ")}`);
 /** Douglas–Peucker, keeping the first and last points. */
 const simplify = (ring: Ring): Ring => {
   if (ring.length <= 4) return ring;
-  const keep = new Array<boolean>(ring.length).fill(false);
+  const keep = Array.from({ length: ring.length }, () => false);
   keep[0] = keep[ring.length - 1] = true;
   const stack: Array<[number, number]> = [[0, ring.length - 1]];
   while (stack.length > 0) {
@@ -196,8 +196,10 @@ const sprite = [
 writeFileSync(new URL("../map/world.svg", import.meta.url), sprite);
 
 const boxes = codes.map((code) => {
-  const box = mainBox(polygonsByCode.get(code)!).map((value) => Math.round(value * 10) / 10);
-  return `  ${code}: { box: [${box.join(", ")}] },`;
+  const polygons = polygonsByCode.get(code)!;
+  const box = mainBox(polygons).map((value) => Math.round(value * 10) / 10);
+  const landArea = Math.round(polygons.reduce((sum, polygon) => sum + area(polygon), 0) * 10) / 10;
+  return `  ${code}: { box: [${box.join(", ")}], area: ${landArea} },`;
 });
 writeFileSync(
   new URL("../src/worldMapData.ts", import.meta.url),

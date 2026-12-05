@@ -19,8 +19,17 @@ export interface WorldMap {
   /** The map's size in map units; x wraps around at `width`. */
   readonly width: number;
   readonly height: number;
-  /** The box around each country's main landmass, e.g. mainland France without French Guiana. */
-  readonly countries: Readonly<Record<CountryCode, { readonly box: Box }>>;
+  readonly countries: Readonly<
+    Record<
+      CountryCode,
+      {
+        /** The box around the main landmass, e.g. mainland France without French Guiana. */
+        readonly box: Box;
+        /** All its land, in square map units. */
+        readonly area: number;
+      }
+    >
+  >;
 }
 
 export const worldMap: WorldMap = worldMapData;
@@ -50,7 +59,10 @@ export interface HighlightView {
 const minWidth = 200;
 /** How much wider than the country the view is. */
 const padding = 1.6;
-/** A country smaller than this share of the view's width gets a marker. */
+/**
+ * A country gets a marker when a square of its land area would be narrower
+ * than this share of the view's width, so a scatter of atolls gets one too.
+ */
 const markerBelow = 0.05;
 
 /** A view of the map centred on a country, with room for its neighbours. */
@@ -70,10 +82,9 @@ export const highlightView = (code: CountryCode): HighlightView => {
   const copies = [-worldMap.width, 0, worldMap.width].filter(
     (offset) => x < offset + worldMap.width && offset < x + width,
   );
-  const size = Math.max(x1 - x0, y1 - y0);
   return {
     viewBox: [x, y, width, height],
     copies,
-    marker: size < width * markerBelow ? { cx, cy, r: width * 0.06 } : null,
+    marker: Math.sqrt(country.area) < width * markerBelow ? { cx, cy, r: width * 0.06 } : null,
   };
 };
