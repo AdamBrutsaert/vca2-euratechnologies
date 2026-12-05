@@ -864,6 +864,172 @@ button:disabled {
   }
 }
 
+/* Place on a timeline: the events stand on a line, oldest first, with a
+   place to pick before, between and after them. */
+.timeline {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.timeline-track {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* The line runs down the left edge, behind the dots of the events. */
+.timeline-list {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 0 0 var(--space-6);
+  list-style: none;
+}
+
+.timeline-list::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: calc(var(--space-2) - 1px);
+  width: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-border-subtle);
+}
+
+.timeline-event {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  overflow-wrap: break-word;
+}
+
+.timeline-event::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - 0.375rem);
+  inset-inline-start: calc(var(--space-2) - var(--space-6) - 0.375rem);
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-text-secondary);
+}
+
+.timeline-date {
+  font: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent-text);
+}
+
+.timeline-name {
+  font: var(--text-body);
+}
+
+/* A place on the line: a dashed slot to tap, filled by the event once picked.
+   At least 44px tall, so it is easy to hit on a phone. */
+.timeline-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+.timeline-place:has(:disabled) {
+  cursor: default;
+}
+
+.timeline-place:hover:not(:has(:disabled)) {
+  border-color: var(--color-accent-solid);
+  background: var(--color-accent-subtle);
+}
+
+.timeline-place:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.timeline-place-event {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--color-text);
+}
+
+/* The place picked holds the event; once answered, so does the right place. */
+.timeline-place:has(:checked),
+.timeline-place[data-state] {
+  border-style: solid;
+  border-color: var(--color-accent-solid);
+  background: var(--color-accent-subtle);
+}
+
+.timeline-place:has(:checked) .timeline-place-hint,
+.timeline-place[data-state] .timeline-place-hint,
+.timeline[data-answered] .timeline-place-hint {
+  display: none;
+}
+
+.timeline-place:has(:checked) .timeline-place-event,
+.timeline-place[data-state] .timeline-place-event {
+  display: flex;
+}
+
+/* Once answered, empty places shrink, so the right place stands out. */
+.timeline[data-answered] .timeline-place:not(:has(:checked), [data-state]) {
+  min-height: var(--space-2);
+  padding: 0;
+  border-color: transparent;
+}
+
+.timeline-place[data-state="correct"] {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+}
+
+.timeline-place[data-state="correct"] .timeline-place-event {
+  color: var(--color-success-text);
+}
+
+.timeline-place[data-state="wrong"] {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+}
+
+.timeline-place[data-state="wrong"] .timeline-place-event {
+  color: var(--color-danger-text);
+  text-decoration: line-through;
+}
+
+/* Nothing to send until a place is picked. */
+.timeline:not(:has(:checked)) .timeline-submit {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .timeline-place[data-state="correct"] {
+    animation: answer-right 350ms var(--ease-overshoot);
+  }
+
+  .timeline-place[data-state="wrong"] {
+    animation: answer-wrong 400ms var(--ease-out);
+  }
+}
+
 .button[aria-disabled="true"] {
   cursor: default;
 }

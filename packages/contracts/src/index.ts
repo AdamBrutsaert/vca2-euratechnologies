@@ -44,6 +44,10 @@ export type Introduction = typeof Introduction.Type;
 export const Option = Schema.Struct({ id: Schema.String, face: Face });
 export type Option = typeof Option.Type;
 
+/** An event shown on a timeline, with its date. */
+export const TimelineEvent = Schema.Struct({ face: Face, date: Face });
+export type TimelineEvent = typeof TimelineEvent.Type;
+
 /** The Game an Exercise uses, with its Game-specific data. */
 export const Game = Schema.TaggedUnion({
   MultipleChoice: {
@@ -77,6 +81,17 @@ export const Game = Schema.TaggedUnion({
     instruction: Schema.String,
     prompt: Face,
   },
+  /**
+   * A Recall Game: the Learner places the event named in the prompt, whose
+   * date is not shown, among other events shown with their dates.
+   */
+  PlaceOnTimeline: {
+    /** What the Learner is asked to do, e.g. "Place cet événement sur la frise". */
+    instruction: Schema.String,
+    prompt: Face,
+    /** The other events, oldest first. */
+    timeline: Schema.Array(TimelineEvent),
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -102,6 +117,8 @@ export const Answer = Schema.TaggedUnion({
   TypeAnswer: { text: Schema.String },
   /** The ISO code of the country tapped on the map. */
   PickOnMap: { countryCode: Schema.String },
+  /** How many of the timeline's events come before the prompt's: 0 places it first. */
+  PlaceOnTimeline: { position: Schema.Int },
 });
 export type Answer = typeof Answer.Type;
 
