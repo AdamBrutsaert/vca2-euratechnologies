@@ -1,10 +1,14 @@
 /* ===================================================================
    Tokens
    Primitives name a value and are never used in a rule below. Rules use the
-   semantic tokens, which name a role. Contrast pairs were measured in OKLCH:
-   text on page 16.6:1, secondary text on page 6.5:1, on-accent on accent
-   5.8:1, accent text on accent subtle 6.5:1, success and danger text on
-   their backgrounds 6.2:1 and 6.1:1, control border on page 3.8:1.
+   semantic tokens, which name a role. Contrast pairs were measured in OKLCH
+   (WCAG ratio of the sRGB colour): text on page 16.5:1, secondary text on
+   page 6.5:1, on-accent on accent 4.7:1, accent text on accent subtle 7.6:1,
+   accent text on page 8.8:1, success and danger text on their backgrounds
+   7.7:1 and 7.5:1, control border on page 3.8:1. Text pairs reach 4.5:1,
+   borders, edges and icons 3:1.
+   The brand is coral, taken from Lolo's gills (hue 5 to 12): it leads. Green
+   and red only ever say right and wrong.
    ========================================================================== */
 
 :root {
@@ -18,21 +22,49 @@
   --gray-400: oklch(0.78 0.012 250);
   --gray-500: oklch(0.6 0.015 250);
   --gray-600: oklch(0.47 0.017 250);
+  --gray-700: oklch(0.37 0.018 250);
   --gray-900: oklch(0.22 0.018 250);
-  --blue-100: oklch(0.95 0.022 265);
+  --coral-50: oklch(0.975 0.012 10);
+  --coral-100: oklch(0.94 0.03 10);
+  --coral-200: oklch(0.88 0.06 10);
+  --coral-600: oklch(0.585 0.2 12);
+  --coral-700: oklch(0.5 0.18 12);
+  --coral-800: oklch(0.42 0.15 12);
   --blue-600: oklch(0.52 0.19 265);
-  --blue-700: oklch(0.46 0.19 265);
   --green-100: oklch(0.95 0.05 150);
-  --green-600: oklch(0.58 0.15 150);
+  --green-600: oklch(0.6 0.16 148);
   --green-700: oklch(0.45 0.12 150);
-  --red-100: oklch(0.95 0.022 25);
+  --green-800: oklch(0.4 0.1 150);
+  --red-100: oklch(0.95 0.022 27);
   --red-600: oklch(0.58 0.19 25);
-  --red-700: oklch(0.48 0.16 25);
+  --red-700: oklch(0.5 0.18 27);
+  --red-800: oklch(0.43 0.15 27);
   --orange-100: oklch(0.95 0.04 60);
   --orange-600: oklch(0.65 0.19 45);
+  --orange-800: oklch(0.47 0.13 45);
   --gold-100: oklch(0.96 0.06 90);
   --gold-500: oklch(0.8 0.16 85);
-  --orange-800: oklch(0.47 0.13 45);
+  /* Course scales: none is green, red or coral, so a Course never reads as a
+     verdict or as the brand. */
+  --sky-100: oklch(0.95 0.025 235);
+  --sky-600: oklch(0.56 0.12 240);
+  --sky-800: oklch(0.42 0.1 245);
+  --amber-100: oklch(0.96 0.04 85);
+  --amber-500: oklch(0.66 0.135 72);
+  --amber-800: oklch(0.46 0.09 60);
+  --violet-100: oklch(0.95 0.025 300);
+  --violet-600: oklch(0.54 0.19 300);
+  --violet-800: oklch(0.42 0.16 300);
+  /* Filled icons: a light fill and a dark edge that carries the 3:1. */
+  --flame-300: oklch(0.87 0.15 90);
+  --flame-500: oklch(0.7 0.19 45);
+  --flame-700: oklch(0.55 0.17 40);
+  --xp-400: oklch(0.84 0.16 88);
+  --xp-700: oklch(0.6 0.12 78);
+  --bronze-400: oklch(0.7 0.1 55);
+  --bronze-700: oklch(0.5 0.09 50);
+  --silver-300: oklch(0.86 0.01 250);
+  --silver-600: oklch(0.58 0.015 250);
 
   --color-bg-page: var(--gray-50);
   --color-bg-surface: var(--gray-0);
@@ -42,18 +74,27 @@
   --color-border-subtle: var(--gray-200);
   --color-text: var(--gray-900);
   --color-text-secondary: var(--gray-600);
-  --color-accent-solid: var(--blue-600);
-  --color-accent-solid-hover: var(--blue-700);
-  --color-accent-subtle: var(--blue-100);
-  --color-accent-text: var(--blue-700);
+  /* Accent is coral. On-accent on accent 4.7:1; accent on page 4.5:1. */
+  --color-accent-solid: var(--coral-600);
+  --color-accent-solid-hover: var(--coral-700);
+  /* The 3D edge under an accent button: on page 8.8:1. */
+  --color-accent-edge: var(--coral-800);
+  --color-accent-subtle: var(--coral-100);
+  --color-accent-text: var(--coral-800);
   --color-on-accent: var(--gray-0);
-  --color-focus: var(--blue-600);
+  /* Focus ring on page 6.3:1. */
+  --color-focus: var(--coral-700);
+  /* The 3D edge under a secondary button is its border: on page 3.8:1. */
+  --color-control-edge: var(--gray-500);
+  /* Success: text on its background 7.7:1, border on page 3.5:1 and on its
+     background 3.2:1. Danger: text 7.5:1, border on page 4.5:1 and on its
+     background 4.0:1. */
   --color-success-bg: var(--green-100);
   --color-success-border: var(--green-600);
-  --color-success-text: var(--green-700);
+  --color-success-text: var(--green-800);
   --color-danger-bg: var(--red-100);
   --color-danger-border: var(--red-600);
-  --color-danger-text: var(--red-700);
+  --color-danger-text: var(--red-800);
   --color-streak: var(--orange-600);
   --color-streak-bg: var(--orange-100);
   --color-gold: var(--gold-500);
@@ -61,7 +102,21 @@
   /* Text on the streak background: 6.2:1. The hottest Run's flame and ring: 4.0:1 on it. */
   --color-streak-text: var(--orange-800);
   --color-run-hot: var(--red-600);
-  /* Map: highlight on land 3.8:1, on sea 5.0:1; land on sea 1.3:1. */
+  /* Filled reward icons: the fill is decoration, the edge on surface carries
+     the shape: flame 5.2:1, XP 4.0:1, bronze 6.2:1, silver 4.3:1, gold 4.0:1. */
+  --color-icon-flame: var(--flame-500);
+  --color-icon-flame-core: var(--flame-300);
+  --color-icon-flame-edge: var(--flame-700);
+  --color-icon-xp: var(--xp-400);
+  --color-icon-xp-edge: var(--xp-700);
+  --color-medal-bronze: var(--bronze-400);
+  --color-medal-bronze-edge: var(--bronze-700);
+  --color-medal-silver: var(--silver-300);
+  --color-medal-silver-edge: var(--silver-600);
+  --color-medal-gold: var(--xp-400);
+  --color-medal-gold-edge: var(--xp-700);
+  /* Map: highlight on land 3.8:1, on sea 5.0:1; land on sea 1.3:1. It stays
+     blue: a map semantic, not the brand. */
   --color-map-sea: var(--gray-100);
   --color-map-land: var(--gray-300);
   --color-map-border: var(--gray-0);
@@ -87,14 +142,26 @@
   --color-ptable-cell-border: var(--gray-500);
   --color-ptable-mini-cell: var(--gray-300);
 
-  /* Type scale: each role is a size, a line-height and a weight. */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --text-title: 700 1.75rem / 1.2 var(--font-sans);
-  --text-heading: 600 1.25rem / 1.3 var(--font-sans);
-  --text-display: 700 1.5rem / 1.2 var(--font-sans);
-  --text-label: 600 1.0625rem / 1.3 var(--font-sans);
-  --text-body: 400 1rem / 1.5 var(--font-sans);
-  --text-caption: 500 0.8125rem / 1.2 var(--font-sans);
+  /* Course theme: a container with `data-course-color` swaps these four (and
+     the text on the solid). Without a key they fall back to neutral grey.
+     Neutral: on-solid on solid 6.8:1, on-subtle on subtle 15.2:1, solid on
+     page 6.5:1. */
+  --course-solid: var(--gray-600);
+  --course-solid-edge: var(--gray-900);
+  --course-subtle: var(--gray-100);
+  --course-on-subtle: var(--gray-900);
+  --course-on-solid: var(--gray-0);
+
+  /* Type scale: each role is a size, a line-height and a weight. Nunito is
+     self-hosted (see main.ts); its rounded shapes carry the playful voice. */
+  --font-sans:
+    "Nunito Variable", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-title: 900 1.75rem / 1.2 var(--font-sans);
+  --text-heading: 800 1.25rem / 1.3 var(--font-sans);
+  --text-display: 900 1.5rem / 1.2 var(--font-sans);
+  --text-label: 800 1.0625rem / 1.3 var(--font-sans);
+  --text-body: 500 1rem / 1.5 var(--font-sans);
+  --text-caption: 600 0.8125rem / 1.2 var(--font-sans);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -104,9 +171,13 @@
   --space-8: 2rem;
   --space-12: 3rem;
 
-  --radius-sm: 0.375rem;
-  --radius-md: 0.75rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem;
   --radius-full: 999px;
+
+  /* How far a 3D button stands up from its edge, and sinks when pressed. */
+  --press-depth: 4px;
 
   --shell-width: 32rem;
   /* On a desktop screen: how wide each kind of screen lets its content run. */
@@ -116,6 +187,35 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   /* Goes a little past the end and settles: for celebrations only. */
   --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Course theme scales. Sky: on-solid on solid 4.6:1, on-subtle on subtle
+   7.3:1, solid on page 4.4:1. Amber (dark text on a mid fill, so it doesn't
+   read as XP gold or the Streak): on-solid on solid 5.4:1, on-subtle on
+   subtle 6.5:1, solid on page 3.1:1. Violet: on-solid on solid 5.5:1,
+   on-subtle on subtle 7.9:1, solid on page 5.3:1. */
+[data-course-color="sky"] {
+  --course-solid: var(--sky-600);
+  --course-solid-edge: var(--sky-800);
+  --course-subtle: var(--sky-100);
+  --course-on-subtle: var(--sky-800);
+  --course-on-solid: var(--gray-0);
+}
+
+[data-course-color="amber"] {
+  --course-solid: var(--amber-500);
+  --course-solid-edge: var(--amber-800);
+  --course-subtle: var(--amber-100);
+  --course-on-subtle: var(--amber-800);
+  --course-on-solid: var(--gray-900);
+}
+
+[data-course-color="violet"] {
+  --course-solid: var(--violet-600);
+  --course-solid-edge: var(--violet-800);
+  --course-subtle: var(--violet-100);
+  --course-on-subtle: var(--violet-800);
+  --course-on-solid: var(--gray-0);
 }
 
 /* ==========================================================================
@@ -321,28 +421,39 @@ button:disabled {
    Buttons
    ========================================================================== */
 
+/* Buttons are 3D: they stand on a darker solid edge, and sink onto it when
+   pressed. Under reduced motion the press still shows, with no transition. */
 .button {
+  --button-edge: transparent;
   min-height: 3rem;
   padding: var(--space-3) var(--space-6);
-  border: 1px solid transparent;
+  border: 2px solid transparent;
   border-radius: var(--radius-md);
+  box-shadow: 0 var(--press-depth) 0 var(--button-edge);
   font: var(--text-label);
   transition:
-    scale 150ms ease-out,
+    translate 100ms ease-out,
+    box-shadow 100ms ease-out,
     background-color 150ms ease-out;
 }
 
-.button:not(:disabled):active,
+.button:not(:disabled, [aria-disabled="true"]):active {
+  translate: 0 var(--press-depth);
+  box-shadow: 0 0 0 var(--button-edge);
+}
+
 .option:not(:disabled, [aria-disabled="true"]):active {
   scale: 0.96;
 }
 
 .button-primary {
+  --button-edge: var(--color-accent-edge);
   background: var(--color-accent-solid);
   color: var(--color-on-accent);
 }
 
 .button-secondary {
+  --button-edge: var(--color-control-edge);
   background: var(--color-bg-surface);
   border-color: var(--color-border-control);
 }
@@ -1600,6 +1711,7 @@ button:disabled {
 }
 
 .button-lesson {
+  --button-edge: var(--color-accent-edge);
   min-height: 2.75rem;
   padding: var(--space-2) var(--space-3);
   background: var(--color-accent-solid);
@@ -1651,6 +1763,7 @@ button.lesson-badge {
 
 /* A fully Mastered Lesson: only Reviews left, so its button steps back. */
 .button-lesson[data-review] {
+  --button-edge: var(--color-control-edge);
   background: var(--color-bg-surface);
   border-color: var(--color-border-control);
   color: var(--color-text);
@@ -2979,7 +3092,7 @@ button.lesson-badge {
   aspect-ratio: 1;
   min-width: 0;
   border: 1px solid var(--color-ptable-cell-border);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--color-ptable-cell);
   font-size: clamp(0.5625rem, 2.4vw, 0.75rem);
   font-weight: 600;
