@@ -51,6 +51,8 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
       { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 5 },
       { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 6 },
     ],
+    // Checked in dailyGoal.test.ts.
+    dailyGoal: expect.anything(),
   });
 });
 

@@ -310,15 +310,18 @@ export interface Turn {
 
 /**
  * Starts a Session and answers every Exercise until it finishes, picking
- * with what `pick` returns (the right answer by default).
+ * with what `pick` returns (the right answer by default). Sends `timeZone`
+ * when given.
  */
 export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
+  timeZone?: string,
 ) =>
   Effect.gen(function* () {
-    const started = yield* client.sessions.start({ payload: { learnerId } });
+    const zone = timeZone === undefined ? {} : { timeZone };
+    const started = yield* client.sessions.start({ payload: { learnerId, ...zone } });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;
     while (turns.length < 100) {
@@ -327,6 +330,7 @@ export const playSession = (
         payload: {
           exerciseId: exercise.id,
           answer: pick(exercise),
+          ...zone,
         },
       });
       turns.push({ exercise, answered });

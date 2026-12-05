@@ -31,6 +31,8 @@ export interface TuningShape {
   readonly optionCount: number;
   /** Typed names from this many letters (once normalized) forgive one typo. */
   readonly typoMinLength: number;
+  /** Sessions a Learner must finish in one local day to meet their Daily goal. */
+  readonly dailyGoal: number;
 }
 
 export const defaultTuning: TuningShape = {
@@ -45,6 +47,7 @@ export const defaultTuning: TuningShape = {
   matchPairsSize: { min: 4, max: 5 },
   optionCount: 4,
   typoMinLength: 5,
+  dailyGoal: 2,
 };
 
 /** Defaults to {@link defaultTuning}; provide another value to override it. */

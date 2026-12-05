@@ -14,6 +14,7 @@ import {
 import { Context, type DateTime, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
 import { courseProgress } from "./CourseProgress.ts";
+import { dailyGoalOn, today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, type PlannedExercise } from "./SessionBuilder.ts";
@@ -128,8 +129,12 @@ export class SessionRunner extends Context.Service<
         } satisfies MasteryChange;
       });
 
+      /** Ends the Session: it counts toward the Daily goal of the Learner's local day. */
       const summarize = Effect.fn("SessionRunner.summarize")(function* (session: LiveSession) {
-        const { masteryThreshold } = yield* Tuning;
+        const { masteryThreshold, dailyGoal: goal } = yield* Tuning;
+        const date = yield* today(session.timeZone);
+        const finishedToday = yield* store.finishSession(session.learnerId, date);
+        const dailyGoal = yield* dailyGoalOn(store, session.learnerId, date);
         const rows = yield* store.read(session.learnerId);
         const total = session.planned.length;
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
@@ -156,7 +161,8 @@ export class SessionRunner extends Context.Service<
                 !session.masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
-          courseProgress: courseProgress(course, rows, masteryThreshold),
+          courseProgress: courseProgress(course, rows, masteryThreshold, dailyGoal),
+          dailyGoalJustMet: finishedToday === goal,
         } satisfies SessionSummary;
       });
 
