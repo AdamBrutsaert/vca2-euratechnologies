@@ -1,5 +1,6 @@
+import type { Introduction } from "@vca2/contracts";
 import type { Country, FactKind, FlagsAndCapitals } from "@vca2/course";
-import type { CourseShape } from "./Course.ts";
+import type { CourseShape, Question } from "./Course.ts";
 
 /**
  * The Flags & capitals adapter: turns countries into Fact Concepts and knows
@@ -8,10 +9,58 @@ import type { CourseShape } from "./Course.ts";
 
 const conceptId = (country: Country, kind: FactKind): string => `${country.code}/${kind}`;
 
-const factKinds: ReadonlyArray<FactKind> = ["flag"];
+/** The Facts of one country, in the order they are introduced. */
+const factKinds: ReadonlyArray<FactKind> = ["flag", "capital"];
 
-/** How each Fact kind is named after the country, as in "France (drapeau)". */
-const factNames: Record<FactKind, string> = { flag: "drapeau" };
+interface FactKindAdapter {
+  /** How the Fact kind is named after the country, as in "France (drapeau)". */
+  readonly name: string;
+  readonly introduction: (country: Country) => Omit<Introduction, "conceptId">;
+  readonly questions: (country: Country) => ReadonlyArray<Question>;
+}
+
+const flag = (country: Country) => ({ _tag: "Flag", countryCode: country.code }) as const;
+const countryName = (country: Country) => ({ _tag: "Text", text: country.name }) as const;
+/** The capital shown to the Learner: the first official one. */
+const capitalName = (country: Country) =>
+  ({ _tag: "Text", text: country.capitals[0].name }) as const;
+
+const adapters: Record<FactKind, FactKindAdapter> = {
+  flag: {
+    name: "drapeau",
+    introduction: (country) => ({
+      heading: "Nouveau drapeau",
+      fact: flag(country),
+      subject: countryName(country),
+    }),
+    questions: (country) => [
+      {
+        game: "MultipleChoice",
+        key: "flag-to-name",
+        text: "À quel pays appartient ce drapeau ?",
+        prompt: flag(country),
+        answer: countryName(country),
+      },
+    ],
+  },
+  capital: {
+    name: "capitale",
+    introduction: (country) => ({
+      heading: "Nouvelle capitale",
+      fact: capitalName(country),
+      subject: countryName(country),
+    }),
+    questions: (country) => [
+      {
+        game: "MultipleChoice",
+        key: "country-to-capital",
+        text: "Quelle est la capitale de ce pays ?",
+        prompt: countryName(country),
+        answer: capitalName(country),
+      },
+    ],
+  },
+};
 
 export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape => {
   const facts = new Map<string, { readonly country: Country; readonly kind: FactKind }>();
@@ -37,28 +86,15 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
     lessons,
     name: (id) => {
       const { country, kind } = factOf(id);
-      return `${country.name} (${factNames[kind]})`;
+      return `${country.name} (${adapters[kind].name})`;
     },
     introduction: (id) => {
-      const { country } = factOf(id);
-      return {
-        conceptId: id,
-        heading: "Nouveau drapeau",
-        fact: { _tag: "Flag", countryCode: country.code },
-        subject: { _tag: "Text", text: country.name },
-      };
+      const { country, kind } = factOf(id);
+      return { conceptId: id, ...adapters[kind].introduction(country) };
     },
     questions: (id) => {
-      const { country } = factOf(id);
-      return [
-        {
-          game: "MultipleChoice",
-          key: "flag-to-name",
-          text: "À quel pays appartient ce drapeau\u202f?",
-          prompt: { _tag: "Flag", countryCode: country.code },
-          answer: { _tag: "Text", text: country.name },
-        },
-      ];
+      const { country, kind } = factOf(id);
+      return adapters[kind].questions(country);
     },
   };
 };
