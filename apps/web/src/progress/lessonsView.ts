@@ -1,8 +1,11 @@
 import { Command } from "@effect/ui";
 import { Effect, Schema } from "effect";
 
-/** How the Course page shows its Lessons: as the graph of their Prerequisites, or as a list. */
-export const LessonsView = Schema.Literals(["graph", "list"]);
+/**
+ * How the Course page shows its Lessons: as the graph of their Prerequisites,
+ * as a list, or, for Flags & capitals, as the Knowledge map.
+ */
+export const LessonsView = Schema.Literals(["graph", "list", "map"]);
 export type LessonsView = typeof LessonsView.Type;
 
 const storageKey = "vca2.lessonsView";
@@ -10,7 +13,8 @@ const storageKey = "vca2.lessonsView";
 /** The way the Learner last chose to see Lessons on this device; the graph at first. */
 export const loadLessonsView = (storage: Storage = localStorage): LessonsView => {
   try {
-    return storage.getItem(storageKey) === "list" ? "list" : "graph";
+    const stored = storage.getItem(storageKey);
+    return stored === "list" || stored === "map" ? stored : "graph";
   } catch {
     return "graph";
   }

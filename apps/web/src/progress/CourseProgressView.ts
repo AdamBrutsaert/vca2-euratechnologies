@@ -4,13 +4,17 @@ import { Meter } from "@effect/ui-kit";
 import type { CourseProgress } from "@vca2/contracts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { describe, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
+import { KnowledgeMapView } from "./KnowledgeMapView.ts";
 import type { LessonsView } from "./lessonsView.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
-/** What the Course page adds to the Lessons: a way to play them, and to see them as a graph. */
+/** What the Course page adds to the Lessons: a way to play them, and to see them as a graph or a map. */
 export interface LessonsOnHome<M, G> {
   readonly onPlay: (lessonId: string) => M;
+  /** The view last picked; the map falls back to the graph in a Course without one. */
   readonly view: LessonsView;
+  /** Whether the Course has a Knowledge map: only Flags & capitals does. */
+  readonly hasMap: boolean;
   readonly onPickView: (view: LessonsView) => M;
   /** The graph of the Lessons, drawn only while it is the view picked. */
   readonly graph: () => G;
@@ -22,15 +26,26 @@ export interface LessonsOnHome<M, G> {
   readonly locked: { readonly touchedId: string | null; readonly onTouch: (lessonId: string) => M };
 }
 
-const viewLabels: Record<LessonsView, string> = { graph: "Graphe", list: "Liste" };
+const viewLabels: Record<LessonsView, string> = { graph: "Graphe", list: "Liste", map: "Carte" };
 
-/** The two ways to see the Lessons, the one shown pressed. */
-const ViewSwitch = <M>(h: Html.H<M>, view: LessonsView, onPickView: (view: LessonsView) => M) =>
+const viewHints: Record<LessonsView, string> = {
+  graph: "Termine une leçon pour ouvrir celles qui la suivent. Touche une leçon pour la voir.",
+  list: "Termine une leçon pour ouvrir celles qui la suivent.",
+  map: "Chaque pays se colore à mesure que tu maîtrises son drapeau, sa capitale, sa position et sa langue.",
+};
+
+/** The ways to see the Lessons, the one shown pressed. */
+const ViewSwitch = <M>(
+  h: Html.H<M>,
+  view: LessonsView,
+  options: ReadonlyArray<LessonsView>,
+  onPickView: (view: LessonsView) => M,
+) =>
   h.div
     .class("view-switch")
     .attrs({ role: "group", "aria-label": "Afficher les leçons en" })
     .children(
-      ...(["graph", "list"] as const).map((option) =>
+      ...options.map((option) =>
         h.button
           .class("view-switch-option")
           .attrs({ type: "button", "aria-pressed": option === view ? "true" : "false" })
@@ -86,7 +101,8 @@ export const CourseMeterView = <M>(h: Html.H<M>, progress: CourseProgress) =>
  * order, each a compact row with its counts, shown Completed, open or Locked.
  * An open or Completed Lesson has a button that starts a Session in it, a
  * Locked one names the Prerequisites it is waiting for instead, and the
- * Lessons can be shown as their graph instead of the list. The first open Lesson not yet Completed is
+ * Lessons can be shown as their graph, or for Flags & capitals as the
+ * Knowledge map, instead of the list. The first open Lesson not yet Completed is
  * marked as the one to play next. Each meter measures the Mastered Concepts.
  */
 export const CourseProgressView = <M, G extends View.Content<M> = never>(
@@ -94,7 +110,11 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
   progress: CourseProgress,
   home: LessonsOnHome<M, G>,
 ) => {
-  const { onPlay, view, locked } = home;
+  const { onPlay, locked } = home;
+  const view = home.view === "map" && !home.hasMap ? "graph" : home.view;
+  const options: ReadonlyArray<LessonsView> = home.hasMap
+    ? ["graph", "list", "map"]
+    : ["graph", "list"];
   const suggestedId = suggestedLessonId(progress.lessons);
   // The Lessons Tip points at the Lesson to play next, else at the first one.
   const lessonsTipId = suggestedId ?? progress.lessons[0]?.lessonId;
@@ -111,51 +131,47 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
               .class("lessons-heading-row")
               .children(
                 h.h2.class("section-heading").attr("id", "lessons-heading").children("Leçons"),
-                ViewSwitch(h, view, home.onPickView),
+                ViewSwitch(h, view, options, home.onPickView),
               ),
-            h.p
-              .class("lessons-hint")
-              .children(
-                view === "graph"
-                  ? "Termine une leçon pour ouvrir celles qui la suivent. Touche une leçon pour la voir."
-                  : "Termine une leçon pour ouvrir celles qui la suivent.",
-              ),
+            h.p.class("lessons-hint").children(viewHints[view]),
           ),
         view === "graph"
           ? home.graph()
-          : h.ul.class("lesson-list").children(
-              ...progress.lessons.map((lesson) => {
-                const suggested = lesson.lessonId === suggestedId;
-                const touchable = stateOf(lesson) === "locked";
-                const card = h.li
-                  .key(lesson.lessonId)
-                  .class("lesson-card")
-                  .attr("data-state", stateOf(lesson))
-                  .attr("data-suggested", suggested ? "" : undefined)
-                  .attrs({
-                    ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
-                    ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),
-                  })
-                  .children(
-                    LessonMeter(h, lesson, (label) =>
-                      h.h3
-                        .class("lesson-title")
-                        .children(
-                          ...LessonTitle(
-                            h,
-                            lesson,
-                            suggested,
-                            label.children(lesson.title),
-                            touchable,
+          : view === "map"
+            ? KnowledgeMapView(h, progress.lessons)
+            : h.ul.class("lesson-list").children(
+                ...progress.lessons.map((lesson) => {
+                  const suggested = lesson.lessonId === suggestedId;
+                  const touchable = stateOf(lesson) === "locked";
+                  const card = h.li
+                    .key(lesson.lessonId)
+                    .class("lesson-card")
+                    .attr("data-state", stateOf(lesson))
+                    .attr("data-suggested", suggested ? "" : undefined)
+                    .attrs({
+                      ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
+                      ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),
+                    })
+                    .children(
+                      LessonMeter(h, lesson, (label) =>
+                        h.h3
+                          .class("lesson-title")
+                          .children(
+                            ...LessonTitle(
+                              h,
+                              lesson,
+                              suggested,
+                              label.children(lesson.title),
+                              touchable,
+                            ),
                           ),
-                        ),
-                    ),
-                    LessonFooter(h, lesson, progress.lessons, onPlay),
-                  );
-                // Locked: no Session starts, the touch only says why.
-                return touchable ? card.on("click", locked.onTouch(lesson.lessonId)) : card;
-              }),
-            ),
+                      ),
+                      LessonFooter(h, lesson, progress.lessons, onPlay),
+                    );
+                  // Locked: no Session starts, the touch only says why.
+                  return touchable ? card.on("click", locked.onTouch(lesson.lessonId)) : card;
+                }),
+              ),
       ),
   );
 };
