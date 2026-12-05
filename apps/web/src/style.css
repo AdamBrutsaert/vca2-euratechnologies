@@ -1441,6 +1441,50 @@ button:disabled {
 }
 
 /* ==========================================================================
+   XP
+   ========================================================================== */
+
+.xp-total,
+.xp-earned-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.xp-total .icon,
+.xp-earned-value .icon {
+  color: var(--color-accent-text);
+  fill: var(--color-accent-subtle);
+}
+
+.xp-total-value {
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.xp-total-label,
+.xp-earned-detail {
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.xp-earned {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.xp-earned-value {
+  font: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent-text);
+}
+
+.xp-earned-value .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* ==========================================================================
    Summary
    ========================================================================== */
 

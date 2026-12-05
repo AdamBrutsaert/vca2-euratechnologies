@@ -12,6 +12,7 @@ import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
+import { XpTotalView } from "./xp/XpView.ts";
 
 export const AppProps = Schema.Struct({
   learnerId: Schema.String,
@@ -300,6 +301,8 @@ export const AppNoDeps = Html.component({
               DailyGoalView(h, model.courseProgress.progress.dailyGoal, {
                 streakWentUp: model.streakWentUp,
               }),
+            model.courseProgress._tag === "Loaded" &&
+              XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
               CourseProgressView(h, model.courseProgress.progress),
           ),

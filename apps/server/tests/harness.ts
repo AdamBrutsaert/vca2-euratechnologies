@@ -18,6 +18,7 @@ import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
+import { XpStore } from "../src/XpStore.ts";
 
 /**
  * A small Course: three Lessons, nine countries, each with a flag, a capital,
@@ -174,8 +175,8 @@ const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
 /**
  * Runs a test program against the sessions, progress and courses API, with a
- * catalogue holding the fixture Course, an
- * in-memory Progress store, a seeded Random and a `TestClock` set to
+ * catalogue holding the fixture Course, in-memory Progress, Session and XP
+ * stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
  */
 export const runScenario = <A, E>(
@@ -190,6 +191,7 @@ export const runScenario = <A, E>(
             Courses.layer(scenario.courses ?? [fixtureCatalogueCourse]),
             ProgressStore.layerMemory(scenario.mastery ?? {}),
             SessionStore.layerMemory,
+            XpStore.layerMemory,
           ),
         ),
       ),

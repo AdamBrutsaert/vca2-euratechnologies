@@ -24,6 +24,7 @@ import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./Ses
 import { type LiveSession, SessionStore, type Step } from "./SessionStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
 import { Tuning } from "./Tuning.ts";
+import { XpStore } from "./XpStore.ts";
 
 const progressOf = (session: LiveSession): Progress => ({
   answered: session.answered,
@@ -59,7 +60,8 @@ export interface SessionRequest {
 
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
- * grades the answers. Needs the Courses, a Progress store and a Session store.
+ * grades the answers. Needs the Courses, a Progress store, a Session store
+ * and an XP store.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
@@ -81,6 +83,7 @@ export class SessionRunner extends Context.Service<
       const courses = yield* Courses;
       const store = yield* ProgressStore;
       const sessions = yield* SessionStore;
+      const xpStore = yield* XpStore;
 
       /** Gives the Exercise's Introductions: their Concepts are no longer Unseen. */
       const deliver = (learnerId: string, planned: PlannedExercise) => {
@@ -120,16 +123,22 @@ export class SessionRunner extends Context.Service<
         } satisfies MasteryChange;
       });
 
-      /** Ends the Session: it counts toward the Daily goal of the Learner's local day. */
+      /** Ends the Session: it counts toward the Daily goal of the Learner's local day, and earns XP. */
       const summarize = Effect.fn("SessionRunner.summarize")(function* (
         course: Course,
         session: LiveSession,
       ) {
-        const { masteryThreshold, dailyGoal: goal } = yield* Tuning;
+        const tuning = yield* Tuning;
+        const { masteryThreshold, dailyGoal: goal } = tuning;
         const date = yield* today(timeZoneOf(session.timeZone));
         const finishedToday = yield* store.finishSession(session.learnerId, date);
         const rows = yield* store.read(session.learnerId);
         const total = session.planned.length;
+        const xpEarned =
+          session.firstTriesCorrect * tuning.xpPerFirstTry +
+          tuning.xpSessionFinished +
+          (session.firstTriesCorrect === total ? tuning.xpPerfectSession : 0);
+        yield* xpStore.credit(session.learnerId, xpEarned);
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
         const masteredAtStart = new Set(session.masteredAtStart);
         const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });
@@ -154,8 +163,9 @@ export class SessionRunner extends Context.Service<
               (id) => !masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
-          courseProgress: yield* progressOn(course, store, session.learnerId, date),
+          courseProgress: yield* progressOn(course, store, xpStore, session.learnerId, date),
           dailyGoalJustMet: finishedToday === goal,
+          xpEarned,
         } satisfies SessionSummary;
       });
 

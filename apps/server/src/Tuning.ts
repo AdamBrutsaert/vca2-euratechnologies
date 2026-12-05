@@ -37,6 +37,12 @@ export interface TuningShape {
   readonly weakSpotsRecencyWindow: Duration.Duration;
   /** Sessions a Learner must finish in one local day to meet their Daily goal. */
   readonly dailyGoal: number;
+  /** XP for each Exercise answered right the first time; Retries earn nothing. */
+  readonly xpPerFirstTry: number;
+  /** XP for finishing a Session. */
+  readonly xpSessionFinished: number;
+  /** XP on top of that for a perfect Session: every Exercise right the first time. */
+  readonly xpPerfectSession: number;
 }
 
 export const defaultTuning: TuningShape = {
@@ -54,6 +60,9 @@ export const defaultTuning: TuningShape = {
   weakSpotsRecencyWeight: 3,
   weakSpotsRecencyWindow: Duration.days(7),
   dailyGoal: 2,
+  xpPerFirstTry: 1,
+  xpSessionFinished: 5,
+  xpPerfectSession: 5,
 };
 
 /** Defaults to {@link defaultTuning}; provide another value to override it. */
