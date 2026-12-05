@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./flags": "./src/flags.ts",
+    "./history": "./src/history.ts",
     "./map": "./src/map.ts"
   },
   "devDependencies": {

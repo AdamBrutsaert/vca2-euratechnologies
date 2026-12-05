@@ -2,6 +2,7 @@ import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/c
 import { flagsAndCapitals } from "@vca2/course";
 import { Context, Effect, Layer } from "effect";
 import { flagsAndCapitalsCourse } from "./flagsAndCapitals.ts";
+import { historyInCatalogue } from "./history.ts";
 
 /** A Lesson as the Session engine sees it: Concept IDs in Course order. */
 export interface CourseLesson {
@@ -47,6 +48,8 @@ export type ExerciseTemplate =
       readonly answer: TextFace | LanguagesFace;
       /** Every name the Learner may type; the first is the spelling given as the solution. */
       readonly accepted: readonly [string, ...Array<string>];
+      /** No typo is forgiven, as in a date, where one digit off is another answer. */
+      readonly exact?: boolean;
     })
   | (TemplateBase<"PickOnMap"> & { readonly answer: MapFace });
 
@@ -137,5 +140,5 @@ export class Courses extends Context.Service<
     );
 
   /** The app's real Courses. */
-  static readonly layerLive = Courses.layer([flagsAndCapitalsInCatalogue]);
+  static readonly layerLive = Courses.layer([flagsAndCapitalsInCatalogue, historyInCatalogue]);
 }
