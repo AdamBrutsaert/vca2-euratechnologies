@@ -108,8 +108,8 @@ export const pickLines = (cues: ReadonlyArray<LoloCue>) =>
     ),
   );
 
-/** A run of right answers worth a popup: at 3, then every 5 more (8, 13, …). */
-export const isRightRunMilestone = (inARow: number) => inARow >= 3 && (inARow - 3) % 5 === 0;
+/** A Run worth a popup: at 3, then every 5 more (8, 13, …). */
+export const isRightRunMilestone = (run: number) => run >= 3 && (run - 3) % 5 === 0;
 
 /** A run of mistakes worth a popup: at 3, then every 3 more. */
 export const isWrongRunMilestone = (inARow: number) => inARow >= 3 && inARow % 3 === 0;

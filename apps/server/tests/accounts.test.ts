@@ -170,8 +170,8 @@ test("after a merge XP is the sum and Achievements the union of both devices, an
               list.filter(({ unlocked }) => unlocked).map(({ achievementId }) => achievementId),
             ),
           });
-        yield* playSession(client, "phone"); // Perfect: 20 XP.
-        yield* playSession(client, "laptop", (exercise) => choose(exercise, ++answers !== 1)); // 14 XP.
+        yield* playSession(client, "phone"); // Perfect: 37 XP, Run bonuses included.
+        yield* playSession(client, "laptop", (exercise) => choose(exercise, ++answers !== 1)); // 31 XP.
         yield* signInAs("ada");
         yield* rewardsOn("laptop"); // The Account takes over the laptop's progress.
         const merged = yield* rewardsOn("phone");
@@ -182,8 +182,8 @@ test("after a merge XP is the sum and Achievements the union of both devices, an
   );
 
   expect(merged).toEqual({
-    xp: 20 + 14,
-    achievements: ["first-session", "perfect-session", "lesson-mastered"],
+    xp: 37 + 31,
+    achievements: ["first-session", "perfect-session", "run-10", "lesson-mastered"],
   });
   expect(again).toEqual(merged);
 });
