@@ -1,5 +1,6 @@
 import { PgClient } from "@effect/sql-pg";
 import { Effect, Layer, Redacted } from "effect";
+import { TestClock } from "effect/testing";
 import { describe, expect, test } from "vite-plus/test";
 import { migrate } from "../src/migrations.ts";
 import { XpStore } from "../src/XpStore.ts";
@@ -39,6 +40,35 @@ const behavesLikeAnXpStore = (layer: Layer.Layer<XpStore, unknown>) => {
       return [yield* store.total(account), yield* store.total(device)];
     }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
     expect(totals).toEqual([40, 20]);
+  });
+
+  test("XP earned within a period is summed per Learner, leaving out those who earned none", async () => {
+    const [ada, bob, cy] = Array.from({ length: 3 }, () => crypto.randomUUID());
+    const at = (millis: number) => TestClock.setTime(millis);
+    const earned = await Effect.gen(function* () {
+      const store = yield* XpStore;
+      yield* at(999);
+      yield* store.credit(ada!, 1);
+      yield* at(1000);
+      yield* store.credit(ada!, 2);
+      yield* store.credit(bob!, 4);
+      yield* at(1999);
+      yield* store.credit(ada!, 8);
+      yield* at(2000);
+      yield* store.credit(cy!, 16);
+      return yield* store.earnedBetween([ada!, bob!, cy!], 1000, 2000);
+    }).pipe(
+      Effect.provide(layer),
+      Effect.provide(TestClock.layer()),
+      Effect.scoped,
+      Effect.runPromise,
+    );
+    expect(earned).toEqual(
+      new Map([
+        [ada, 10],
+        [bob, 4],
+      ]),
+    );
   });
 };
 

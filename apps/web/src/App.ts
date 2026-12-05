@@ -5,6 +5,7 @@ import {
   Api,
   CourseListing,
   CourseProgress,
+  LeagueStatus,
   SessionKind,
   SessionSummary,
 } from "@vca2/contracts";
@@ -18,6 +19,7 @@ import { Lolo } from "./components/Lolo.ts";
 import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloPopup.ts";
 import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
+import { LeagueView } from "./league/LeagueView.ts";
 import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
@@ -54,12 +56,28 @@ const AchievementsState = Schema.TaggedUnion({
   FailedToLoad: {},
 });
 
+/** The Learner's League this week as the League screen knows it. */
+const LeagueState = Schema.TaggedUnion({
+  Loading: {},
+  Loaded: { league: LeagueStatus },
+  FailedToLoad: {},
+});
+
 export const AppModel = Schema.Struct({
   /**
    * `courses` lists the Courses; `home` is the chosen Course's page; `account`
-   * signs in and out; `achievements` lists every Achievement.
+   * signs in and out; `achievements` lists every Achievement; `league` ranks
+   * the Account's League this week.
    */
-  screen: Schema.Literals(["courses", "home", "session", "summary", "account", "achievements"]),
+  screen: Schema.Literals([
+    "courses",
+    "home",
+    "session",
+    "summary",
+    "account",
+    "achievements",
+    "league",
+  ]),
   account: AccountState,
   /** Until the Learner leaves the Account screen it opened. */
   resetLink: Schema.NullOr(ResetLink),
@@ -76,6 +94,7 @@ export const AppModel = Schema.Struct({
   /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
   lessonId: Schema.NullOr(Schema.String),
   courseProgress: CourseProgressState,
+  league: LeagueState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
   /**
@@ -111,6 +130,10 @@ export const AppMessage = UiSchema.TaggedEnum({
   LeftAccount: {},
   /** The device's Learner ID belongs to an Account the app is no longer signed in to. */
   LostDeviceToAccount: {},
+  ClickedLeague: {},
+  SucceededLoadLeague: { league: LeagueStatus },
+  FailedLoadLeague: {},
+  ClickedRetryLoadLeague: {},
   ReachedLoloMoments: { cues: Schema.Array(LoloCue) },
   PickedLoloLines: { lines: Schema.Array(LoloLine) },
   DismissedLoloPopup: { id: Schema.Int },
@@ -145,6 +168,24 @@ export class LoadAccount extends Command.Service<LoadAccount>()("app/LoadAccount
 }) {
   static readonly layer = this.toLayer(() =>
     Effect.map(loadAccount, (account) => AppMessage.LoadedAccount({ account })),
+  );
+}
+
+export class LoadLeague extends Command.Service<LoadLeague>()("app/LoadLeague", {
+  args: {},
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return () =>
+        client.leagues.current().pipe(
+          Effect.match({
+            onSuccess: (league) => AppMessage.SucceededLoadLeague({ league }),
+            onFailure: () => AppMessage.FailedLoadLeague(),
+          }),
+        );
+    }),
   );
 }
 
@@ -244,6 +285,7 @@ const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 const loading = CourseProgressState.cases.Loading.make({});
 const loadingCourses = CoursesState.cases.Loading.make({});
 const loadingAchievements = AchievementsState.cases.Loading.make({});
+const loadingLeague = LeagueState.cases.Loading.make({});
 
 /** The Account entry point: who is signed in, or an invitation to sign in. */
 const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
@@ -253,6 +295,14 @@ const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
     .attr("type", "button")
     .on("click", onClick)
     .children(Icon(h, "user"), account._tag === "SignedIn" ? account.name : "Se connecter");
+
+/** The League entry point. */
+const LeagueButton = <M>(h: Html.H<M>, onClick: M) =>
+  h.button
+    .class("league-button")
+    .attr("type", "button")
+    .on("click", onClick)
+    .children(Icon(h, "trophy"), "Ligue");
 
 export const AppNoDeps = Html.component({
   name: "App",
@@ -273,6 +323,7 @@ export const AppNoDeps = Html.component({
       sessionKind: "Regular" as const,
       lessonId: null,
       courseProgress: loading,
+      league: loadingLeague,
       summary: null,
       streakWentUp: false,
       muted: $.props.muted,
@@ -357,6 +408,16 @@ export const AppNoDeps = Html.component({
     LeftAccount: ($) =>
       $.evolve({ screen: () => "courses" as const, resetLink: () => null }).run(focusTitle),
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
+    ClickedLeague: ($) =>
+      $.evolve({ screen: () => "league" as const, league: () => loadingLeague }).run(
+        focusTitle,
+        LoadLeague.make({}),
+      ),
+    SucceededLoadLeague: ($, { league }) =>
+      $.evolve({ league: () => LeagueState.cases.Loaded.make({ league }) }),
+    FailedLoadLeague: ($) => $.evolve({ league: () => LeagueState.cases.FailedToLoad.make({}) }),
+    ClickedRetryLoadLeague: ($) =>
+      $.evolve({ league: () => loadingLeague }).run(LoadLeague.make({})),
     ToggledMute: ($) => {
       const muted = !$.model.muted;
       return $.evolve({ muted: () => muted }).run(SaveMuted.make({ muted }));
@@ -425,6 +486,7 @@ export const AppNoDeps = Html.component({
                   .attrs({ type: "button", "aria-label": "Mes succès" })
                   .on("click", AppMessage.ClickedAchievements())
                   .children(Icon(h, "award")),
+                LeagueButton(h, AppMessage.ClickedLeague()),
                 MuteToggle(h, model.muted, AppMessage.ToggledMute()),
               ),
             h.div.class("page-intro").children(
@@ -631,6 +693,51 @@ export const AppNoDeps = Html.component({
           props: { account: model.account, resetLink: model.resetLink },
           onEmit: { RequestedBack: () => AppMessage.LeftAccount() },
         }),
+      model.screen === "league" &&
+        h.div.class("screen screen-page").children(
+          h.div.class("page-body").children(
+            h.div
+              .class("page-toolbar")
+              .children(
+                h.button
+                  .class("back-link")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedAllCourses())
+                  .children(Icon(h, "arrow-left"), "Tous les cours"),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
+            h.h1
+              .ref(ScreenTitle)
+              .class("title")
+              .attr("tabindex", "-1")
+              .children("Ta ligue de la semaine"),
+            h.div
+              .class("course-progress-status")
+              .attrs({ role: "status" })
+              .children(
+                model.league._tag === "Loading" &&
+                  h.p.class("summary-empty").children("Chargement de ta ligue…"),
+                model.league._tag === "FailedToLoad" &&
+                  h.p
+                    .class("summary-empty")
+                    .children("Ta ligue n’a pas pu être chargée. Vérifie ta connexion."),
+              ),
+            model.league._tag === "Loaded" &&
+              LeagueView(h, model.league.league, {
+                onCreateAccount: AppMessage.ClickedAccount(),
+              }),
+          ),
+          model.league._tag === "FailedToLoad" &&
+            h.div
+              .class("page-footer")
+              .children(
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedRetryLoadLeague())
+                  .children("Recharger ma ligue"),
+              ),
+        ),
       model.screen === "summary" &&
         model.summary !== null &&
         h.div
@@ -662,6 +769,7 @@ export const App = AppNoDeps.pipe(
     LoadCourseProgress.layer,
     LoadAchievements.layer,
     LoadAccount.layer,
+    LoadLeague.layer,
     StartAsNewDevice.layer,
     PickLoloLines.layer,
     PlaySound.layer,

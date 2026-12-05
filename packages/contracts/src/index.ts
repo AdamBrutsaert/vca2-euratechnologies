@@ -439,6 +439,74 @@ export const AchievementsGroup = HttpApiGroup.make("achievements").add(
   }),
 );
 
+// ---------------------------------------------------------------------------
+// Leagues
+// ---------------------------------------------------------------------------
+
+/** The tiers of Leagues, lowest first: every Account starts in Bronze. */
+export const divisions = [
+  "Bronze",
+  "Silver",
+  "Gold",
+  "Sapphire",
+  "Ruby",
+  "Emerald",
+  "Amethyst",
+  "Pearl",
+  "Obsidian",
+  "Diamond",
+] as const;
+export const Division = Schema.Literals(divisions);
+export type Division = typeof Division.Type;
+
+/**
+ * Where a place in the League leads at the end of the week: up a Division,
+ * down one, or staying.
+ */
+export const LeagueZone = Schema.Literals(["promotion", "stay", "demotion"]);
+export type LeagueZone = typeof LeagueZone.Type;
+
+/** One Account in its League's ranking. */
+export const LeagueStanding = Schema.Struct({
+  /** 1 for the most XP this week. */
+  place: Schema.Int,
+  /** The Account's name, as its owner gave it. */
+  name: Schema.String,
+  /** XP earned this week. */
+  xp: Schema.Int,
+  /** Whether this is the Account that asked. */
+  you: Schema.Boolean,
+  zone: LeagueZone,
+});
+export type LeagueStanding = typeof LeagueStanding.Type;
+
+/**
+ * The signed-in Account's League this week: none when anonymous (Leagues need
+ * an Account), not joined until it earns XP this week, else its ranking.
+ */
+export const LeagueStatus = Schema.TaggedUnion({
+  NoAccount: {},
+  NotJoined: {
+    division: Division,
+    /** When this week ends, in epoch milliseconds (server clock, UTC weeks from Monday). */
+    weekEndsAt: Schema.Number,
+  },
+  Ranked: {
+    division: Division,
+    weekEndsAt: Schema.Number,
+    /** The Account's own place in `standings`. */
+    place: Schema.Int,
+    /** Every Account of the League, by XP earned this week, most first. */
+    standings: Schema.Array(LeagueStanding),
+  },
+});
+export type LeagueStatus = typeof LeagueStatus.Type;
+
+export const LeaguesGroup = HttpApiGroup.make("leagues").add(
+  /** The League of the Account the request is signed in to. */
+  HttpApiEndpoint.get("current", "/league", { success: LeagueStatus }),
+);
+
 // Single source of truth: the server implements it, the web app derives a client from it.
 export const Api = HttpApi.make("api")
   .add(HealthGroup)
@@ -446,4 +514,5 @@ export const Api = HttpApi.make("api")
   .add(ProgressGroup)
   .add(CoursesGroup)
   .add(AchievementsGroup)
+  .add(LeaguesGroup)
   .prefix("/api");

@@ -3,6 +3,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { Context, Effect, Layer, Option } from "effect";
 import { HttpRouter, type Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Pool } from "pg";
+import { AccountNames } from "./AccountNames.ts";
 import { CurrentAccount } from "./CurrentLearner.ts";
 import { emailSender, passwordResetEmail, type SendEmail } from "./email.ts";
 
@@ -18,6 +19,8 @@ export class Auth extends Context.Service<
     readonly handler: (request: Request) => Promise<Response>;
     /** The ID of the Account the request's cookies are signed in to, if any. */
     readonly accountIdOf: (headers: Headers.Headers) => Effect.Effect<Option.Option<string>>;
+    /** The name of each of these Accounts that exists. */
+    readonly namesOf: (accountIds: ReadonlyArray<string>) => Effect.Effect<Map<string, string>>;
   }
 >()("server/Auth") {
   /** Better Auth on the Postgres at `connectionString`; its pool closes with the layer. */
@@ -87,6 +90,18 @@ const make = (database: BetterAuthOptions["database"], options: AuthOptions) => 
         ),
         (session) => Option.fromNullishOr(session?.user.id),
       ),
+    namesOf: (accountIds) =>
+      accountIds.length === 0
+        ? Effect.succeed(new Map())
+        : Effect.promise(async () => {
+            const { adapter } = await auth.$context;
+            const users = await adapter.findMany<{ id: string; name: string }>({
+              model: "user",
+              where: [{ field: "id", operator: "in", value: [...accountIds] }],
+              select: ["id", "name"],
+            });
+            return new Map(users.map((user) => [user.id, user.name] as const));
+          }),
   });
 };
 
@@ -101,6 +116,15 @@ export const CurrentAccountLive = Layer.effect(
         return yield* auth.accountIdOf(request.headers);
       }),
     });
+  }),
+);
+
+/** Account names, as Better Auth keeps them. */
+export const AccountNamesLive = Layer.effect(
+  AccountNames,
+  Effect.gen(function* () {
+    const auth = yield* Auth;
+    return AccountNames.of({ namesOf: auth.namesOf });
   }),
 );
 

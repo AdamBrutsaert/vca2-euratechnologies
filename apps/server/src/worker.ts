@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { Layer, Redacted } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { ApiLive } from "./app.ts";
-import { Auth, AuthRoutes, CurrentAccountLive } from "./auth.ts";
+import { AccountNamesLive, Auth, AuthRoutes, CurrentAccountLive } from "./auth.ts";
 import { Courses } from "./Course.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
 import { StoresPostgres } from "./database.ts";
@@ -29,6 +29,7 @@ const makeApp = (origin: string, waitUntil: (task: Promise<unknown>) => void) =>
           Layer.provide(PgClient.layer({ url: Redacted.make(env.HYPERDRIVE.connectionString) })),
         ),
         CurrentAccountLive,
+        AccountNamesLive,
       ]),
       Layer.provide([
         Auth.layerPostgres({

@@ -45,6 +45,12 @@ export interface TuningShape {
   readonly xpSessionFinished: number;
   /** XP on top of that for a perfect Session: every Exercise right the first time. */
   readonly xpPerfectSession: number;
+  /** Most Accounts in one League. */
+  readonly leagueSize: number;
+  /** Most Accounts of a League moving up a Division at the end of the week. */
+  readonly promotedPerLeague: number;
+  /** Most Accounts of a League moving down a Division at the end of the week. */
+  readonly demotedPerLeague: number;
 }
 
 export const defaultTuning: TuningShape = {
@@ -66,6 +72,9 @@ export const defaultTuning: TuningShape = {
   xpPerFirstTry: 1,
   xpSessionFinished: 5,
   xpPerfectSession: 5,
+  leagueSize: 30,
+  promotedPerLeague: 7,
+  demotedPerLeague: 5,
 };
 
 /** Defaults to {@link defaultTuning}; provide another value to override it. */
