@@ -36,7 +36,7 @@ export const KnowledgeMapView = <M>(h: Html.H<M>, lessons: ReadonlyArray<LessonP
         "data-shade": shade,
         "data-kind": kind,
         // A river is a line, drawn about 3px wide.
-        "stroke-width": kind === "river" ? String((map.width / 600) * 3) : border,
+        "stroke-width": kind === "river" ? String(Math.round((map.width / 600) * 30) / 10) : border,
       });
   };
   const seas = knowledge.places.filter(({ code }) => map.places[code]?.kind === "sea");

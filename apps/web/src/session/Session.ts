@@ -674,7 +674,9 @@ const pictureOptionName = (face: Face, index: number) =>
 
 /** What to call a Face while the Learner is asked to identify it. */
 const promptAlt = (face: Face) =>
-  face._tag === "Map" ? "Carte\u00a0: lieu à identifier" : "Drapeau à identifier";
+  face._tag === "Map"
+    ? `Carte\u00a0: ${face.map === "world" ? "pays" : "lieu"} à identifier`
+    : "Drapeau à identifier";
 
 /** The ID of an Exercise's heading, so a field can point at the instruction it answers. */
 const instructionId = "exercise-instruction";
@@ -835,7 +837,9 @@ const PickOnMapStep = (
         onEmit: { Picked: ({ place }) => SessionMessage.PickedPlace({ place }) },
       }),
     ),
-    FeedbackFooter(h, model, () => "en vert sur la carte"),
+    FeedbackFooter(h, model, () =>
+      game.map === "world" ? "le pays en vert sur la carte" : "en vert sur la carte",
+    ),
   );
 };
 

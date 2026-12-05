@@ -556,9 +556,7 @@ const write = (map: Built) => {
     const lines = map.lines.get(code);
     const polygons = map.areas.get(code) ?? [];
     const box =
-      lines === undefined
-        ? mainBox(polygons)
-        : boxOfPoints(lines.flatMap((line) => line)).map((value) => value);
+      lines === undefined ? mainBox(polygons) : boxOfPoints(lines.flatMap((line) => line));
     const kind = map.kinds.get(code);
     // A river's area is that of its box, so only short ones get a marker.
     const size =
