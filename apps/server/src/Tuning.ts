@@ -1,3 +1,4 @@
+import type { RunMilestone } from "@vca2/contracts";
 import { Context, Duration } from "effect";
 
 /**
@@ -45,6 +46,15 @@ export interface TuningShape {
   readonly xpSessionFinished: number;
   /** XP on top of that for a perfect Session: every Exercise right the first time. */
   readonly xpPerfectSession: number;
+  /**
+   * Bonus XP for reaching a Run milestone: each listed Run earns its bonus,
+   * then every `every` more after the last listed one earns `bonus`.
+   */
+  readonly runMilestones: {
+    readonly listed: ReadonlyArray<RunMilestone>;
+    readonly every: number;
+    readonly bonus: number;
+  };
   /** Most Accounts in one League. */
   readonly leagueSize: number;
   /** Most Accounts of a League moving up a Division at the end of the week. */
@@ -72,6 +82,15 @@ export const defaultTuning: TuningShape = {
   xpPerFirstTry: 1,
   xpSessionFinished: 5,
   xpPerfectSession: 5,
+  runMilestones: {
+    listed: [
+      { run: 3, bonus: 2 },
+      { run: 5, bonus: 5 },
+      { run: 10, bonus: 10 },
+    ],
+    every: 5,
+    bonus: 10,
+  },
   leagueSize: 30,
   promotedPerLeague: 7,
   demotedPerLeague: 5,
@@ -82,11 +101,29 @@ export const Tuning = Context.Reference<TuningShape>("server/Tuning", {
   defaultValue: () => defaultTuning,
 });
 
+/** The XP answers earn: some for each one right the first time, plus their Run milestones' bonuses. */
+export const xpOfAnswers = (firstTriesCorrect: number, runBonuses: number, tuning: TuningShape) =>
+  firstTriesCorrect * tuning.xpPerFirstTry + runBonuses;
+
 /**
- * The XP a finished Session earns: some for each Exercise right the first
- * time, some for finishing it, and more when every Exercise was.
+ * The XP a finished Session earns: its answers' XP, some for finishing it,
+ * and more when every Exercise was right the first time.
  */
-export const xpOfSession = (firstTriesCorrect: number, total: number, tuning: TuningShape) =>
-  firstTriesCorrect * tuning.xpPerFirstTry +
+export const xpOfSession = (
+  firstTriesCorrect: number,
+  total: number,
+  runBonuses: number,
+  tuning: TuningShape,
+) =>
+  xpOfAnswers(firstTriesCorrect, runBonuses, tuning) +
   tuning.xpSessionFinished +
   (firstTriesCorrect === total ? tuning.xpPerfectSession : 0);
+
+/** The bonus XP a Run earns as it reaches `run`: 0 unless `run` is a milestone. */
+export const runBonusAt = (run: number, { runMilestones }: TuningShape): number => {
+  const { listed, every, bonus } = runMilestones;
+  const exact = listed.find((milestone) => milestone.run === run);
+  if (exact !== undefined) return exact.bonus;
+  const last = listed[listed.length - 1]?.run ?? 0;
+  return run > last && (run - last) % every === 0 ? bonus : 0;
+};

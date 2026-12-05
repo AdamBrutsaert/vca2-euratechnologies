@@ -23,9 +23,27 @@ test("an Achievement unlocks once, in the summary of the Session that earned it"
     }),
   );
 
-  expect(unlockedBy(first)).toEqual(["first-session"]);
+  // Its Retry, answered right, takes the Run to 10.
+  expect(unlockedBy(first)).toEqual(["first-session", "run-10"]);
   expect(unlockedBy(second)).toEqual(["perfect-session"]);
   expect(unlockedBy(third)).toEqual([]);
+});
+
+test("a Run of 10 unlocks its Achievement, and a Run of 9 does not", async () => {
+  let answers = 0;
+  const { nine, ten } = await runScenario((client) =>
+    Effect.gen(function* () {
+      // Wrong at the tenth answer: the Run stops at 9, and its Retry starts it again.
+      const nine = yield* playSession(client, "learner", (exercise) =>
+        choose(exercise, ++answers !== 10),
+      );
+      const ten = yield* playSession(client, "learner");
+      return { nine, ten };
+    }),
+  );
+
+  expect(unlockedBy(nine)).not.toContain("run-10");
+  expect(unlockedBy(ten)).toContain("run-10");
 });
 
 test("mastering every Concept of a Lesson unlocks its Achievement, whichever Lesson is played", async () => {
@@ -59,6 +77,7 @@ test("the catalogue is listed with each Achievement's state, per Learner", async
   expect(mine.map(({ achievementId }) => achievementId)).toEqual([
     "first-session",
     "perfect-session",
+    "run-10",
     "streak-3",
     "streak-7",
     "streak-30",
@@ -67,7 +86,7 @@ test("the catalogue is listed with each Achievement's state, per Learner", async
     "xp-500",
     "mastered-50",
   ]);
-  expect(unlocked(mine)).toEqual(["first-session", "perfect-session"]);
+  expect(unlocked(mine)).toEqual(["first-session", "perfect-session", "run-10"]);
   expect(theirs.every((achievement) => !achievement.unlocked)).toBe(true);
   expect(mine.every(({ title, description }) => title !== "" && description !== "")).toBe(true);
 });

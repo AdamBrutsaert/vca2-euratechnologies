@@ -85,9 +85,9 @@ test("Accounts that earn XP this week join a Bronze League, ranked by this week'
   expect(after).toMatchObject({ _tag: "Ranked", division: "Bronze", place: 3 });
   expect(rankingOf(after)).toEqual([
     // Nobody goes down from Bronze.
-    { name: "ada", xp: 40, you: false, zone: "promotion" },
-    { name: "cy", xp: 20, you: false, zone: "stay" },
-    { name: "bob", xp: 14, you: true, zone: "stay" },
+    { name: "ada", xp: 74, you: false, zone: "promotion" },
+    { name: "cy", xp: 37, you: false, zone: "stay" },
+    { name: "bob", xp: 21, you: true, zone: "stay" },
   ]);
 });
 
@@ -128,13 +128,13 @@ test("a new week starts with no League, and ranks only that week's XP", async ()
 
   expect(lastWeek).toMatchObject({ weekEndsAt: Date.UTC(2026, 0, 19) });
   expect(rankingOf(lastWeek).map(({ name, xp }) => ({ name, xp }))).toEqual([
-    { name: "ada", xp: 40 },
-    { name: "bob", xp: 20 },
+    { name: "ada", xp: 74 },
+    { name: "bob", xp: 37 },
   ]);
   expect(newWeekBefore).toMatchObject({ _tag: "NotJoined", weekEndsAt: Date.UTC(2026, 0, 26) });
   expect(rankingOf(newWeek).map(({ name, xp }) => ({ name, xp }))).toEqual([
-    { name: "bob", xp: 20 },
-    { name: "ada", xp: 14 },
+    { name: "bob", xp: 37 },
+    { name: "ada", xp: 21 },
   ]);
 });
 

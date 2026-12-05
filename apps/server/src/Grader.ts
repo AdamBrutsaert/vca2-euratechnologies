@@ -1,8 +1,6 @@
-import type { Answer, Feedback, Verdict } from "@vca2/contracts";
+import type { Answer, Grading, Verdict } from "@vca2/contracts";
 import type { MatchedConcept, PlannedExercise } from "./SessionBuilder.ts";
 import type { TuningShape } from "./Tuning.ts";
-
-type GradedFeedback = Omit<Feedback, "masteryChanges">;
 
 /** How the answer went for one Concept. */
 export interface Score {
@@ -11,7 +9,7 @@ export interface Score {
 }
 
 export interface Graded {
-  readonly feedback: GradedFeedback;
+  readonly feedback: Grading;
   /** One per Concept the answer scored. */
   readonly scores: ReadonlyArray<Score>;
 }
@@ -28,7 +26,7 @@ const gradeOne = (
   planned: PlannedExercise,
   answer: Answer,
   { typoMinLength }: TuningShape,
-): GradedFeedback => {
+): Grading => {
   const { solution, correctAnswer } = planned;
   switch (answer._tag) {
     case "MultipleChoice": {
@@ -109,7 +107,7 @@ const gradeTyped = (
   text: string,
   /** Names from this many letters (once normalized) forgive one typo. */
   typoMinLength: number,
-): GradedFeedback => {
+): Grading => {
   const { solution, correctAnswer } = planned;
   const typed = normalize(text);
   const accepted = planned.accepted ?? [];
