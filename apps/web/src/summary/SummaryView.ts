@@ -1,6 +1,6 @@
 import { Html } from "@effect/ui/html";
 import { AchievementsUnlockedView } from "../achievements/AchievementsView.ts";
-import type { ConceptName, SessionSummary } from "@vca2/contracts";
+import type { ConceptName, LessonName, SessionSummary } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
@@ -41,6 +41,34 @@ const ConceptList = <M>(
             ),
     );
 
+/** Lessons whose state changed in this Session; shown only when there are some. */
+const LessonList = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly id: string;
+    readonly heading: string;
+    readonly lessons: ReadonlyArray<LessonName>;
+    readonly icon: Parameters<typeof Icon>[1];
+  },
+) =>
+  options.lessons.length > 0 &&
+  h.section
+    .class("summary-section")
+    .attr("aria-labelledby", options.id)
+    .children(
+      h.h2.class("section-heading").attr("id", options.id).children(options.heading),
+      h.ul
+        .class("concept-list")
+        .children(
+          ...options.lessons.map((lesson) =>
+            h.li
+              .key(lesson.lessonId)
+              .class("concept")
+              .children(Icon(h, options.icon), lesson.title),
+          ),
+        ),
+    );
+
 /** How Lolo takes the Session: the better the first tries, the happier. */
 const loloFor = (summary: SessionSummary): LoloExpression => {
   const { accuracy } = summary.firstTry;
@@ -52,8 +80,9 @@ const loloFor = (summary: SessionSummary): LoloExpression => {
 
 /**
  * The end of a Session: the Daily goal (celebrated when this Session met it),
- * first-try accuracy, the XP earned, the Achievements unlocked, the Concepts introduced, the Concepts newly Mastered and
- * Course progress.
+ * first-try accuracy, the XP earned, the Achievements unlocked, the Lessons
+ * Completed and opened, the Concepts introduced, the Concepts newly Mastered
+ * and Course progress.
  */
 export const SummaryView = <M>(
   h: Html.H<M>,
@@ -84,6 +113,18 @@ export const SummaryView = <M>(
       ),
     XpEarnedView(h, summary),
     AchievementsUnlockedView(h, summary.achievementsUnlocked),
+    LessonList(h, {
+      id: "summary-completed-heading",
+      heading: plural(summary.lessonsCompleted.length, "Leçon terminée", "Leçons terminées"),
+      lessons: summary.lessonsCompleted,
+      icon: "check",
+    }),
+    LessonList(h, {
+      id: "summary-opened-heading",
+      heading: plural(summary.lessonsOpened.length, "Leçon débloquée", "Leçons débloquées"),
+      lessons: summary.lessonsOpened,
+      icon: "arrow-right",
+    }),
     ConceptList(h, {
       id: "summary-mastered-heading",
       heading: "Maîtrisés dans cette session",

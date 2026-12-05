@@ -71,7 +71,7 @@ test("a Lesson with two Prerequisites stays Locked while only one is Completed",
 const conceptsOf = (lessonId: string) =>
   fixtureCatalogueCourse.lessons.find(({ id }) => id === lessonId)!.conceptIds;
 
-test("the answer that Masters a Lesson's last Concept Completes it, and its dependants open during that Session", async () => {
+test("the answer that Masters a Lesson's last Concept Completes it, and its dependants open during that Session, as the summary says", async () => {
   const { turns, started } = await runScenario(
     (client) =>
       Effect.gen(function* () {
@@ -91,6 +91,9 @@ test("the answer that Masters a Lesson's last Concept Completes it, and its depe
 
   const last = turns[turns.length - 1]!.answered.next;
   if (last._tag !== "Finished") throw new Error("The Session did not finish");
+  expect(last.summary.lessonsCompleted).toEqual([{ lessonId: "west", title: "Ouest" }]);
+  // Americas also needs South: it stays Locked.
+  expect(last.summary.lessonsOpened).toEqual([{ lessonId: "south", title: "Sud" }]);
   expect(pathOf(last.summary.courseProgress).slice(0, 2)).toEqual([
     { lessonId: "west", prerequisites: [], locked: false, completed: true },
     { lessonId: "south", prerequisites: ["west"], locked: false, completed: false },
