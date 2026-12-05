@@ -557,6 +557,56 @@ export const LeaguesGroup = HttpApiGroup.make("leagues").add(
   HttpApiEndpoint.get("current", "/league", { success: LeagueStatus }),
 );
 
+// ---------------------------------------------------------------------------
+// Tips
+// ---------------------------------------------------------------------------
+
+/** Every Tip Lolo can give, each once ever, whatever the Course. */
+export const tipIds = [
+  "courses",
+  "lessons",
+  "locked",
+  "weak-spots",
+  "introduction",
+  "retry",
+  "recall-game",
+  "xp",
+  "daily-goal",
+  "streak",
+  "achievements",
+  "league",
+  "account",
+] as const;
+export const TipId = Schema.Literals(tipIds);
+export type TipId = typeof TipId.Type;
+
+export const TipsGroup = HttpApiGroup.make("tips")
+  .add(
+    /**
+     * The Tips the Learner has seen, in catalogue order. `learnerId` is the
+     * device's Learner ID: when signed in, the Tips read are the Account's.
+     */
+    HttpApiEndpoint.get("seen", "/learners/:learnerId/tips", {
+      params: { learnerId: Schema.String },
+      success: Schema.Array(TipId),
+      error: LearnerBelongsToAccount,
+    }),
+  )
+  .add(
+    /** Marks one Tip seen: it never shows again. Marking it again changes nothing. */
+    HttpApiEndpoint.post("markSeen", "/learners/:learnerId/tips/:tipId/seen", {
+      params: { learnerId: Schema.String, tipId: TipId },
+      error: LearnerBelongsToAccount,
+    }),
+  )
+  .add(
+    /** Marks every Tip seen: "Ne plus afficher de Tips". */
+    HttpApiEndpoint.post("markAllSeen", "/learners/:learnerId/tips/seen", {
+      params: { learnerId: Schema.String },
+      error: LearnerBelongsToAccount,
+    }),
+  );
+
 // Single source of truth: the server implements it, the web app derives a client from it.
 export const Api = HttpApi.make("api")
   .add(HealthGroup)
@@ -565,4 +615,5 @@ export const Api = HttpApi.make("api")
   .add(CoursesGroup)
   .add(AchievementsGroup)
   .add(LeaguesGroup)
+  .add(TipsGroup)
   .prefix("/api");

@@ -2,6 +2,7 @@ import type { Html } from "@effect/ui/html";
 import { Meter } from "@effect/ui-kit";
 import type { ConceptCounts, CourseProgress, LessonProgress } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { tipAnchor } from "../tips/tips.ts";
 
 const pluralRules = new Intl.PluralRules("fr-FR");
 
@@ -64,6 +65,8 @@ export const CourseProgressView = <M>(
   onPlay?: (lessonId: string) => M,
 ) => {
   const suggestedId = progress.lessons.find((lesson) => stateOf(lesson) === "open")?.lessonId;
+  // The Lessons Tip points at the Lesson to play next, else at the first one.
+  const lessonsTipId = suggestedId ?? progress.lessons[0]?.lessonId;
   return h.div.class("course-progress-sections").children(
     h.section
       .class("course-progress")
@@ -123,6 +126,7 @@ export const CourseProgressView = <M>(
               .class("lesson-card")
               .attr("data-state", state)
               .attr("data-suggested", suggested ? "" : undefined)
+              .attrs(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {})
               .children(
                 Meter(h, {
                   key: lesson.lessonId,

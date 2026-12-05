@@ -13,6 +13,7 @@ import {
   SessionSummary,
   SessionKind,
   StartedSession,
+  TipId,
 } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -100,6 +101,8 @@ export const SessionEvents = UiSchema.TaggedEnum({
   ToggledMute: {},
   /** A moment Lolo pops up for: a run of right answers or of mistakes. */
   ReachedLoloMoment: { cue: LoloCue },
+  /** The moment a Tip explains has come: the app shows it unless seen already. */
+  ReachedTip: { tip: TipId },
 });
 
 export class StartSession extends Command.Service<StartSession>()("session/StartSession", {

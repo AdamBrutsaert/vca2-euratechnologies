@@ -8,6 +8,7 @@ import {
   LeagueStatus,
   SessionKind,
   SessionSummary,
+  TipId,
 } from "@vca2/contracts";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -25,6 +26,21 @@ import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
+import { TipOverlay } from "./tips/TipOverlay.ts";
+import {
+  currentTip,
+  initialTips,
+  loadedSeen,
+  MarkAllTipsSeen,
+  markedAllSeen,
+  markedSeen,
+  MarkTipSeen,
+  measuredAnchor,
+  measureTipAnchor,
+  requestTips,
+  TipAnchorRect,
+  TipsState,
+} from "./tips/tips.ts";
 import { XpTotalView } from "./xp/XpView.ts";
 
 export const AppProps = Schema.Struct({
@@ -103,7 +119,9 @@ export const AppModel = Schema.Struct({
    */
   streakWentUp: Schema.Boolean,
   muted: Schema.Boolean,
-  /** Lolo's popups: the first is on screen, the rest wait their turn. */
+  /** Lolo's Tips: the first one requested is on screen, the rest wait their turn. */
+  tips: TipsState,
+  /** Lolo's popups: the first is on screen once no Tip is, the rest wait their turn. */
   loloPopups: Schema.Array(LoloPopupState),
   /** Popups made so far: gives each one its ID. */
   loloPopupsMade: Schema.Int,
@@ -142,6 +160,13 @@ export const AppMessage = UiSchema.TaggedEnum({
   FailedLoadAchievements: {},
   ClickedRetryLoadAchievements: {},
   ClickedBackFromPage: {},
+  SucceededLoadTipsSeen: { seen: Schema.Array(TipId) },
+  FailedLoadTipsSeen: {},
+  /** The moment these Tips explain has come: each shows unless seen already. */
+  RequestedTips: { tips: Schema.Array(TipId) },
+  MeasuredTipAnchor: { tip: TipId, anchor: Schema.NullOr(TipAnchorRect) },
+  ClickedTipGotIt: { tip: TipId },
+  ClickedTurnOffTips: {},
 });
 
 export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
@@ -239,6 +264,25 @@ export class LoadAchievements extends Command.Service<LoadAchievements>()("app/L
           Effect.match({
             onSuccess: (achievements) => AppMessage.SucceededLoadAchievements({ achievements }),
             onFailure: () => AppMessage.FailedLoadAchievements(),
+          }),
+        );
+    }),
+  );
+}
+
+/** Loads the Tips the Learner has seen; until it succeeds, no Tip shows. */
+export class LoadTipsSeen extends Command.Service<LoadTipsSeen>()("app/LoadTipsSeen", {
+  args: { learnerId: Schema.String },
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId }) =>
+        client.tips.seen({ params: { learnerId } }).pipe(
+          Effect.match({
+            onSuccess: (seen) => AppMessage.SucceededLoadTipsSeen({ seen }),
+            onFailure: () => AppMessage.FailedLoadTipsSeen(),
           }),
         );
     }),
@@ -354,9 +398,14 @@ export const AppNoDeps = Html.component({
       summary: null,
       streakWentUp: false,
       muted: $.props.muted,
+      tips: initialTips($.props.resetLink === null ? ["courses"] : []),
       loloPopups: [],
       loloPopupsMade: 0,
-    }).run(LoadCourses.make({}), LoadAccount.make({})),
+    }).run(
+      LoadCourses.make({}),
+      LoadAccount.make({}),
+      LoadTipsSeen.make({ learnerId: $.props.learnerId }),
+    ),
   update: {
     SucceededLoadCourses: ($, { courses }) =>
       $.evolve({ courses: () => CoursesState.cases.Loaded.make({ courses }) }),
@@ -368,6 +417,7 @@ export const AppNoDeps = Html.component({
         screen: () => "home" as const,
         course: () => course,
         courseProgress: () => loading,
+        tips: (tips) => requestTips(tips, ["lessons"]),
       }).run(
         focusTitle,
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
@@ -478,10 +528,28 @@ export const AppNoDeps = Html.component({
         LoadAchievements.make({ learnerId: $.props.learnerId }),
       ),
     ClickedBackFromPage: ($) => $.evolve({ screen: () => $.model.backFromPage }).run(focusTitle),
+    SucceededLoadTipsSeen: ($, { seen }) => $.evolve({ tips: (tips) => loadedSeen(tips, seen) }),
+    // Tips stay off: better none than every one again.
+    FailedLoadTipsSeen: ($) => $.model,
+    RequestedTips: ($, { tips }) => $.evolve({ tips: (state) => requestTips(state, tips) }),
+    MeasuredTipAnchor: ($, { tip, anchor }) =>
+      $.evolve({ tips: (tips) => measuredAnchor(tips, tip, anchor) }),
+    ClickedTipGotIt: ($, { tip }) =>
+      $.evolve({ tips: (tips) => markedSeen(tips, tip) }).run(
+        MarkTipSeen.make({ learnerId: $.props.learnerId, tip }),
+      ),
+    ClickedTurnOffTips: ($) =>
+      $.evolve({ tips: () => markedAllSeen() }).run(
+        MarkAllTipsSeen.make({ learnerId: $.props.learnerId }),
+      ),
   },
   subscriptions: ({ model }) => {
-    const popup = model.loloPopups[0];
+    const tip = currentTip(model.tips);
+    // Lolo's popups wait, their clock stopped, while a Tip is up.
+    const popup = tip === undefined ? model.loloPopups[0] : undefined;
     return [
+      tip !== undefined &&
+        measureTipAnchor(tip, (tip, anchor) => AppMessage.MeasuredTipAnchor({ tip, anchor })),
       popup !== undefined &&
         Subscription.make("loloPopupTimeout", popup.id, (id) =>
           Stream.fromEffect(
@@ -689,6 +757,7 @@ export const AppNoDeps = Html.component({
             ToggledMute: () => AppMessage.ToggledMute(),
             Finished: ({ summary }) => AppMessage.FinishedSession({ summary }),
             ReachedLoloMoment: ({ cue }) => AppMessage.ReachedLoloMoments({ cues: [cue] }),
+            ReachedTip: ({ tip }) => AppMessage.RequestedTips({ tips: [tip] }),
             RequestedLeave: () => AppMessage.RequestedLeaveSession(),
           },
         }),
@@ -757,9 +826,25 @@ export const AppNoDeps = Html.component({
                   .children("Revenir à l’accueil"),
               ),
           ),
-      LoloPopup(h, model.loloPopups[0], (id) => AppMessage.DismissedLoloPopup({ id })),
+      LoloPopup(h, currentTip(model.tips) === undefined ? model.loloPopups[0] : undefined, (id) =>
+        AppMessage.DismissedLoloPopup({ id }),
+      ),
+      TipView(h, model.tips),
     ),
 });
+
+/** The current Tip, once its anchor is found. */
+function TipView(h: Html.H<typeof AppMessage.Type>, tips: TipsState) {
+  const tip = currentTip(tips);
+  return (
+    tip !== undefined &&
+    tips.anchor !== null &&
+    TipOverlay(h, tip, tips.anchor, {
+      gotIt: AppMessage.ClickedTipGotIt({ tip }),
+      turnOff: AppMessage.ClickedTurnOffTips(),
+    })
+  );
+}
 
 export const App = AppNoDeps.pipe(
   Component.provide([
@@ -770,6 +855,9 @@ export const App = AppNoDeps.pipe(
     LoadLeague.layer,
     StartAsNewDevice.layer,
     PickLoloLines.layer,
+    LoadTipsSeen.layer,
+    MarkTipSeen.layer,
+    MarkAllTipsSeen.layer,
     PlaySound.layer,
     SaveMuted.layer,
   ]),
