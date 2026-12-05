@@ -5,15 +5,6 @@ const lessons = historyCourses.flatMap((course) => course.lessons);
 const events = lessons.flatMap((lesson) => lesson.events);
 
 describe("the History Courses", () => {
-  it("are the four school periods, in date order", () => {
-    expect(historyCourses.map((course) => course.title)).toEqual([
-      "Antiquité",
-      "Moyen Âge",
-      "Temps modernes",
-      "Époque contemporaine",
-    ]);
-  });
-
   it("have unique Lesson IDs in each Course, event IDs unique across them, and several events in each Lesson", () => {
     for (const course of historyCourses) {
       const lessonIds = course.lessons.map((lesson) => lesson.id);

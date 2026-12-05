@@ -7,7 +7,7 @@ import {
   type History,
   historyCourses,
 } from "@vca2/course/history";
-import { history } from "@vca2/course/look";
+import { historySubject } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 
 /**
@@ -105,7 +105,7 @@ export const historyCourse = (content: History): CourseShape => {
   return {
     lessons,
     name: (id) => eventOf(id).name,
-    // Each event is its own subject.
+    // Each event is about itself.
     about: (id) => id,
     introduction: (id) => introduction(eventOf(id)),
     exerciseTemplates: (id) => exerciseTemplates(eventOf(id)),
@@ -120,6 +120,6 @@ export const historyCourse = (content: History): CourseShape => {
 export const historyInCatalogue: ReadonlyArray<Course> = historyCourses.map((course) => ({
   id: course.id,
   title: course.title,
-  subject: history,
+  subject: historySubject,
   ...historyCourse(course),
 }));

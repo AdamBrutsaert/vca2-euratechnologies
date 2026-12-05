@@ -1,6 +1,6 @@
 import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/contracts";
 import { countriesOfTheWorld } from "@vca2/course";
-import { geography, type Subject } from "@vca2/course/look";
+import { geographySubject, type Subject } from "@vca2/course/look";
 import { Context, Effect, Layer } from "effect";
 import { elementsInCatalogue } from "./elements.ts";
 import { countriesOfTheWorldCourse } from "./countriesOfTheWorld.ts";
@@ -66,7 +66,7 @@ export interface Years {
 
 /**
  * What the Session engine knows about a Course. Everything specific to a
- * subject, such as how a flag is shown, lives behind it in an adapter.
+ * kind of Concept, such as how a flag is shown, lives behind it in an adapter.
  */
 export interface CourseShape {
   /** In Course order. */
@@ -78,7 +78,7 @@ export interface CourseShape {
    * introduced, it counts as seen when choosing wrong options.
    */
   readonly about: (conceptId: string) => string;
-  /** The Concept's Introduction: its Fact, subject and Description. */
+  /** The Concept's Introduction: its Fact, what it is about and its Description. */
   readonly introduction: (conceptId: string) => Introduction;
   /** Every way an Exercise can ask about the Concept, for any Game. */
   readonly exerciseTemplates: (conceptId: string) => ReadonlyArray<ExerciseTemplate>;
@@ -101,7 +101,7 @@ export interface Course extends CourseShape {
 export const countriesOfTheWorldInCatalogue: Course = {
   id: "flags-and-capitals",
   title: "Pays du monde",
-  subject: geography,
+  subject: geographySubject,
   ...countriesOfTheWorldCourse(countriesOfTheWorld),
 };
 

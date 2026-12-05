@@ -22,7 +22,7 @@ export interface CourseLook {
 }
 
 /**
- * A school discipline that groups Courses under one heading on the Course
+ * A field of school knowledge that groups Courses under one heading on the Course
  * list, every one of its Courses with its look.
  */
 export interface Subject {
@@ -32,10 +32,19 @@ export interface Subject {
 }
 
 /** Géographie, such as Pays du monde: sky blue, with a globe. */
-export const geography: Subject = { title: "Géographie", look: { color: "sky", icon: "globe" } };
+export const geographySubject: Subject = {
+  title: "Géographie",
+  look: { color: "sky", icon: "globe" },
+};
 
 /** Histoire, one Course per period: amber, with an hourglass. */
-export const history: Subject = { title: "Histoire", look: { color: "amber", icon: "hourglass" } };
+export const historySubject: Subject = {
+  title: "Histoire",
+  look: { color: "amber", icon: "hourglass" },
+};
 
 /** Sciences, such as the chemical elements: violet, with a flask. */
-export const sciences: Subject = { title: "Sciences", look: { color: "violet", icon: "flask" } };
+export const sciencesSubject: Subject = {
+  title: "Sciences",
+  look: { color: "violet", icon: "flask" },
+};

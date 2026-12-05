@@ -27,7 +27,7 @@ One body of knowledge inside a **Subject**, such as Pays du monde or Antiquité:
 _Avoid_: Curriculum, path, track, theme, period
 
 **Subject**:
-A school discipline, such as Histoire, Géographie or Sciences, that groups one or more **Courses** under one heading and one look. It plays no part in a **Session**: **Reviews** and **Weak spots Sessions** stay within one **Course**.
+A field of school knowledge, such as Histoire, Géographie or Sciences, that groups one or more **Courses** under one heading and one look. It plays no part in a **Session**: **Reviews** and **Weak spots Sessions** stay within one **Course**.
 _Avoid_: Matter, category, domain, discipline
 
 **Prerequisite**:

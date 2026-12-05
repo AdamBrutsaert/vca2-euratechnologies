@@ -5,7 +5,7 @@ import {
   elements,
   familyNames,
 } from "@vca2/course/elements";
-import { sciences } from "@vca2/course/look";
+import { sciencesSubject } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
@@ -113,7 +113,7 @@ export const elementsCourse = (content: Elements): CourseShape => {
       const element = elementOf(id);
       return `${element.name} (${element.symbol})`;
     },
-    // Each element is its own subject.
+    // Each element is about itself.
     about: (id) => elementOf(id).symbol,
     introduction: (id) => {
       const element = elementOf(id);
@@ -134,6 +134,6 @@ export const elementsCourse = (content: Elements): CourseShape => {
 export const elementsInCatalogue: Course = {
   id: "elements",
   title: "Éléments chimiques",
-  subject: sciences,
+  subject: sciencesSubject,
   ...elementsCourse(elements),
 };
