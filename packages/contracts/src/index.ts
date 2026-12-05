@@ -107,6 +107,17 @@ export const Game = Schema.TaggedUnion({
 });
 export type Game = typeof Game.Type;
 
+/**
+ * Recall Games: the Learner produces the answer with no options shown. Every
+ * other Game is a Recognition Game.
+ */
+export const recallGames: ReadonlySet<Game["_tag"]> = new Set([
+  "TypeAnswer",
+  "PickOnMap",
+  "PlaceOnTimeline",
+  "PlaceInPeriodicTable",
+]);
+
 export const Exercise = Schema.Struct({
   id: Schema.String,
   /** Whether the Exercise is a Review: it asks about a Concept the Learner has Mastered. */

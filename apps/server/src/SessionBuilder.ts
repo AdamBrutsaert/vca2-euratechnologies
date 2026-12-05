@@ -1,4 +1,4 @@
-import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
+import { type Answer, type Exercise, type Face, recallGames } from "@vca2/contracts";
 import { Duration, Effect, Random } from "effect";
 import type { CourseLesson, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
@@ -25,17 +25,6 @@ export interface MatchedConcept {
   readonly right: string;
   readonly retry: PlannedExercise;
 }
-
-/**
- * Recall Games: the Learner produces the answer with no options shown. Every
- * other Game is a Recognition Game.
- */
-const recallGames: ReadonlySet<Game["_tag"]> = new Set([
-  "TypeAnswer",
-  "PickOnMap",
-  "PlaceOnTimeline",
-  "PlaceInPeriodicTable",
-]);
 
 const pick = <A>(items: ReadonlyArray<A>) =>
   Random.nextIntBetween(0, items.length, { halfOpen: true }).pipe(

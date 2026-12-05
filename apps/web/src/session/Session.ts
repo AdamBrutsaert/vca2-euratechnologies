@@ -9,6 +9,7 @@ import {
   type Face,
   type Introduction,
   PairingAttempt,
+  recallGames,
   Progress as SessionProgress,
   SessionSummary,
   SessionKind,
@@ -194,17 +195,7 @@ const playing = (model: SessionModel, f: (model: PlayingModel) => SessionModel):
 const currentIntroduction = (model: PlayingModel): Introduction | undefined =>
   model.exercise.introductions[model.introductionsSeen];
 
-/**
- * Recall Games: the Learner produces the answer with no options shown. One
- * Tip explains them all.
- */
-const recallGames: ReadonlySet<Exercise["game"]["_tag"]> = new Set([
-  "TypeAnswer",
-  "PickOnMap",
-  "PlaceOnTimeline",
-  "PlaceInPeriodicTable",
-]);
-
+/** Whether the Exercise is a Recall Game: one Tip explains them all. */
 const isRecallGame = (model: PlayingModel) => recallGames.has(model.exercise.game._tag);
 
 /**
