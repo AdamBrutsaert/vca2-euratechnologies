@@ -1,6 +1,6 @@
 # Learning
 
-An app where a **Learner** picks up **Concepts** from several **Courses**, grouped by **Subject** (geography, history, science…), through short, game-like **Sessions** of repeated **Exercises**, each played inside a **Lesson** they choose among the ones not **Locked**. A **Lesson** opens once its **Prerequisites** are **Completed**, and inside it a new **Concept** is introduced only after enough of the earlier ones are mastered.
+An app where a **Learner** picks up **Concepts** from several **Courses**, each labelled with **Tags** (Géographie, Histoire, Dates…), through short, game-like **Sessions** of repeated **Exercises**, each played inside a **Lesson** they choose among the ones not **Locked**. A **Lesson** opens once its **Prerequisites** are **Completed**, and inside it a new **Concept** is introduced only after enough of the earlier ones are mastered.
 
 ## Language
 
@@ -27,12 +27,12 @@ An authored, themed group of **Concepts** that sit next to each other in a **Cou
 _Avoid_: Unit, chapter, topic
 
 **Course**:
-One body of knowledge inside a **Subject**, such as Pays du monde or Antiquité: its authored **Lessons**, linked by their **Prerequisites**, and through them its **Concepts**. Its order decides the order in which a **Lesson**'s new **Concepts** are introduced. Each Course is open from the start, whatever the Learner did in the other Courses.
+One body of knowledge, such as Pays du monde or Antiquité, labelled with one or more **Tags**: its authored **Lessons**, linked by their **Prerequisites**, and through them its **Concepts**. Its order decides the order in which a **Lesson**'s new **Concepts** are introduced. Each Course is open from the start, whatever the Learner did in the other Courses.
 _Avoid_: Curriculum, path, track, theme, period
 
-**Subject**:
-A field of school knowledge, such as Histoire, Géographie or Sciences, that groups one or more **Courses** under one heading and one look. It plays no part in a **Session**: **Reviews** and **Weak spots Sessions** stay within one **Course**.
-_Avoid_: Matter, category, domain, discipline
+**Tag**:
+A label that groups **Courses** across the catalogue so a **Learner** can filter them, such as a field of school knowledge (Géographie, Histoire, Sciences) or something cutting across fields (Cartes, Dates). A Course has one or more, and a Tag can be on many Courses. Each Tag has its own colour, which several Tags may share. A Course's first Tag is its **main Tag** and gives the Course its colour. Tags play no part in a **Session**: **Reviews** and **Weak spots Sessions** stay within one **Course**.
+_Avoid_: Subject, category, label, matter, domain, discipline
 
 **Prerequisite**:
 A **Lesson** of the same **Course** that must be **Completed** before another one opens. A Lesson with several Prerequisites needs all of them; one with none is open from the start.
