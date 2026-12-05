@@ -1,6 +1,7 @@
 import { Html } from "@effect/ui/html";
 import type { ConceptName, SessionSummary } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
 import { CourseProgressView, plural } from "../progress/CourseProgressView.ts";
 
@@ -38,6 +39,15 @@ const ConceptList = <M>(
             ),
     );
 
+/** How Lolo takes the Session: the better the first tries, the happier. */
+const loloFor = (summary: SessionSummary): LoloExpression => {
+  const { accuracy } = summary.firstTry;
+  if (accuracy === 100 || summary.dailyGoalJustMet) return "celebrating";
+  if (accuracy >= 70) return "happy";
+  if (accuracy >= 40) return "thinking";
+  return "sad";
+};
+
 /**
  * The end of a Session: the Daily goal (celebrated when this Session met it),
  * first-try accuracy, the Concepts introduced, the Concepts newly Mastered and
@@ -50,6 +60,7 @@ export const SummaryView = <M>(
 ) => {
   const { correct, total, accuracy } = summary.firstTry;
   return h.div.class("summary-body").children(
+    Lolo(h, { expression: loloFor(summary) }),
     h.h1.ref(title).class("title").attr("tabindex", "-1").children("Session terminée"),
     summary.dailyGoalJustMet
       ? DailyGoalMetView(h, summary.courseProgress.dailyGoal)

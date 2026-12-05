@@ -3,6 +3,7 @@ import { Html, HtmlCommand } from "@effect/ui/html";
 import { Api, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { Lolo } from "./components/Lolo.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { browserTimeZone } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
@@ -125,15 +126,19 @@ export const AppNoDeps = Html.component({
         h.div.class("screen screen-page").children(
           h.div.class("page-body").children(
             h.div.class("page-intro").children(
-              h.h1
-                .ref(ScreenTitle)
-                .class("title")
-                .attr("tabindex", "-1")
-                .children("Drapeaux et capitales"),
+              Lolo(h, {
+                expression:
+                  model.courseProgress._tag === "Loading"
+                    ? "thinking"
+                    : model.courseProgress._tag === "FailedToLoad"
+                      ? "shocked"
+                      : "happy",
+              }),
+              h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Curio"),
               h.p
                 .class("lead")
                 .children(
-                  "Apprends les drapeaux et les capitales du monde, quelques‑uns à la fois.",
+                  "Drapeaux et capitales : apprends‑les avec Lolo, quelques‑uns à la fois.",
                 ),
               // Rendered before it has text, so screen readers announce what lands in it.
               h.div
