@@ -22,6 +22,7 @@ import {
   SessionsLive,
 } from "../src/app.ts";
 import { AchievementStore } from "../src/AchievementStore.ts";
+import { LessonCompletedStore } from "../src/LessonCompletedStore.ts";
 import { type Course, Courses } from "../src/Course.ts";
 import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
 import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
@@ -33,7 +34,8 @@ import { XpStore } from "../src/XpStore.ts";
 
 /**
  * A small Course: three Lessons, nine countries, each with a flag, a capital,
- * a location and a language Concept. The last Lesson has a name with accents and alternative names, a country with
+ * a location and a language Concept. West is open from the start, South needs
+ * West, and Americas needs both. The last Lesson has a name with accents and alternative names, a country with
  * several capitals, and a capital starting with an article. Switzerland and
  * Belgium have several languages, shared with France, Germany and Italy.
  */
@@ -85,6 +87,7 @@ export const fixtureCourse: FlagsAndCapitals = {
     {
       id: "south",
       title: "Sud",
+      prerequisites: ["west"],
       countries: [
         {
           code: "ES",
@@ -112,6 +115,7 @@ export const fixtureCourse: FlagsAndCapitals = {
     {
       id: "americas",
       title: "Amériques",
+      prerequisites: ["west", "south"],
       countries: [
         {
           code: "US",
@@ -177,6 +181,8 @@ export const daysAgo = (days: number): number =>
 export interface Scenario {
   /** Mastery rows already stored, per Learner ID, optionally with answer times. */
   readonly mastery?: Record<string, ReadonlyArray<SeededRow>>;
+  /** Lesson IDs of the fixture Course already Completed, per Learner ID. */
+  readonly completed?: Record<string, ReadonlyArray<string>>;
   readonly seed?: string;
   /** Overrides some tuning numbers. */
   readonly tuning?: Partial<TuningShape>;
@@ -227,7 +233,7 @@ const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 /**
  * Runs a test program against the sessions, progress, courses and
  * achievements API, with a catalogue holding the fixture Course, in-memory
- * Progress, Session, XP and Achievement stores, a seeded Random and a `TestClock` set to
+ * Progress, Session, XP, Achievement and Lesson Completed stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
  * Requests are anonymous until the program calls {@link signInAs}.
  */
@@ -256,6 +262,14 @@ export const runScenario = <A, E>(
             SessionStore.layerMemory,
             XpStore.layerMemory,
             AchievementStore.layerMemory,
+            LessonCompletedStore.layerMemory(
+              Object.fromEntries(
+                Object.entries(scenario.completed ?? {}).map(([learnerId, lessonIds]) => [
+                  learnerId,
+                  lessonIds.map((lessonId) => ({ courseId: fixtureCourseId, lessonId })),
+                ]),
+              ),
+            ),
             LeagueStore.layerMemory,
             SignedIn.layer,
           ),

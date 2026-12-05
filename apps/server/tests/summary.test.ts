@@ -55,7 +55,12 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
       { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 13 },
       { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 8 },
       { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 8 },
-    ],
+    ].map((counts) => ({
+      ...counts,
+      prerequisites: expect.anything(),
+      locked: expect.anything(),
+      completed: expect.anything(),
+    })),
     // Checked in dailyGoal.test.ts.
     dailyGoal: expect.anything(),
     // Checked in xp.test.ts.
@@ -63,7 +68,7 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
   });
 });
 
-test("the summary lists exactly the Concepts introduced and the Concepts newly Mastered, and the Course progress after the Session", async () => {
+test("the summary lists exactly the Concepts introduced and the Concepts newly Mastered, the Lessons Completed and opened, and the Course progress after the Session", async () => {
   const reviewed = new Set<string>();
   const { turns, progress } = await runScenario(
     (client) =>
@@ -103,5 +108,8 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
     { conceptId: "FR/language", name: "France (langue officielle)" },
   ]);
   expect(summary.newlyMastered).toEqual([{ conceptId: "FR/flag", name: "France (drapeau)" }]);
+  // France's flag alone Completes no Lesson, so none opens.
+  expect(summary.lessonsCompleted).toEqual([]);
+  expect(summary.lessonsOpened).toEqual([]);
   expect(summary.courseProgress).toEqual(progress);
 });

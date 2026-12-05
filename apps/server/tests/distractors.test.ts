@@ -14,6 +14,8 @@ test("wrong options are countries already seen first, through any of their Facts
         mastery: 1,
       })),
     },
+    // Every Lesson open, so Spain counts as seen.
+    completed: { learner: ["west", "south"] },
   });
 
   for (const { exercise } of turns) {

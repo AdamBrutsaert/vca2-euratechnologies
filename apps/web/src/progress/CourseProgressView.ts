@@ -1,6 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import { Meter } from "@effect/ui-kit";
 import type { ConceptCounts, CourseProgress, LessonProgress } from "@vca2/contracts";
+import { Icon } from "../components/Icon.ts";
 
 const pluralRules = new Intl.PluralRules("fr-FR");
 
@@ -22,25 +23,47 @@ const playLabel = (lesson: LessonProgress) =>
       ? "Réviser"
       : "Continuer";
 
+/**
+ * A Lesson's state, the one place the view reads `locked` and `completed`.
+ * Locked wins: a Lesson Completed before it had Prerequisites still waits for them.
+ */
+const stateOf = (lesson: LessonProgress): "locked" | "completed" | "open" =>
+  lesson.locked ? "locked" : lesson.completed ? "completed" : "open";
+
+const titles = new Intl.ListFormat("fr-FR", { type: "conjunction" });
+
+/**
+ * "Termine d’abord Ouest et Sud": the Prerequisites a Locked Lesson is still
+ * waiting for, by title, in Course order.
+ */
+const waitingFor = (lesson: LessonProgress, lessons: ReadonlyArray<LessonProgress>) =>
+  `Termine d’abord ${titles.format(
+    lessons
+      .filter(
+        (other) => lesson.prerequisites.includes(other.lessonId) && stateOf(other) !== "completed",
+      )
+      .map((other) => other.title),
+  )}`;
+
 /** "2 en cours · 11 à découvrir": the Mastered ones are on the meter already. */
 const countsLine = (counts: ConceptCounts) =>
   `${counts.inProgress} en cours · ${counts.unseen} à découvrir`;
 
 /**
  * Where the Learner stands in the Course: one meter for the whole Course,
- * then every Lesson in Course order, each a compact row with its counts and a
- * button that starts a Session in it when `onPlay` is given. The Course order
- * is a suggestion: the first Lesson not yet fully Mastered is marked as the
- * one to play next. Each meter measures the Mastered Concepts.
+ * then every Lesson in Course order, each a compact row with its counts, shown
+ * Completed, open or Locked. An open or Completed Lesson has a button that
+ * starts a Session in it when `onPlay` is given; a Locked one names the
+ * Prerequisites it is waiting for instead. The first open Lesson not yet
+ * Completed is marked as the one to play next. Each meter measures the
+ * Mastered Concepts.
  */
 export const CourseProgressView = <M>(
   h: Html.H<M>,
   progress: CourseProgress,
   onPlay?: (lessonId: string) => M,
 ) => {
-  const suggestedId = progress.lessons.find(
-    (lesson) => lesson.inProgress + lesson.unseen > 0,
-  )?.lessonId;
+  const suggestedId = progress.lessons.find((lesson) => stateOf(lesson) === "open")?.lessonId;
   return h.div.class("course-progress-sections").children(
     h.section
       .class("course-progress")
@@ -88,16 +111,17 @@ export const CourseProgressView = <M>(
             h.h2.class("section-heading").attr("id", "lessons-heading").children("Leçons"),
             h.p
               .class("lessons-hint")
-              .children("Dans l’ordre conseillé, mais joue celle qui te tente."),
+              .children("Termine une leçon pour ouvrir celles qui la suivent."),
           ),
         h.ul.class("lesson-list").children(
           ...progress.lessons.map((lesson) => {
             const label = playLabel(lesson);
             const suggested = lesson.lessonId === suggestedId;
+            const state = stateOf(lesson);
             return h.li
               .key(lesson.lessonId)
               .class("lesson-card")
-              .attr("data-state", label === "Réviser" ? "mastered" : "open")
+              .attr("data-state", state)
               .attr("data-suggested", suggested ? "" : undefined)
               .children(
                 Meter(h, {
@@ -117,9 +141,19 @@ export const CourseProgressView = <M>(
                             h.h3
                               .class("lesson-title")
                               .children(
+                                state === "locked" &&
+                                  h.span
+                                    .class("lesson-lock")
+                                    .attr("aria-hidden", "true")
+                                    .children(Icon(h, "lock")),
                                 meter.label(h.span.class("meter-label")).children(lesson.title),
-                                suggested &&
-                                  h.span.class("lesson-suggested").children("Conseillée"),
+                                state === "locked" &&
+                                  h.span.class("lesson-badge").children("Verrouillée"),
+                                state === "completed" &&
+                                  h.span
+                                    .class("lesson-badge lesson-badge-completed")
+                                    .children("Terminée"),
+                                suggested && h.span.class("lesson-badge").children("Conseillée"),
                               ),
                             meter
                               .value(h.span.class("meter-value"))
@@ -131,11 +165,15 @@ export const CourseProgressView = <M>(
                       ),
                 }),
                 h.div.class("lesson-footer").children(
-                  h.p.class("lesson-counts").children(countsLine(lesson)),
+                  state === "locked"
+                    ? h.p.class("lesson-waiting").children(waitingFor(lesson, progress.lessons))
+                    : h.p.class("lesson-counts").children(countsLine(lesson)),
                   onPlay !== undefined &&
+                    state !== "locked" &&
                     h.button
                       .class("button button-lesson")
                       .attr("type", "button")
+                      .attr("data-review", label === "Réviser" ? "" : undefined)
                       // The visible label first, so voice control finds it by what it shows.
                       .attr("aria-label", `${label} : ${lesson.title}`)
                       .on("click", onPlay(lesson.lessonId))

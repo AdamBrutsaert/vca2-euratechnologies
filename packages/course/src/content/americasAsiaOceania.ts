@@ -42,6 +42,7 @@ export const americas: ReadonlyArray<LessonDraft> = [
   {
     id: "south-america",
     title: "Amérique du Sud",
+    prerequisites: ["north-america"],
     countries: [
       country("BR", "Brésil", capital("Brasilia", "Brasília")),
       country("AR", "Argentine", "Buenos Aires"),
@@ -61,6 +62,7 @@ export const americas: ReadonlyArray<LessonDraft> = [
   {
     id: "central-america",
     title: "Amérique centrale",
+    prerequisites: ["north-america"],
     countries: [
       country("GT", "Guatemala", capital("Guatemala", "Ciudad de Guatemala", "Guatemala City")),
       country("BZ", "Belize", "Belmopan"),
@@ -74,6 +76,7 @@ export const americas: ReadonlyArray<LessonDraft> = [
   {
     id: "caribbean",
     title: "Caraïbes",
+    prerequisites: ["central-america"],
     countries: [
       country("CU", "Cuba", capital("La Havane", "La Habana")),
       country("JM", "Jamaïque", "Kingston"),
@@ -175,6 +178,7 @@ export const asia: ReadonlyArray<LessonDraft> = [
   {
     id: "southeast-asia",
     title: "Asie du Sud-Est",
+    prerequisites: ["east-asia"],
     countries: [
       country("TH", "Thaïlande", "Bangkok"),
       country("VN", "Vietnam", capital("Hanoï"), ["Viêt Nam"]),
@@ -192,6 +196,7 @@ export const asia: ReadonlyArray<LessonDraft> = [
   {
     id: "south-asia",
     title: "Asie du Sud",
+    prerequisites: ["southeast-asia"],
     countries: [
       country("IN", "Inde", "New Delhi"),
       country("PK", "Pakistan", "Islamabad"),
@@ -210,6 +215,7 @@ export const asia: ReadonlyArray<LessonDraft> = [
   {
     id: "central-asia",
     title: "Asie centrale",
+    prerequisites: ["south-asia"],
     countries: [
       country("KZ", "Kazakhstan", "Astana"),
       country("UZ", "Ouzbékistan", capital("Tachkent", "Tashkent")),
@@ -295,6 +301,7 @@ export const oceania: ReadonlyArray<LessonDraft> = [
   {
     id: "oceania",
     title: "Océanie",
+    prerequisites: ["southeast-asia"],
     countries: [
       country("AU", "Australie", "Canberra"),
       country("NZ", "Nouvelle-Zélande", "Wellington"),

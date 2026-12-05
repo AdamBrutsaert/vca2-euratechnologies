@@ -9,6 +9,8 @@ import { historyInCatalogue } from "./history.ts";
 export interface CourseLesson {
   readonly id: string;
   readonly title: string;
+  /** As `Lesson.prerequisites` in `@vca2/course`, none when left out. */
+  readonly prerequisites: ReadonlyArray<string>;
   readonly conceptIds: ReadonlyArray<string>;
 }
 
@@ -109,8 +111,46 @@ export const flagsAndCapitalsInCatalogue: Course = {
 };
 
 /**
- * Fails, as a defect, unless Course IDs are unique and Concept IDs are unique
- * across Courses: progress is stored per Concept ID, whatever its Course.
+ * Why a Course's Prerequisites would keep a Lesson Locked forever: one names
+ * a Lesson the Course doesn't have, or some form a cycle, a Lesson needing
+ * itself included. Undefined when there is no such problem.
+ */
+const prerequisitesProblem = (course: Course): string | undefined => {
+  const byId = new Map(course.lessons.map((lesson) => [lesson.id, lesson]));
+  for (const lesson of course.lessons) {
+    const unknown = lesson.prerequisites.find((id) => !byId.has(id));
+    if (unknown !== undefined) {
+      return `Lesson ${lesson.id} of Course ${course.id} needs unknown Lesson ${unknown}`;
+    }
+  }
+  // Depth-first: a Lesson met again while its own Prerequisites are being visited closes a cycle.
+  const visiting = new Set<string>();
+  const done = new Set<string>();
+  const cycleThrough = (lessonId: string): string | undefined => {
+    if (done.has(lessonId)) return undefined;
+    if (visiting.has(lessonId)) return lessonId;
+    visiting.add(lessonId);
+    for (const id of byId.get(lessonId)!.prerequisites) {
+      const found = cycleThrough(id);
+      if (found !== undefined) return found;
+    }
+    visiting.delete(lessonId);
+    done.add(lessonId);
+    return undefined;
+  };
+  for (const lesson of course.lessons) {
+    const found = cycleThrough(lesson.id);
+    if (found !== undefined) {
+      return `The Prerequisites of Course ${course.id} form a cycle through Lesson ${found}`;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Fails, as a defect, unless Course IDs are unique, Concept IDs are unique
+ * across Courses (progress is stored per Concept ID, whatever its Course), and
+ * every Course's Prerequisites name its own Lessons without forming a cycle.
  */
 const checkCatalogue = (courses: ReadonlyArray<Course>) =>
   Effect.gen(function* () {
@@ -119,6 +159,8 @@ const checkCatalogue = (courses: ReadonlyArray<Course>) =>
     for (const course of courses) {
       if (courseIds.has(course.id)) return yield* Effect.die(`Two Courses have ID ${course.id}`);
       courseIds.add(course.id);
+      const problem = prerequisitesProblem(course);
+      if (problem !== undefined) return yield* Effect.die(problem);
       for (const conceptId of course.lessons.flatMap((lesson) => lesson.conceptIds)) {
         const other = conceptIds.get(conceptId);
         if (other !== undefined && other !== course.id) {

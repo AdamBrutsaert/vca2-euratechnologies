@@ -40,6 +40,7 @@ test("a Weak spots Session asks only about In progress Concepts, with no Introdu
           ...["IT/flag", "PT/flag", "US/flag", "BO/flag"].map(mastered),
         ],
       },
+      completed: { learner: ["west", "south"] },
     },
   );
 
@@ -59,7 +60,8 @@ const firstWeakSpot = (rows: ReadonlyArray<SeededRow>) =>
       client.sessions
         .start({ payload: { learnerId: "learner", courseId: fixtureCourseId, kind: "WeakSpots" } })
         .pipe(Effect.map(({ exercise }) => conceptOf(exercise))),
-    { mastery: { learner: rows } },
+    // Every Lesson open, so their Concepts can be practised.
+    { mastery: { learner: rows }, completed: { learner: ["west", "south"] } },
   );
 
 test("a Concept answered wrong just now comes before ones with the same Mastery never answered wrong", async () => {

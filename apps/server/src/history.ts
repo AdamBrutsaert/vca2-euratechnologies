@@ -87,6 +87,7 @@ export const historyCourse = (content: History): CourseShape => {
   const lessons = content.lessons.map((lesson) => ({
     id: lesson.id,
     title: lesson.title,
+    prerequisites: lesson.prerequisites ?? [],
     conceptIds: lesson.events.map((event) => {
       const id = conceptId(event);
       events.set(id, event);

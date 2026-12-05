@@ -5,6 +5,8 @@ import {
   type CourseNotFound,
   ExerciseNotCurrent,
   type Feedback,
+  LessonLocked,
+  type LessonProgress,
   LessonNotFound,
   type MasteryChange,
   NothingInProgress,
@@ -17,11 +19,13 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer } from "effect";
 import { AchievementStore } from "./AchievementStore.ts";
+import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { achievements, earnedBy, listingOf, statsOf } from "./Achievements.ts";
 import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
 import { Leagues } from "./League.ts";
+import { recordCompleted, recordCompletedThenLessonStates } from "./LessonStates.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
@@ -68,14 +72,18 @@ export interface SessionRequest {
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
  * grades the answers. Needs the Courses, a Progress store, a Session store,
- * an XP store, an Achievement store, the Leagues and the current Learner.
+ * an XP store, an Achievement store, a Lesson Completed store, the Leagues and the
+ * current Learner.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
   {
     readonly start: (
       request: SessionRequest,
-    ) => Effect.Effect<StartedSession, CourseNotFound | LessonNotFound | NothingInProgress>;
+    ) => Effect.Effect<
+      StartedSession,
+      CourseNotFound | LessonNotFound | LessonLocked | NothingInProgress
+    >;
     readonly answer: (
       sessionId: string,
       exerciseId: string,
@@ -92,6 +100,7 @@ export class SessionRunner extends Context.Service<
       const sessions = yield* SessionStore;
       const xpStore = yield* XpStore;
       const achievementStore = yield* AchievementStore;
+      const completedStore = yield* LessonCompletedStore;
       const leagues = yield* Leagues;
       const currentLearner = yield* CurrentLearner;
 
@@ -152,11 +161,23 @@ export class SessionRunner extends Context.Service<
         const perfectSession = session.firstTriesCorrect === total;
         const xpEarned = xpOfSession(session.firstTriesCorrect, total, tuning);
         yield* xpStore.credit(learnerId, xpEarned);
-        const courseProgress = yield* progressOn(course, store, xpStore, learnerId, date);
+        const courseProgress = yield* progressOn(
+          course,
+          store,
+          xpStore,
+          completedStore,
+          learnerId,
+          date,
+        );
         yield* leagues.earned(learnerId);
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
         const masteredAtStart = new Set(session.masteredAtStart);
         const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });
+        // Completed is permanent, so what changed is what differs from the start.
+        // An older Session that didn't keep its start reports no change.
+        const completedAtStart = session.completedAtStart && new Set(session.completedAtStart);
+        const lockedAtStart = session.lockedAtStart && new Set(session.lockedAtStart);
+        const lessonName = ({ lessonId, title }: LessonProgress) => ({ lessonId, title });
         // A match pairs Exercise practices every Concept it pairs.
         const practiced = new Set(
           session.planned.flatMap(
@@ -188,6 +209,14 @@ export class SessionRunner extends Context.Service<
               (id) => !masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
+          lessonsCompleted: courseProgress.lessons
+            .filter(
+              ({ lessonId, completed }) => completed && completedAtStart?.has(lessonId) === false,
+            )
+            .map(lessonName),
+          lessonsOpened: courseProgress.lessons
+            .filter(({ lessonId, locked }) => !locked && lockedAtStart?.has(lessonId) === true)
+            .map(lessonName),
           courseProgress,
           dailyGoalJustMet: finishedToday === goal,
           xpEarned,
@@ -214,16 +243,29 @@ export class SessionRunner extends Context.Service<
         }
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
+        const { completed, locked } = yield* recordCompletedThenLessonStates(completedStore, {
+          course,
+          learnerId,
+          rows,
+        });
+        if (kind === "Regular" && lesson !== undefined && locked.has(lesson.id)) {
+          return yield* new LessonLocked({ courseId: course.id, lessonId: lesson.id });
+        }
+        // Locked Lessons stay out of play: their Concepts are planned as if never seen.
+        const outOfPlay = new Set(
+          course.lessons.filter(({ id }) => locked.has(id)).flatMap(({ conceptIds }) => conceptIds),
+        );
+        const inPlay = rows.filter(({ conceptId }) => !outOfPlay.has(conceptId));
         const now = yield* Clock.currentTimeMillis;
         const planned = yield* kind === "WeakSpots" || lesson === undefined
           ? // A Weak spots Session needs something In progress.
-            buildWeakSpotsSession(course, rows, tuning, now).pipe(
+            buildWeakSpotsSession(course, inPlay, tuning, now).pipe(
               Effect.filterOrFail(
                 (planned) => planned.length > 0,
                 () => new NothingInProgress({ learnerId }),
               ),
             )
-          : buildSession(course, lesson, rows, tuning);
+          : buildSession(course, lesson, inPlay, tuning);
         const first = planned[0];
         if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
@@ -240,6 +282,8 @@ export class SessionRunner extends Context.Service<
           masteredAtStart: rows
             .filter((row) => row.mastery >= tuning.masteryThreshold)
             .map((row) => row.conceptId),
+          completedAtStart: Array.from(completed),
+          lockedAtStart: Array.from(locked),
         };
         yield* sessions.create(sessionId, session);
         const exercise = yield* deliver(learnerId, first);
@@ -295,6 +339,12 @@ export class SessionRunner extends Context.Service<
         for (const { conceptId, verdict } of graded.scores) {
           masteryChanges.push(yield* applyToMastery(course, learnerId, conceptId, verdict));
         }
+        // Recorded for good: a later drop in Mastery keeps the Lesson Completed.
+        yield* recordCompleted(completedStore, {
+          course,
+          learnerId,
+          rows: yield* store.read(learnerId),
+        });
         const feedback: Feedback = { ...graded.feedback, masteryChanges };
         const progress = progressOf(session);
         const upcoming = session.queue[0];

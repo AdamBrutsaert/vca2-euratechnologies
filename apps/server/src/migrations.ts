@@ -8,6 +8,7 @@ import createAccounts from "./migrations/0006_create_accounts.ts";
 import createAchievementUnlocked from "./migrations/0007_create_achievement_unlocked.ts";
 import createLeagues from "./migrations/0008_create_leagues.ts";
 import createLeagueResults from "./migrations/0009_create_league_results.ts";
+import createLessonCompleted from "./migrations/0010_create_lesson_completed.ts";
 
 /**
  * Runs the pending schema migrations, in id order. Add a migration as a new
@@ -25,5 +26,6 @@ export const migrate = Migrator.make({})({
     "0007_create_achievement_unlocked": createAchievementUnlocked,
     "0008_create_leagues": createLeagues,
     "0009_create_league_results": createLeagueResults,
+    "0010_create_lesson_completed": createLessonCompleted,
   }),
 });

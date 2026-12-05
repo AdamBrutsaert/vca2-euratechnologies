@@ -36,6 +36,7 @@ const typeIn = (conceptId: string, direction: Direction, text: string) =>
     {
       tuning: { newConceptsPerSession: 0, sessionLength: 30 },
       mastery: { learner: [{ conceptId, mastery: 3 }] },
+      completed: { learner: ["west", "south"] },
     },
   );
 

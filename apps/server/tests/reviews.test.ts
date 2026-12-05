@@ -58,6 +58,8 @@ test("a Session with nothing left to practise reviews the Mastered Concepts answ
   const turns = await runScenario((client) => playSession(client, "learner"), {
     tuning: { newConceptsPerSession: 0, sessionLength: 4 },
     mastery: { learner: rows },
+    // Every Lesson open, so their Concepts can be reviewed.
+    completed: { learner: ["west", "south"] },
   });
 
   // The first Lesson's answered 12, 11 and 9 days ago, and the other Lessons' answered longest ago (10).
