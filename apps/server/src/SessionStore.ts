@@ -3,6 +3,22 @@ import { Context, Effect, Layer, SynchronizedRef } from "effect";
 import { SqlClient } from "effect/sql";
 import type { PlannedExercise } from "./SessionBuilder.ts";
 
+/** Where the Run of a Session stands. */
+export interface RunState {
+  /** Exercises answered right in a row, Retries included. */
+  readonly current: number;
+  /** The longest Run so far in this Session. */
+  readonly best: number;
+  /** The XP earned so far by Run milestones. */
+  readonly bonuses: number;
+}
+
+/** No Run yet: how a new Session starts, and how an older one without a Run reads. */
+export const noRun: RunState = { current: 0, best: 0, bonuses: 0 };
+
+/** The Run of a Session, older Sessions included. */
+export const runOf = (session: LiveSession): RunState => session.run ?? noRun;
+
 /** A Session in play: everything needed to grade its next answer. Plain JSON, so it can be stored. */
 export interface LiveSession {
   readonly learnerId: string;
@@ -31,12 +47,8 @@ export interface LiveSession {
   readonly planned: ReadonlyArray<PlannedExercise>;
   /** First tries answered right so far. */
   readonly firstTriesCorrect: number;
-  /** The Run: Exercises answered right in a row, Retries included; missing from older Sessions. */
-  readonly run?: number;
-  /** The longest Run so far in this Session; missing from older Sessions. */
-  readonly bestRun?: number;
-  /** The XP earned so far by Run milestones; missing from older Sessions. */
-  readonly runBonuses?: number;
+  /** The Run so far; missing from older Sessions, read it with `runOf`. */
+  readonly run?: RunState;
   /** The Concepts already Mastered when the Session started. */
   readonly masteredAtStart: ReadonlyArray<string>;
   /** The Lessons of the Course Completed when the Session started; missing from older Sessions. */

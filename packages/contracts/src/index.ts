@@ -166,7 +166,8 @@ export const MasteryChange = Schema.Struct({
 });
 export type MasteryChange = typeof MasteryChange.Type;
 
-export const Feedback = Schema.Struct({
+/** How an answer was graded, before its Mastery, Run and XP are worked out. */
+export const Grading = Schema.Struct({
   verdict: Verdict,
   /** The correct answer, as the Learner should read it. In match pairs, the answer side of the Exercise's main Concept: the pairing itself is in `solution`. */
   correctAnswer: Face,
@@ -177,6 +178,15 @@ export const Feedback = Schema.Struct({
    * meant, spelled right.
    */
   watchSpelling: Schema.optionalKey(Schema.String),
+});
+export type Grading = typeof Grading.Type;
+
+/** A Run milestone reached, e.g. a Run of 5, with the bonus XP it earns. */
+export const RunMilestone = Schema.Struct({ run: Schema.Int, bonus: Schema.Int });
+export type RunMilestone = typeof RunMilestone.Type;
+
+export const Feedback = Schema.Struct({
+  ...Grading.fields,
   /** One entry per Concept the answer scored. */
   masteryChanges: Schema.Array(MasteryChange),
   /** The Run after this answer: Exercises answered right in a row in this Session, Retries included. */
@@ -184,7 +194,7 @@ export const Feedback = Schema.Struct({
   /** The XP this answer earned: first-try XP, plus the bonus of a Run milestone it reached. */
   xpEarned: Schema.Int,
   /** The Run milestone this answer reached, e.g. 5, with the bonus XP it earned; null when it reached none. */
-  runMilestone: Schema.NullOr(Schema.Struct({ run: Schema.Int, bonus: Schema.Int })),
+  runMilestone: Schema.NullOr(RunMilestone),
 });
 export type Feedback = typeof Feedback.Type;
 

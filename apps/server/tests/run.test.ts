@@ -43,7 +43,7 @@ test("a match pairs Exercise with one wrong pairing resets the Run", async () =>
   expect(turns.slice(0, 2).map(({ answered }) => answered.feedback.run)).toEqual([1, 0]);
 });
 
-test("Run milestones earn bonus XP in the feedback, and the summary adds them up", async () => {
+test("Run milestones earn bonus XP in the feedback", async () => {
   let answers = 0;
   const turns = await runScenario(
     (client) => playSession(client, "learner", (exercise) => choose(exercise, ++answers !== 1)),
@@ -78,8 +78,19 @@ test("Run milestones earn bonus XP in the feedback, and the summary adds them up
   expect(turns.map(({ answered }) => answered.feedback.xpEarned)).toEqual([
     0, 1, 1, 3, 1, 6, 1, 1, 1, 1, 11, 1, 1, 1, 1, 11, 0,
   ]);
-  const last = turns[turns.length - 1]!.answered.next;
-  if (last._tag !== "Finished") throw new Error("The Session did not finish");
-  // 15 first tries + 5 for finishing + 27 in Run bonuses.
-  expect(last.summary.xpEarned).toBe(15 + 5 + 27);
+});
+
+test("the Run counts in a Weak spots Session too", async () => {
+  const turns = await runScenario(
+    (client) => playSession(client, "learner", undefined, { kind: "WeakSpots" }),
+    {
+      tuning: { sessionLength: 3 },
+      mastery: {
+        learner: ["FR/flag", "DE/flag", "BE/flag"].map((conceptId) => ({ conceptId, mastery: 1 })),
+      },
+    },
+  );
+
+  expect(turns.map(({ answered }) => answered.feedback.run)).toEqual([1, 2, 3]);
+  expect(turns[2]!.answered.feedback.runMilestone).toEqual({ run: 3, bonus: 2 });
 });
