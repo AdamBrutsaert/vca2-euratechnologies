@@ -21,6 +21,12 @@ export class AccountStore extends Context.Service<
       accountId: string,
       learnerId: string,
     ) => Effect.Effect<Option.Option<string>>;
+    /**
+     * Makes `learnerId` belong to the Account without keeping its progress
+     * there (a device merged into the Account). Returns whether it was just
+     * linked: false when it already belongs to an Account, this one included.
+     */
+    readonly link: (accountId: string, learnerId: string) => Effect.Effect<boolean>;
   }
 >()("server/AccountStore") {
   /** Keeps the links in memory, so they last as long as the process. */
@@ -50,6 +56,12 @@ export class AccountStore extends Context.Service<
               },
             ];
           }),
+        link: (accountId, learnerId) =>
+          Ref.modify(links, (all) =>
+            all.accountOf.has(learnerId)
+              ? [false, all]
+              : [true, { ...all, accountOf: new Map(all.accountOf).set(learnerId, accountId) }],
+          ),
       });
     }),
   );
@@ -86,6 +98,16 @@ export class AccountStore extends Context.Service<
             VALUES (${learnerId}, ${accountId}, true)
             ON CONFLICT DO NOTHING
           `.pipe(Effect.orDie, Effect.andThen(learnerOf(accountId))),
+        link: (accountId, learnerId) =>
+          sql`
+            INSERT INTO account_learner (learner_id, account_id, owns_progress)
+            VALUES (${learnerId}, ${accountId}, false)
+            ON CONFLICT DO NOTHING
+            RETURNING learner_id
+          `.pipe(
+            Effect.map((rows) => rows.length > 0),
+            Effect.orDie,
+          ),
       });
     }),
   );
