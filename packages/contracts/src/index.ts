@@ -539,12 +539,27 @@ export const ProgressGroup = HttpApiGroup.make("progress")
 // Courses
 // ---------------------------------------------------------------------------
 
+/**
+ * A Course's colour, from a fixed set: the web app maps it to the Course's
+ * theme tokens (`data-course-color`).
+ */
+export const CourseColor = Schema.Literals(["sky", "amber", "violet"]);
+export type CourseColor = typeof CourseColor.Type;
+
+/** A Course's icon, from a fixed set the web app knows how to draw. */
+export const CourseIcon = Schema.Literals(["globe", "hourglass", "flask"]);
+export type CourseIcon = typeof CourseIcon.Type;
+
 /** A Course as the Course list shows it. */
 export const CourseListing = Schema.Struct({
   /** Stable, e.g. "flags-and-capitals": what starting a Session and reading progress take. */
   courseId: Schema.String,
   /** As the Learner reads it, e.g. "Pays du monde". */
   title: Schema.String,
+  /** The colour every screen of the Course is themed with. */
+  color: CourseColor,
+  /** The icon the Course is recognised by. */
+  icon: CourseIcon,
 });
 export type CourseListing = typeof CourseListing.Type;
 

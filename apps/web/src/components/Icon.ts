@@ -18,10 +18,19 @@ const paths = {
   star: "M12 4l2.35 4.76 5.25.77-3.8 3.7.9 5.23L12 16l-4.7 2.46.9-5.23-3.8-3.7 5.25-.77z",
   award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 14l-1.5 7 5-3 5 3-1.5-7",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
+  // Course icons: a desk globe, an hourglass with its sand, a flask with bubbles.
+  globe:
+    "M12 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM12 3c-2 2-3 4.3-3 7s1 5 3 7M12 3c2 2 3 4.3 3 7s-1 5-3 7M5 10h14M18.4 3.6a9 9 0 0 1-12.8 12.8M12 19v2.5M8.5 21.5h7",
+  hourglass:
+    "M6.5 3h11M6.5 21h11M7.5 3c0 4.5 4.5 6 4.5 9s-4.5 4.5-4.5 9M16.5 3c0 4.5-4.5 6-4.5 9s4.5 4.5 4.5 9M9.8 7h4.4M9.5 19c.8-1.2 1.6-1.8 2.5-1.8s1.7.6 2.5 1.8",
+  flask:
+    "M9 3h6M10 3v6l-5.2 9.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9V3M7.2 15h9.6M10.5 17.8h.01M13.5 18.5h.01",
 } as const;
 
+export type IconName = keyof typeof paths;
+
 /** A decorative 24×24 stroke icon in `currentColor`. Pair it with text. */
-export const Icon = <M>(h: Html.H<M>, name: keyof typeof paths) =>
+export const Icon = <M>(h: Html.H<M>, name: IconName) =>
   h.svg
     .class("icon")
     .attrs({
