@@ -1,7 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import type { DailyGoal } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
-import { plural } from "../progress/CourseProgressView.ts";
+import { plural } from "../progress/lessons.ts";
 
 const streakText = (streak: number) => plural(streak, "jour de série", "jours de série");
 

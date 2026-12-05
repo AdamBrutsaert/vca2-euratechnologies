@@ -1530,6 +1530,304 @@ button.lesson-badge {
 }
 
 /* ==========================================================================
+   Lessons as a graph: the switch, the nodes and lines, and a Lesson's card
+   ========================================================================== */
+
+.lessons-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.view-switch {
+  display: inline-flex;
+  padding: 0.125rem;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  box-shadow: 0 0 0 1px var(--color-border-subtle);
+}
+
+.view-switch-option {
+  min-width: 4.5rem;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.view-switch-option[aria-pressed="true"] {
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--gray-900) 15%, transparent);
+}
+
+/* A grid item grows to its content unless told not to: the graph must scroll, not widen the page. */
+.course-progress-sections > *,
+.lessons > * {
+  min-width: 0;
+}
+
+.lesson-graph-frame {
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: 0 0 0 1px var(--color-border-subtle);
+}
+
+/* Wider than a phone: the graph scrolls sideways in its frame, the page doesn't. */
+.lesson-graph-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: var(--space-4);
+}
+
+.lesson-graph {
+  position: relative;
+  margin-inline: auto;
+}
+
+.lesson-graph-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+/* Dashed until the Prerequisite is Completed, then solid green like every Mastered sign. */
+.lesson-graph-edge {
+  fill: none;
+  stroke: var(--color-border-control);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+.lesson-graph-edge[data-done] {
+  stroke: var(--color-success-border);
+  stroke-dasharray: none;
+}
+
+.lesson-graph-nodes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The same size as the layout in LessonGraph.ts. */
+.lesson-graph-item {
+  position: absolute;
+  width: 168px;
+  height: 64px;
+}
+
+.lesson-node {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--gray-900) 8%, transparent);
+  text-align: start;
+  transition: background-color 150ms ease-out;
+}
+
+.lesson-node-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--color-text-secondary);
+}
+
+.lesson-node-ring svg {
+  position: absolute;
+  inset: 0;
+}
+
+.lesson-node-ring .icon {
+  position: relative;
+  width: 1rem;
+  height: 1rem;
+}
+
+.lesson-node-ring-track {
+  fill: none;
+  stroke: var(--color-bg-track);
+  stroke-width: 4;
+}
+
+.lesson-node-ring-fill {
+  fill: none;
+  stroke: var(--color-success-border);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.lesson-node-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.lesson-node-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--text-caption);
+  font-weight: 600;
+  color: var(--color-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.lesson-node-caption {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lesson-node[data-state="completed"] {
+  border-color: var(--color-success-border);
+}
+
+.lesson-node[data-state="completed"] .lesson-node-ring,
+.lesson-node[data-state="completed"] .lesson-node-caption {
+  color: var(--color-success-text);
+}
+
+/* A Locked Lesson steps back, as in the list. */
+.lesson-node[data-state="locked"] {
+  border-style: dashed;
+  border-color: var(--color-border-control);
+  background: var(--color-bg-subtle);
+  box-shadow: none;
+}
+
+.lesson-node[data-state="locked"] .lesson-node-title {
+  color: var(--color-text-secondary);
+}
+
+.lesson-node[data-suggested] {
+  border-color: var(--color-accent-solid);
+  box-shadow: 0 0 0 1px var(--color-accent-solid);
+}
+
+.lesson-node[data-suggested] .lesson-node-caption {
+  color: var(--color-accent-text);
+}
+
+@media (hover: hover) {
+  .lesson-node:hover {
+    background: var(--color-bg-subtle);
+  }
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in oklch, var(--gray-900) 40%, transparent);
+}
+
+.dialog-viewport {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.lesson-dialog {
+  display: grid;
+  gap: var(--space-3);
+  width: min(100%, 26rem);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: 0 12px 32px color-mix(in oklch, var(--gray-900) 25%, transparent);
+}
+
+.lesson-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+.lesson-dialog-header .lesson-title {
+  padding-block: var(--space-3);
+}
+
+.lesson-dialog .meter-track {
+  height: 0.5rem;
+}
+
+.lesson-dialog .button-lesson {
+  width: 100%;
+}
+
+.lesson-dialog[data-state="locked"] .lesson-title {
+  color: var(--color-text-secondary);
+}
+
+.lesson-dialog[data-state="locked"] .lesson-badge {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+/* On a phone, the card rises from the bottom edge, in reach of the thumb. */
+@media (max-width: 30rem) {
+  .dialog-viewport {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .lesson-dialog {
+    width: 100%;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog-backdrop,
+  .lesson-dialog {
+    transition:
+      opacity 200ms ease-out,
+      transform 200ms ease-out;
+  }
+
+  .dialog-backdrop[data-starting-style],
+  .dialog-backdrop[data-ending-style],
+  .lesson-dialog[data-starting-style],
+  .lesson-dialog[data-ending-style] {
+    opacity: 0;
+  }
+
+  .lesson-dialog[data-starting-style],
+  .lesson-dialog[data-ending-style] {
+    transform: translateY(0.5rem);
+  }
+}
+
+/* ==========================================================================
    Daily goal and Streak
    ========================================================================== */
 

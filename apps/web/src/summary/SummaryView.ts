@@ -4,7 +4,8 @@ import type { ConceptName, LessonName, SessionSummary, TipId } from "@vca2/contr
 import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
-import { CourseProgressView, plural } from "../progress/CourseProgressView.ts";
+import { CourseProgressView } from "../progress/CourseProgressView.ts";
+import { plural } from "../progress/lessons.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { XpEarnedView } from "../xp/XpView.ts";
 
