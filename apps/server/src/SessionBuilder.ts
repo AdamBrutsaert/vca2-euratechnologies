@@ -43,6 +43,7 @@ interface Slot {
  * Concepts are introduced in Course order, one every other Exercise, while
  * fewer than the cap are In progress; the other Exercises practice In-progress
  * Concepts, weighted toward the lowest Mastery; and a few Reviews of Mastered Concepts are mixed in.
+ * Wrong options are drawn from introduced Concepts first, then from the same Lesson.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
   course: CourseShape,
@@ -96,9 +97,26 @@ export const buildSession = Effect.fn("buildSession")(function* (
     slots.splice(at, 0, { conceptId, introduce: false, review: true });
   }
 
+  const lessonOf = new Map(
+    course.lessons.flatMap((lesson) => lesson.conceptIds.map((id) => [id, lesson.id] as const)),
+  );
+  const introduced = new Set(seen);
   const planned: Array<PlannedExercise> = [];
   for (const [index, slot] of slots.entries()) {
-    planned.push(yield* planExercise(course, inCourse, slot, `${index + 1}`));
+    introduced.add(slot.conceptId);
+    // Wrong options come first from introduced Concepts, then from the same Lesson, then from anywhere.
+    const tiers = [
+      inCourse.filter((id) => introduced.has(id)),
+      inCourse.filter(
+        (id) => !introduced.has(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
+      ),
+      inCourse.filter(
+        (id) => !introduced.has(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
+      ),
+    ];
+    const candidates: Array<string> = [];
+    for (const tier of tiers) candidates.push(...(yield* Random.shuffle(tier)));
+    planned.push(yield* planExercise(course, candidates, slot, `${index + 1}`));
   }
   return planned;
 });
@@ -107,7 +125,8 @@ const optionCount = 4;
 
 const planExercise = Effect.fn("planExercise")(function* (
   course: CourseShape,
-  inCourse: ReadonlyArray<string>,
+  /** Concepts whose answers may be wrong options, most wanted first. */
+  candidates: ReadonlyArray<string>,
   { conceptId, introduce, review }: Slot,
   exerciseId: string,
 ) {
@@ -115,7 +134,7 @@ const planExercise = Effect.fn("planExercise")(function* (
     course.questions(conceptId).filter((candidate) => candidate.game === "MultipleChoice"),
   );
   const wrongAnswers: Array<Face> = [];
-  for (const otherId of yield* Random.shuffle(inCourse)) {
+  for (const otherId of candidates) {
     if (wrongAnswers.length === optionCount - 1) break;
     if (otherId === conceptId) continue;
     const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
