@@ -122,9 +122,9 @@ export const elementsCourse = (content: Elements): CourseShape => {
         fact: symbol(element),
         subject: name(element),
         context: cell(element),
+        description: element.description,
       };
     },
-    description: (id) => elementOf(id).description,
     exerciseTemplates: (id) => exerciseTemplates(elementOf(id)),
   };
 };

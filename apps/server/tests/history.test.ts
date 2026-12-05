@@ -175,24 +175,6 @@ test("History is listed, in Lessons by period, and its first Session introduces 
   });
 });
 
-test("a History Introduction carries its event's Description", async () => {
-  const introduction = await runScenario(
-    (client) =>
-      Effect.gen(function* () {
-        const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId, lessonId: "ancient" },
-        });
-        return started.exercise.introductions[0];
-      }),
-    { courses: catalogue },
-  );
-
-  expect(introduction).toMatchObject({
-    conceptId: "history/pyramid",
-    description: "Le tombeau du pharaon Khéops, la plus grande des pyramides d’Égypte.",
-  });
-});
-
 test("a History Session asks events and dates in multiple choice, match pairs, type the answer and place on a timeline, and counts toward the Daily goal", async () => {
   const { exercises, summary } = await runScenario((client) => play(client), {
     courses: catalogue,

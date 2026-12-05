@@ -31,13 +31,8 @@ const lessonsProgress = (
     const concepts = lesson.conceptIds.map((conceptId): ConceptProgress => {
       const status = statusOf(conceptId);
       if (status === "Unseen") return { conceptId, status };
-      return {
-        conceptId,
-        status,
-        name: course.name(conceptId),
-        fact: course.introduction(conceptId).fact,
-        description: course.description(conceptId),
-      };
+      const { fact, description } = course.introduction(conceptId);
+      return { conceptId, status, name: course.name(conceptId), fact, description };
     });
     const countOf = (status: ConceptProgressStatus) =>
       concepts.filter((concept) => concept.status === status).length;

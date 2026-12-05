@@ -284,17 +284,17 @@ export type UnseenConceptProgress = typeof UnseenConceptProgress.Type;
 
 /**
  * A Concept the Learner has had an Introduction to, with what they can read
- * about it again. The server always sends its name, Fact and Description.
+ * about it again: its name, Fact and Description.
  */
 export const IntroducedConceptProgress = Schema.Struct({
   conceptId: Schema.String,
   status: ConceptStatus,
   /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
-  name: Schema.optionalKey(Schema.String),
+  name: Schema.String,
   /** The Fact its Introduction shows, e.g. the flag. */
-  fact: Schema.optionalKey(Face),
+  fact: Face,
   /** A sentence or two that gives the Concept meaning. */
-  description: Schema.optionalKey(Schema.String),
+  description: Schema.String,
 });
 export type IntroducedConceptProgress = typeof IntroducedConceptProgress.Type;
 

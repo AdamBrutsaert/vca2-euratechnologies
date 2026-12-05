@@ -30,11 +30,12 @@ const yearsOf = (date: HistoricalDate): Years => {
 
 const whenInstruction = "Quand cet événement a-t-il eu lieu ?";
 
-const introduction = (event: HistoricalEvent): Omit<Introduction, "description"> => ({
+const introduction = (event: HistoricalEvent): Introduction => ({
   conceptId: conceptId(event),
   heading: "Nouvel événement",
   fact: eventDate(event),
   subject: eventName(event),
+  description: event.description,
 });
 
 const exerciseTemplates = (event: HistoricalEvent): ReadonlyArray<ExerciseTemplate> => [
@@ -105,7 +106,6 @@ export const historyCourse = (content: History): CourseShape => {
     // Each event is its own subject.
     subject: (id) => id,
     introduction: (id) => introduction(eventOf(id)),
-    description: (id) => eventOf(id).description,
     exerciseTemplates: (id) => exerciseTemplates(eventOf(id)),
   };
 };
