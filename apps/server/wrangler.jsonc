@@ -13,6 +13,6 @@
   },
   // For `wrangler dev`, set CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
   // to a local Postgres URL.
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "8a377f80bb4a43b3979831ffb2d37f07" }],
   "observability": { "enabled": true },
 }
