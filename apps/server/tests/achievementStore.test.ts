@@ -33,6 +33,25 @@ const behavesLikeAnAchievementStore = (layer: Layer.Layer<AchievementStore, unkn
       none: [],
     });
   });
+
+  test("merging one Learner's Achievements into another's unlocks the union for them", async () => {
+    const device = crypto.randomUUID();
+    const account = crypto.randomUUID();
+    const result = await Effect.gen(function* () {
+      const store = yield* AchievementStore;
+      yield* store.unlock(device, ["first-session", "perfect-session"]);
+      yield* store.unlock(account, ["first-session", "streak-3"]);
+      yield* store.merge(device, account);
+      return {
+        account: [...(yield* store.unlocked(account))].sort(),
+        device: [...(yield* store.unlocked(device))].sort(),
+      };
+    }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
+    expect(result).toEqual({
+      account: ["first-session", "perfect-session", "streak-3"],
+      device: ["first-session", "perfect-session"],
+    });
+  });
 };
 
 describe("in-memory Achievement store", () => {

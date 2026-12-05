@@ -1,8 +1,11 @@
 import { Duration, Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, test } from "vite-plus/test";
+import { defaultTuning } from "../src/Tuning.ts";
 import {
+  choose,
   type Client,
+  fixtureCourse,
   fixtureCourseId,
   playSession,
   runScenario,
@@ -136,5 +139,49 @@ test("after a merge the Streak counts days the Daily goal was met on either devi
   );
 
   expect(merged).toEqual({ finishedToday: 2, goal: 2, streak: 2 });
+  expect(again).toEqual(merged);
+});
+
+test("after a merge XP is the sum and Achievements the union of both devices, and again changes nothing", async () => {
+  // The laptop has the whole south Lesson Mastered, so its next Session unlocks "lesson-mastered".
+  const south = fixtureCourse.lessons.find(({ id }) => id === "south")!;
+  const southMastered = south.countries.flatMap(({ code }) =>
+    ["flag", "capital", "location", "language"].map((kind) => ({
+      conceptId: `${code}/${kind}`,
+      mastery: defaultTuning.masteryThreshold,
+    })),
+  );
+  let answers = 0;
+  const { merged, again } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const rewardsOn = (learnerId: string) =>
+          Effect.all({
+            xp: Effect.map(
+              client.progress.course({
+                params: { learnerId, courseId: fixtureCourseId },
+                query: {},
+              }),
+              (progress) => progress.xp,
+            ),
+            achievements: Effect.map(client.achievements.list({ params: { learnerId } }), (list) =>
+              list.filter(({ unlocked }) => unlocked).map(({ achievementId }) => achievementId),
+            ),
+          });
+        yield* playSession(client, "phone"); // Perfect: 20 XP.
+        yield* playSession(client, "laptop", (exercise) => choose(exercise, ++answers !== 1)); // 14 XP.
+        yield* signInAs("ada");
+        yield* rewardsOn("laptop"); // The Account takes over the laptop's progress.
+        const merged = yield* rewardsOn("phone");
+        const again = yield* rewardsOn("phone");
+        return { merged, again };
+      }),
+    { mastery: { laptop: southMastered } },
+  );
+
+  expect(merged).toEqual({
+    xp: 20 + 14,
+    achievements: ["first-session", "perfect-session", "lesson-mastered"],
+  });
   expect(again).toEqual(merged);
 });

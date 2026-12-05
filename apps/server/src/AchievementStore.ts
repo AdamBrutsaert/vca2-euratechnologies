@@ -18,6 +18,11 @@ export class AchievementStore extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<string>>;
     /** The IDs of every Achievement the Learner has unlocked. */
     readonly unlocked: (learnerId: string) => Effect.Effect<ReadonlySet<string>>;
+    /**
+     * Unlocks for one Learner every Achievement another has unlocked, with when
+     * it was, keeping the first's own time for those both have.
+     */
+    readonly merge: (fromLearnerId: string, intoLearnerId: string) => Effect.Effect<void>;
   }
 >()("server/AchievementStore") {
   /** Keeps unlocks in memory, starting from none. */
@@ -38,6 +43,13 @@ export class AchievementStore extends Context.Service<
           ),
         unlocked: (learnerId) =>
           Ref.get(unlocks).pipe(Effect.map((all) => new Set(all.get(learnerId)?.keys() ?? []))),
+        merge: (fromLearnerId, intoLearnerId) =>
+          Ref.update(unlocks, (all) =>
+            new Map(all).set(
+              intoLearnerId,
+              new Map([...(all.get(fromLearnerId) ?? []), ...(all.get(intoLearnerId) ?? [])]),
+            ),
+          ),
       });
     }),
   );
@@ -81,6 +93,14 @@ export class AchievementStore extends Context.Service<
             Effect.map((rows) => new Set(rows.map((row) => row.achievement_id))),
             Effect.orDie,
           ),
+        merge: (fromLearnerId, intoLearnerId) =>
+          sql`
+            INSERT INTO achievement_unlocked (learner_id, achievement_id, unlocked_at)
+            SELECT ${intoLearnerId}, achievement_id, unlocked_at
+            FROM achievement_unlocked
+            WHERE learner_id = ${fromLearnerId}
+            ON CONFLICT (learner_id, achievement_id) DO NOTHING
+          `.pipe(Effect.asVoid, Effect.orDie),
       });
     }),
   );
