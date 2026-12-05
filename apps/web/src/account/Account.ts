@@ -371,7 +371,7 @@ export const AccountNoDeps = Html.component({
     const { account } = h.props;
     const { mode } = model;
     const signingUp = mode === "signUp";
-    return h.div.class("screen screen-page").children(
+    return h.div.class("screen screen-page screen-narrow").children(
       h.div.class("page-body").children(
         h.div
           .class("page-toolbar")

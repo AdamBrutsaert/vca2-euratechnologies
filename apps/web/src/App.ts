@@ -782,7 +782,7 @@ export const AppNoDeps = Html.component({
       model.screen === "home" &&
         model.course !== null &&
         h.div.class("screen screen-page").children(
-          h.div.class("page-body").children(
+          h.div.class("page-body page-body-course").children(
             h.div
               .class("page-toolbar")
               .children(
@@ -925,7 +925,7 @@ export const AppNoDeps = Html.component({
           },
         }),
       model.screen === "league" &&
-        h.div.class("screen screen-page").children(
+        h.div.class("screen screen-page screen-narrow").children(
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
@@ -966,7 +966,7 @@ export const AppNoDeps = Html.component({
       model.screen === "summary" &&
         model.summary !== null &&
         h.div
-          .class("screen screen-page")
+          .class("screen screen-page screen-narrow")
           .children(
             h.div.class("page-body").children(SummaryView(h, model.summary, ScreenTitle)),
             h.div
