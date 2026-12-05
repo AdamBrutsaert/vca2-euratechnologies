@@ -3,7 +3,14 @@ import type { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 
 /** The moments the app plays a sound for. */
-export const SoundName = Schema.Literals(["right", "wrong", "finished", "dailyGoal", "promotion"]);
+export const SoundName = Schema.Literals([
+  "right",
+  "wrong",
+  "finished",
+  "dailyGoal",
+  "achievement",
+  "promotion",
+]);
 export type SoundName = typeof SoundName.Type;
 
 const storageKey = "vca2.muted";
@@ -27,6 +34,7 @@ const E5 = 659.25;
 const G5 = 783.99;
 const C6 = 1046.5;
 const E6 = 1318.51;
+const G6 = 1567.98;
 const G4 = 392;
 
 const sounds: Record<SoundName, ReadonlyArray<Note>> = {
@@ -56,6 +64,16 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: C6, at: 0.56, duration: 0.7, wave: "triangle" },
     { frequency: E6, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
     { frequency: G5, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
+  ],
+  // A sparkle running up to a bright held chord, an octave above the fanfare.
+  achievement: [
+    { frequency: G5, at: 0, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: C6, at: 0.07, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: E6, at: 0.14, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: G6, at: 0.21, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: C6, at: 0.3, duration: 0.8, wave: "sine" },
+    { frequency: E6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.08 },
+    { frequency: G6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.06 },
   ],
   // Two rising glides and a high ring, timed to the League badge after the end-of-Session sound.
   promotion: [

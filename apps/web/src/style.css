@@ -2172,6 +2172,128 @@ button.lesson-badge {
   }
 }
 
+/* One Achievement just unlocked, full screen, before the Session summary. */
+.achievement-card {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-6);
+  border: 0;
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.achievement-card::backdrop {
+  background: var(--color-bg-surface);
+}
+
+.achievement-card-body {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 28rem;
+  text-align: center;
+}
+
+.achievement-card-kicker {
+  color: var(--color-streak);
+  font: var(--text-label);
+}
+
+.achievement-card-emblem {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  border-radius: var(--radius-full);
+  background: var(--color-streak-bg);
+  color: var(--color-streak);
+}
+
+.achievement-card-emblem .icon {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.achievement-card-title {
+  font: var(--text-title);
+  text-wrap: balance;
+}
+
+.achievement-card-description {
+  color: var(--color-text-secondary);
+  font: var(--text-body);
+  text-wrap: pretty;
+}
+
+.achievement-card-body .button {
+  margin-block-start: var(--space-4);
+  min-width: 12rem;
+}
+
+/* Confetti falls only for Learners who did not ask for reduced motion. */
+.achievement-confetti {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .achievement-confetti {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+
+  .achievement-confetti-piece {
+    position: absolute;
+    top: -1rem;
+    left: var(--x);
+    width: 0.5rem;
+    height: 0.875rem;
+    border-radius: 2px;
+    background: oklch(0.75 0.17 var(--hue));
+    animation: achievement-confetti-fall 2400ms var(--ease-out) var(--delay) both;
+  }
+
+  .achievement-card-emblem {
+    animation: achievement-unlocked 600ms var(--ease-overshoot) 150ms both;
+  }
+
+  .achievement-card-title,
+  .achievement-card-description {
+    animation: achievement-card-rise 400ms var(--ease-out) 300ms both;
+  }
+}
+
+@keyframes achievement-confetti-fall {
+  from {
+    translate: 0 0;
+    rotate: 0deg;
+    opacity: 1;
+  }
+  to {
+    translate: var(--drift) 105vh;
+    rotate: var(--spin);
+    opacity: 0.6;
+  }
+}
+
+@keyframes achievement-card-rise {
+  from {
+    translate: 0 0.75rem;
+    opacity: 0;
+  }
+}
+
 /* ==========================================================================
    Summary
    ========================================================================== */
