@@ -19,6 +19,8 @@ import { HttpApiClient } from "effect/http-api";
 import { FaceView, languageList } from "../components/FaceView.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
+import { IntroductionCard } from "./IntroductionCard.ts";
+import { MuteToggle, PlaySound, playSound } from "../sound.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
 import { AnswerInput, TypeAnswer } from "./TypeAnswer.ts";
@@ -50,7 +52,11 @@ export const SessionModel = Schema.TaggedUnion({
 export type SessionModel = typeof SessionModel.Type;
 type PlayingModel = Extract<SessionModel, { _tag: "Playing" }>;
 
-export const SessionProps = Schema.Struct({ learnerId: Schema.String, kind: SessionKind });
+export const SessionProps = Schema.Struct({
+  learnerId: Schema.String,
+  kind: SessionKind,
+  muted: Schema.Boolean,
+});
 
 export const SessionMessage = UiSchema.TaggedEnum({
   SucceededStartSession: { started: StartedSession },
@@ -67,11 +73,13 @@ export const SessionMessage = UiSchema.TaggedEnum({
   LostSession: {},
   ClickedContinue: {},
   ClickedLeave: {},
+  ClickedMute: {},
 });
 
 export const SessionEvents = UiSchema.TaggedEnum({
   Finished: { summary: SessionSummary },
   RequestedLeave: {},
+  ToggledMute: {},
 });
 
 export class StartSession extends Command.Service<StartSession>()("session/StartSession", {
@@ -248,7 +256,10 @@ export const SessionNoDeps = Html.component({
     SucceededSubmitAnswer: ($, { answered }) =>
       $.set(
         playing($.model, (model) => ({ ...model, answered, progress: answered.next.progress })),
-      ).run(HtmlCommand.focus(ContinueButton, () => Component.noop)),
+      ).run(
+        HtmlCommand.focus(ContinueButton, () => Component.noop),
+        ...playSound($.props.muted, answered.feedback.verdict === "correct" ? "right" : "wrong"),
+      ),
     LostSession: ($) =>
       // Stays on screen, so the notice lands in a live region that is already there.
       $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
@@ -277,6 +288,7 @@ export const SessionNoDeps = Html.component({
       return $.set(upcoming).run(focusStepOf(upcoming));
     },
     ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
+    ClickedMute: ($) => $.emit(SessionEvents.ToggledMute()),
   },
   subscriptions: ({ model }) => [
     model._tag === "Playing" &&
@@ -332,6 +344,7 @@ export const SessionNoDeps = Html.component({
                 .on("click", SessionMessage.ClickedLeave())
                 .children(Icon(h, "cross")),
               ProgressBar(h, model.progress),
+              MuteToggle(h, h.props.muted, SessionMessage.ClickedMute()),
             ),
           // Rendered before it has text, so screen readers announce what lands in it.
           h.div
@@ -342,7 +355,15 @@ export const SessionNoDeps = Html.component({
                 h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
             ),
           introduction !== undefined
-            ? IntroductionCard(h, introduction)
+            ? IntroductionCard(h, {
+                introduction,
+                heading: h.h1
+                  .ref(StepHeading)
+                  .class("step-heading")
+                  .attr("tabindex", "-1")
+                  .children(introduction.heading),
+                onContinue: SessionMessage.ClickedContinueIntroduction(),
+              })
             : model.exercise.game._tag === "TypeAnswer"
               ? TypeAnswer(h, {
                   exerciseId: model.exercise.id,
@@ -372,7 +393,7 @@ export const SessionNoDeps = Html.component({
 });
 
 export const Session = SessionNoDeps.pipe(
-  Component.provide([StartSession.layer, SubmitAnswer.layer]),
+  Component.provide([StartSession.layer, SubmitAnswer.layer, PlaySound.layer]),
 );
 
 const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => {
@@ -399,33 +420,6 @@ const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => 
       ),
   });
 };
-
-const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: Introduction) =>
-  h.div.class("step").children(
-    h.div.class("step-body").children(
-      h.h1
-        .ref(StepHeading)
-        .class("step-heading")
-        .attr("tabindex", "-1")
-        .children(introduction.heading),
-      h.figure.class("introduction").children(
-        // The caption names the country, so the image adds nothing to read out.
-        FaceView(h, introduction.fact, { alt: "" }),
-        h.figcaption
-          .class("introduction-subject")
-          .children(FaceView(h, introduction.subject, { alt: "" })),
-      ),
-    ),
-    h.div
-      .class("step-footer")
-      .children(
-        h.button
-          .class("button button-primary")
-          .attr("type", "button")
-          .on("click", SessionMessage.ClickedContinueIntroduction())
-          .children("Continuer"),
-      ),
-  );
 
 /**
  * Names a flag or map option by its number: its country would give the
