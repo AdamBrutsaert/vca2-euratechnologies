@@ -1,6 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import type { Face } from "@vca2/contracts";
 import { flagUrl } from "@vca2/course/flags";
+import { DiagramView } from "./DiagramView.ts";
 import { MapView } from "./MapView.ts";
 import { PeriodicTableView } from "./PeriodicTableView.ts";
 
@@ -24,5 +25,7 @@ export const FaceView = <M>(h: Html.H<M>, face: Face, options: { readonly alt: s
       return h.span.class("face-text").children(face.text);
     case "PeriodicTable":
       return PeriodicTableView(h, face.number, options);
+    case "Diagram":
+      return DiagramView(h, face.diagram, face.part, options);
   }
 };

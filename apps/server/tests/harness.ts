@@ -470,6 +470,8 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
     }
     case "PlaceOnTimeline":
       throw new Error("Pays du monde has no timeline");
+    case "PlaceOnDiagram":
+      throw new Error("Pays du monde has no diagram");
   }
 };
 

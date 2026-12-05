@@ -119,6 +119,8 @@ const answerRight = (exercise: Exercise): Answer => {
       throw new Error("History has no map");
     case "PlaceInPeriodicTable":
       throw new Error("History has no periodic table");
+    case "PlaceOnDiagram":
+      throw new Error("History has no diagram");
   }
 };
 

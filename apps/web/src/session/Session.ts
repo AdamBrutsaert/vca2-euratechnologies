@@ -37,6 +37,8 @@ import { PickOnMap } from "./PickOnMap.ts";
 import { milestonePitch, RunMeter } from "./RunMeter.ts";
 import { Timeline } from "./Timeline.ts";
 import { PeriodicTable } from "./PeriodicTable.ts";
+import { PlaceOnDiagram } from "./PlaceOnDiagram.ts";
+import { diagramPart } from "@vca2/course/diagrams";
 import { placeLabel } from "../components/PeriodicTableView.ts";
 import { AnswerInput, TypeAnswer } from "./TypeAnswer.ts";
 
@@ -49,8 +51,8 @@ const Playing = {
   /**
    * The answer sent and waiting for its feedback: the option picked, the
    * text typed, the ISO code of the country picked on the map, the place
-   * picked on the timeline, or the atomic number of the cell picked in the
-   * periodic table.
+   * picked on the timeline, the part picked on a diagram, or the atomic
+   * number of the cell picked in the periodic table.
    */
   picked: Schema.NullOr(Schema.String),
   /** In match pairs, the pairing log sent and waiting for its feedback, or to send again. */
@@ -104,6 +106,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   PickedCountry: { countryCode: Schema.String },
   PlacedOnTimeline: { position: Schema.Int },
   PickedCell: { number: Schema.Int },
+  PickedPart: { part: Schema.String },
   CompletedPairs: { attempts: Schema.Array(PairingAttempt) },
   ClickedResendPairs: {},
   EndedMasteredBurst: {},
@@ -354,6 +357,17 @@ export const SessionNoDeps = Html.component({
           sessionId: model.sessionId,
           exerciseId: model.exercise.id,
           answer: { _tag: "PlaceInPeriodicTable", number },
+        }),
+      );
+    },
+    PickedPart: ($, { part }) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || !canPick(model)) return $.model;
+      return $.set({ ...model, picked: part, failedToSubmit: false }).run(
+        SubmitAnswer.make({
+          sessionId: model.sessionId,
+          exerciseId: model.exercise.id,
+          answer: { _tag: "PlaceOnDiagram", part },
         }),
       );
     },
@@ -708,6 +722,8 @@ const GameStep = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) =>
       return TimelineStep(h, model, game);
     case "PlaceInPeriodicTable":
       return PlaceInPeriodicTableStep(h, model, game);
+    case "PlaceOnDiagram":
+      return PlaceOnDiagramStep(h, model, game);
   }
 };
 
@@ -722,6 +738,7 @@ const resendHints: Record<Exercise["game"]["_tag"], string> = {
   PickOnMap: resendAfterValidating,
   PlaceOnTimeline: resendAfterValidating,
   PlaceInPeriodicTable: resendAfterValidating,
+  PlaceOnDiagram: resendAfterValidating,
 };
 
 const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {
@@ -865,6 +882,34 @@ const PlaceInPeriodicTableStep = (
     ),
     FeedbackFooter(h, model, (face) =>
       face._tag === "PeriodicTable" ? `${placeLabel(face.number)}, en vert dans le tableau` : "",
+    ),
+  );
+};
+
+const PlaceOnDiagramStep = (
+  h: Html.H<typeof SessionMessage.Type>,
+  model: PlayingModel,
+  game: Extract<Exercise["game"], { _tag: "PlaceOnDiagram" }>,
+) => {
+  const solution = model.answered?.feedback.solution;
+  const result =
+    solution?._tag === "PlaceOnDiagram" && model.picked !== null
+      ? { solution: solution.part, picked: model.picked }
+      : null;
+  return h.div.class("step").children(
+    h.div.class("step-body").children(
+      StepTitle(h, model),
+      h.div.class("prompt").children(FaceView(h, game.prompt, { alt: "" })),
+      PlaceOnDiagram(h, {
+        key: model.exercise.id,
+        props: { diagram: game.diagram, locked: !canPick(model), result },
+        onEmit: { Picked: ({ part }) => SessionMessage.PickedPart({ part }) },
+      }),
+    ),
+    FeedbackFooter(h, model, (face) =>
+      face._tag === "Diagram"
+        ? `${diagramPart(face.diagram, face.part)?.label ?? ""}, en vert sur le schéma`
+        : "",
     ),
   );
 };

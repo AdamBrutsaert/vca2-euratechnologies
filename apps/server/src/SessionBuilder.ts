@@ -317,6 +317,8 @@ const planExercise = Effect.fn("planExercise")(function* (
       return planPlaceOnTimeline(course, tuning, candidates, slot, template, exercise);
     case "PlaceInPeriodicTable":
       return planPlaceInPeriodicTable(slot, template, exercise);
+    case "PlaceOnDiagram":
+      return planPlaceOnDiagram(slot, template, exercise);
   }
 });
 
@@ -461,6 +463,25 @@ const planPlaceInPeriodicTable = (
   conceptId,
   correctAnswer: template.answer,
   solution: { _tag: "PlaceInPeriodicTable", number: template.answer.number },
+});
+
+const planPlaceOnDiagram = (
+  { conceptId }: Slot,
+  template: Template<"PlaceOnDiagram">,
+  exercise: ExerciseBase,
+): PlannedExercise => ({
+  exercise: {
+    ...exercise,
+    game: {
+      _tag: "PlaceOnDiagram",
+      instruction: template.instruction,
+      prompt: template.prompt,
+      diagram: template.answer.diagram,
+    },
+  },
+  conceptId,
+  correctAnswer: template.answer,
+  solution: { _tag: "PlaceOnDiagram", part: template.answer.part },
 });
 
 /**
