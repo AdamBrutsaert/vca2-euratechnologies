@@ -33,6 +33,11 @@ export const Introduction = Schema.Struct({
   fact: Face,
   /** What the Fact belongs to, e.g. the country's name. */
   subject: Face,
+  /**
+   * A small picture beside the subject that helps place it, e.g. the country's
+   * flag beside its capital. Absent when the Fact is that picture already.
+   */
+  context: Schema.optionalKey(Face),
 });
 export type Introduction = typeof Introduction.Type;
 

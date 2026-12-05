@@ -60,6 +60,7 @@ test("flag and capital Concepts are introduced in Course order, each with its ow
     heading: "Nouvelle capitale",
     fact: { _tag: "Text", text: "Madrid" },
     subject: { _tag: "Text", text: "Espagne" },
+    context: { _tag: "Flag", countryCode: "ES" },
   });
   const capitalTurn = turns.find(({ exercise }) => conceptOf(exercise) === "ES/capital")!;
   expect(capitalTurn.answered.feedback.masteryChanges).toEqual([

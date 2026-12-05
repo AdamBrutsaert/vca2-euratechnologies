@@ -19,6 +19,8 @@ import { HttpApiClient } from "effect/http-api";
 import { FaceView, languageList } from "../components/FaceView.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
+import { IntroductionCard } from "./IntroductionCard.ts";
+import { MuteToggle, PlaySound, playSound } from "../sound.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
 import { AnswerInput, TypeAnswer } from "./TypeAnswer.ts";
@@ -54,6 +56,7 @@ export const SessionProps = Schema.Struct({
   learnerId: Schema.String,
   courseId: Schema.String,
   kind: SessionKind,
+  muted: Schema.Boolean,
 });
 
 export const SessionMessage = UiSchema.TaggedEnum({
@@ -71,11 +74,13 @@ export const SessionMessage = UiSchema.TaggedEnum({
   LostSession: {},
   ClickedContinue: {},
   ClickedLeave: {},
+  ClickedMute: {},
 });
 
 export const SessionEvents = UiSchema.TaggedEnum({
   Finished: { summary: SessionSummary },
   RequestedLeave: {},
+  ToggledMute: {},
 });
 
 export class StartSession extends Command.Service<StartSession>()("session/StartSession", {
@@ -162,7 +167,14 @@ export const SessionNoDeps = Html.component({
   message: SessionMessage,
   events: SessionEvents,
 }).make({
-  init: ($) => $.set(SessionModel.cases.Starting.make({})).run(StartSession.make($.props)),
+  init: ($) =>
+    $.set(SessionModel.cases.Starting.make({})).run(
+      StartSession.make({
+        learnerId: $.props.learnerId,
+        courseId: $.props.courseId,
+        kind: $.props.kind,
+      }),
+    ),
   update: {
     SucceededStartSession: ($, { started }) => {
       const model = SessionModel.cases.Playing.make({
@@ -180,7 +192,13 @@ export const SessionNoDeps = Html.component({
     },
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
     ClickedRetryStart: ($) =>
-      $.set(SessionModel.cases.Starting.make({})).run(StartSession.make($.props)),
+      $.set(SessionModel.cases.Starting.make({})).run(
+        StartSession.make({
+          learnerId: $.props.learnerId,
+          courseId: $.props.courseId,
+          kind: $.props.kind,
+        }),
+      ),
     ClickedContinueIntroduction: ($) => {
       const model = playing($.model, (model) => ({
         ...model,
@@ -249,11 +267,18 @@ export const SessionNoDeps = Html.component({
     SucceededSubmitAnswer: ($, { answered }) =>
       $.set(
         playing($.model, (model) => ({ ...model, answered, progress: answered.next.progress })),
-      ).run(HtmlCommand.focus(ContinueButton, () => Component.noop)),
+      ).run(
+        HtmlCommand.focus(ContinueButton, () => Component.noop),
+        ...playSound($.props.muted, answered.feedback.verdict === "correct" ? "right" : "wrong"),
+      ),
     LostSession: ($) =>
       // Stays on screen, so the notice lands in a live region that is already there.
       $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
-        StartSession.make($.props),
+        StartSession.make({
+          learnerId: $.props.learnerId,
+          courseId: $.props.courseId,
+          kind: $.props.kind,
+        }),
       ),
     FailedSubmitAnswer: ($) =>
       $.set(playing($.model, (model) => ({ ...model, picked: null, failedToSubmit: true }))),
@@ -278,6 +303,7 @@ export const SessionNoDeps = Html.component({
       return $.set(upcoming).run(focusStepOf(upcoming));
     },
     ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
+    ClickedMute: ($) => $.emit(SessionEvents.ToggledMute()),
   },
   subscriptions: ({ model }) => [
     model._tag === "Playing" &&
@@ -333,6 +359,7 @@ export const SessionNoDeps = Html.component({
                 .on("click", SessionMessage.ClickedLeave())
                 .children(Icon(h, "cross")),
               ProgressBar(h, model.progress),
+              MuteToggle(h, h.props.muted, SessionMessage.ClickedMute()),
             ),
           // Rendered before it has text, so screen readers announce what lands in it.
           h.div
@@ -343,7 +370,15 @@ export const SessionNoDeps = Html.component({
                 h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
             ),
           introduction !== undefined
-            ? IntroductionCard(h, introduction)
+            ? IntroductionCard(h, {
+                introduction,
+                heading: h.h1
+                  .ref(StepHeading)
+                  .class("step-heading")
+                  .attr("tabindex", "-1")
+                  .children(introduction.heading),
+                onContinue: SessionMessage.ClickedContinueIntroduction(),
+              })
             : model.exercise.game._tag === "TypeAnswer"
               ? TypeAnswer(h, {
                   exerciseId: model.exercise.id,
@@ -373,7 +408,7 @@ export const SessionNoDeps = Html.component({
 });
 
 export const Session = SessionNoDeps.pipe(
-  Component.provide([StartSession.layer, SubmitAnswer.layer]),
+  Component.provide([StartSession.layer, SubmitAnswer.layer, PlaySound.layer]),
 );
 
 const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => {
@@ -395,33 +430,6 @@ const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => 
         ),
   });
 };
-
-const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: Introduction) =>
-  h.div.class("step").children(
-    h.div.class("step-body").children(
-      h.h1
-        .ref(StepHeading)
-        .class("step-heading")
-        .attr("tabindex", "-1")
-        .children(introduction.heading),
-      h.figure.class("introduction").children(
-        // The caption names the country, so the image adds nothing to read out.
-        FaceView(h, introduction.fact, { alt: "" }),
-        h.figcaption
-          .class("introduction-subject")
-          .children(FaceView(h, introduction.subject, { alt: "" })),
-      ),
-    ),
-    h.div
-      .class("step-footer")
-      .children(
-        h.button
-          .class("button button-primary")
-          .attr("type", "button")
-          .on("click", SessionMessage.ClickedContinueIntroduction())
-          .children("Continuer"),
-      ),
-  );
 
 /**
  * Names a flag or map option by its number: its country would give the

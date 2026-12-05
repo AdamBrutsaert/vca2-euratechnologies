@@ -9,9 +9,14 @@ import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { browserTimeZone } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
+import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
 
-export const AppProps = Schema.Struct({ learnerId: Schema.String });
+export const AppProps = Schema.Struct({
+  learnerId: Schema.String,
+  /** Whether sounds were muted on this device when the app opened. */
+  muted: Schema.Boolean,
+});
 
 /** The Course list as the Courses screen knows it. */
 const CoursesState = Schema.TaggedUnion({
@@ -40,6 +45,7 @@ export const AppModel = Schema.Struct({
   courseProgress: CourseProgressState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
+  muted: Schema.Boolean,
 });
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -56,6 +62,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   FinishedSession: { summary: SessionSummary },
   RequestedLeaveSession: {},
   ClickedBackHome: {},
+  ToggledMute: {},
 });
 
 export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
@@ -120,6 +127,7 @@ export const AppNoDeps = Html.component({
       sessionKind: "Regular" as const,
       courseProgress: loading,
       summary: null,
+      muted: $.props.muted,
     }).run(LoadCourses.make({})),
   update: {
     SucceededLoadCourses: ($, { courses }) =>
@@ -167,7 +175,10 @@ export const AppNoDeps = Html.component({
         summary: () => summary,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
-      }).run(focusTitle),
+      }).run(
+        focusTitle,
+        ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
+      ),
     // The answers given so far moved Mastery, so the progress shown is stale.
     RequestedLeaveSession: ($) => {
       const { course } = $.model;
@@ -178,12 +189,19 @@ export const AppNoDeps = Html.component({
       );
     },
     ClickedBackHome: ($) => $.evolve({ screen: () => "home" as const }).run(focusTitle),
+    ToggledMute: ($) => {
+      const muted = !$.model.muted;
+      return $.evolve({ muted: () => muted }).run(SaveMuted.make({ muted }));
+    },
   },
   view: (h, model) =>
     h.main.class("shell").children(
       model.screen === "courses" &&
         h.div.class("screen screen-page").children(
           h.div.class("page-body").children(
+            h.div
+              .class("page-toolbar")
+              .children(MuteToggle(h, model.muted, AppMessage.ToggledMute())),
             h.div.class("page-intro").children(
               h.h1
                 .ref(ScreenTitle)
@@ -223,12 +241,17 @@ export const AppNoDeps = Html.component({
         model.course !== null &&
         h.div.class("screen screen-page").children(
           h.div.class("page-body").children(
+            h.div
+              .class("page-toolbar")
+              .children(
+                h.button
+                  .class("back-link")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedAllCourses())
+                  .children(Icon(h, "arrow-left"), "Tous les cours"),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
             h.div.class("page-intro").children(
-              h.button
-                .class("back-link")
-                .attr("type", "button")
-                .on("click", AppMessage.ClickedAllCourses())
-                .children(Icon(h, "arrow-left"), "Tous les cours"),
               h.h1
                 .ref(ScreenTitle)
                 .class("title")
@@ -282,8 +305,10 @@ export const AppNoDeps = Html.component({
             learnerId: h.props.learnerId,
             courseId: model.course.courseId,
             kind: model.sessionKind,
+            muted: model.muted,
           },
           onEmit: {
+            ToggledMute: () => AppMessage.ToggledMute(),
             Finished: ({ summary }) => AppMessage.FinishedSession({ summary }),
             RequestedLeave: () => AppMessage.RequestedLeaveSession(),
           },
@@ -312,4 +337,11 @@ export const AppNoDeps = Html.component({
     ),
 });
 
-export const App = AppNoDeps.pipe(Component.provide([LoadCourses.layer, LoadCourseProgress.layer]));
+export const App = AppNoDeps.pipe(
+  Component.provide([
+    LoadCourses.layer,
+    LoadCourseProgress.layer,
+    PlaySound.layer,
+    SaveMuted.layer,
+  ]),
+);
