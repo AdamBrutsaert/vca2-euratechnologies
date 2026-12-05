@@ -11,3 +11,7 @@ A **Session** is not tied to one **Lesson**. Each **Session** is built from the 
 
 - There is no "pick a Lesson" screen. A Learner cannot choose to drill one region.
 - Building a Session needs the Learner's whole **Mastery** state, so the Session builder depends on stored progress from day one.
+
+## Amendment: Weak spots Sessions
+
+A **Weak spots Session** is also built from the **Learner**'s state, not from a **Lesson**, so this decision still holds. Its mix is different: only **In progress** Concepts, picked by recent mistakes and low **Mastery**, with no **Unseen** Concepts and no **Reviews**. It introduces nothing.

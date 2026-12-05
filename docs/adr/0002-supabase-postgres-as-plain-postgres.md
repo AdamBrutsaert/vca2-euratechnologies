@@ -11,3 +11,4 @@ Each **Learner**'s **Mastery** per **Concept** is stored in a Postgres database 
 
 - If accounts are added later, Supabase Auth is an option but not a given. Adopting it would be a new decision.
 - Tests use the in-memory progress store. Only a dedicated test for the Postgres store needs a real database.
+- Live **Sessions** are stored in the same database since production moved to a Cloudflare Worker (ADR 0003).

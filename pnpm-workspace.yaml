@@ -7,6 +7,7 @@ catalogMode: prefer
 
 catalog:
   "@effect/platform-node": ^4.2.0
+  "@effect/sql-pg": 4.2.0
   "@effect/ui": https://pkg.pr.new/Effect-TS/ui/@effect/ui@main
   "@effect/ui-kit": https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@main
   "@types/node": ^26
@@ -14,6 +15,7 @@ catalog:
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@0.3.3
   vite-plus: 0.3.3
+  wrangler: ^4.171.0
 overrides:
   vite@*: "catalog:"
 peerDependencyRules:
@@ -21,3 +23,6 @@ peerDependencyRules:
     - vite
   allowedVersions:
     vite: "*"
+allowBuilds:
+  esbuild: true
+  workerd: true

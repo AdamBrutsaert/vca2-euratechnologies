@@ -7,5 +7,299 @@ export const HealthGroup = HttpApiGroup.make("health").add(
   HttpApiEndpoint.get("check", "/health", { success: HealthStatus }),
 );
 
+// ---------------------------------------------------------------------------
+// Sessions
+// ---------------------------------------------------------------------------
+
+/**
+ * Something the web app shows the Learner: a piece of text, a flag, a country
+ * highlighted on a map, or every official language of a country.
+ */
+export const Face = Schema.TaggedUnion({
+  Text: { text: Schema.String },
+  Flag: { countryCode: Schema.String },
+  Map: { countryCode: Schema.String },
+  /** A country's official languages, as French names in lower case, the main one first. */
+  Languages: { names: Schema.Array(Schema.String) },
+});
+export type Face = typeof Face.Type;
+
+/** The card that presents a new Concept right before its first Exercise. */
+export const Introduction = Schema.Struct({
+  conceptId: Schema.String,
+  /** Names what kind of Fact is being taught, e.g. "Nouveau drapeau". */
+  heading: Schema.String,
+  /** The Fact itself, e.g. the flag. */
+  fact: Face,
+  /** What the Fact belongs to, e.g. the country's name. */
+  subject: Face,
+});
+export type Introduction = typeof Introduction.Type;
+
+export const Option = Schema.Struct({ id: Schema.String, face: Face });
+export type Option = typeof Option.Type;
+
+/** The Game an Exercise uses, with its Game-specific data. */
+export const Game = Schema.TaggedUnion({
+  MultipleChoice: {
+    /** What the Learner is asked to do, e.g. "À quel pays appartient ce drapeau ?". */
+    instruction: Schema.String,
+    prompt: Face,
+    options: Schema.Array(Option),
+  },
+  MatchPairs: {
+    /** What the Learner is asked to do, e.g. "Associe chaque drapeau à son pays". */
+    instruction: Schema.String,
+    /** The prompt side of each pair, e.g. the flags. */
+    left: Schema.Array(Option),
+    /** The answer side of each pair, e.g. the country names, in another order. */
+    right: Schema.Array(Option),
+    /** The correct pairing, so the client can lock pairs in or flag them instantly. */
+    pairs: Schema.Array(Schema.Struct({ left: Schema.String, right: Schema.String })),
+  },
+  /** A Recall Game: the Learner types the answer, a country or capital name. */
+  TypeAnswer: {
+    /** What the Learner is asked to do, e.g. "Quelle est la capitale de ce pays ?". */
+    instruction: Schema.String,
+    prompt: Face,
+  },
+  /**
+   * A Recall Game: the Learner taps the country named in the prompt on the
+   * world map, which comes from the Course package.
+   */
+  PickOnMap: {
+    /** What the Learner is asked to do, e.g. "Où se trouve ce pays ?". */
+    instruction: Schema.String,
+    prompt: Face,
+  },
+});
+export type Game = typeof Game.Type;
+
+export const Exercise = Schema.Struct({
+  id: Schema.String,
+  /** Whether the Exercise is a Review: it asks about a Concept the Learner has Mastered. */
+  review: Schema.Boolean,
+  /** Shown, in order, before the Exercise itself. */
+  introductions: Schema.Array(Introduction),
+  game: Game,
+});
+export type Exercise = typeof Exercise.Type;
+
+/** One pairing tried in match pairs: the item tapped first (the prompt side), then the one tapped second. */
+export const PairingAttempt = Schema.Struct({ first: Schema.String, second: Schema.String });
+export type PairingAttempt = typeof PairingAttempt.Type;
+
+/** What the Learner did, shaped by the Game. */
+export const Answer = Schema.TaggedUnion({
+  MultipleChoice: { optionId: Schema.String },
+  /** Every pairing tried, in order. */
+  MatchPairs: { attempts: Schema.Array(PairingAttempt) },
+  TypeAnswer: { text: Schema.String },
+  /** The ISO code of the country tapped on the map. */
+  PickOnMap: { countryCode: Schema.String },
+});
+export type Answer = typeof Answer.Type;
+
+export const Verdict = Schema.Literals(["correct", "wrong"]);
+export type Verdict = typeof Verdict.Type;
+
+/** Where a Concept the Learner has had an Introduction to stands. */
+export const ConceptStatus = Schema.Literals(["InProgress", "Mastered"]);
+export type ConceptStatus = typeof ConceptStatus.Type;
+
+/** How an answer moved the Mastery of one Concept. */
+export const MasteryChange = Schema.Struct({
+  conceptId: Schema.String,
+  /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
+  name: Schema.String,
+  previous: Schema.Int,
+  mastery: Schema.Int,
+  /** The Concept's new status, when the answer changed it; null otherwise. */
+  became: Schema.NullOr(ConceptStatus),
+});
+export type MasteryChange = typeof MasteryChange.Type;
+
+export const Feedback = Schema.Struct({
+  verdict: Verdict,
+  /** The correct answer, as the Learner should read it. In match pairs, the answer side of the Exercise's main Concept: the pairing itself is in `solution`. */
+  correctAnswer: Face,
+  /** The correct answer, shaped like the Learner's answer. */
+  solution: Answer,
+  /**
+   * Set when a typed answer was accepted despite a typo: the name the Learner
+   * meant, spelled right.
+   */
+  watchSpelling: Schema.optionalKey(Schema.String),
+  /** One entry per Concept the answer scored. */
+  masteryChanges: Schema.Array(MasteryChange),
+});
+export type Feedback = typeof Feedback.Type;
+
+/** How far through the Session the Learner is. */
+export const Progress = Schema.Struct({
+  answered: Schema.Int,
+  remaining: Schema.Int,
+});
+export type Progress = typeof Progress.Type;
+
+/**
+ * The Learner's IANA time zone, e.g. "Europe/Paris", which decides their local
+ * day. The server falls back to UTC when it is missing or unknown.
+ */
+export const TimeZone = Schema.String;
+
+/**
+ * What a Session is built from: `Regular` introduces, practises and reviews;
+ * `WeakSpots` practises only In progress Concepts, the weakest first.
+ */
+export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
+export type SessionKind = typeof SessionKind.Type;
+
+export const StartSessionRequest = Schema.Struct({
+  learnerId: Schema.String,
+  /** `Regular` when missing. */
+  kind: Schema.optionalKey(SessionKind),
+  timeZone: Schema.optionalKey(TimeZone),
+});
+
+export const StartedSession = Schema.Struct({
+  sessionId: Schema.String,
+  exercise: Exercise,
+  progress: Progress,
+});
+export type StartedSession = typeof StartedSession.Type;
+
+export const AnswerRequest = Schema.Struct({
+  exerciseId: Schema.String,
+  answer: Answer,
+  timeZone: Schema.optionalKey(TimeZone),
+});
+export type AnswerRequest = typeof AnswerRequest.Type;
+
+/** How many Concepts of a group are Mastered, In progress and Unseen. */
+export const ConceptCounts = Schema.Struct({
+  mastered: Schema.Int,
+  inProgress: Schema.Int,
+  unseen: Schema.Int,
+});
+export type ConceptCounts = typeof ConceptCounts.Type;
+
+export const LessonProgress = Schema.Struct({
+  ...ConceptCounts.fields,
+  lessonId: Schema.String,
+  title: Schema.String,
+});
+export type LessonProgress = typeof LessonProgress.Type;
+
+/** How the Learner is doing on their Daily goal today, and their Streak. */
+export const DailyGoal = Schema.Struct({
+  /** Sessions finished today, on the Learner's local calendar; may go past the goal. */
+  finishedToday: Schema.Int,
+  /** Sessions to finish each day. */
+  goal: Schema.Int,
+  /** Consecutive days, up to today, on which the goal was met; today counts once met. */
+  streak: Schema.Int,
+});
+export type DailyGoal = typeof DailyGoal.Type;
+
+/** Where a Learner stands in the whole Course, and in each Lesson, and on their Daily goal. */
+export const CourseProgress = Schema.Struct({
+  ...ConceptCounts.fields,
+  /** In Course order. */
+  lessons: Schema.Array(LessonProgress),
+  dailyGoal: DailyGoal,
+});
+export type CourseProgress = typeof CourseProgress.Type;
+
+/** A Concept as the Learner reads it. */
+export const ConceptName = Schema.Struct({
+  conceptId: Schema.String,
+  /** E.g. "France (drapeau)". */
+  name: Schema.String,
+});
+export type ConceptName = typeof ConceptName.Type;
+
+/** How the Session went, shown when it ends. */
+export const SessionSummary = Schema.Struct({
+  /** Exercises answered right the first time they were asked; Retries don't count. */
+  firstTry: Schema.Struct({
+    correct: Schema.Int,
+    total: Schema.Int,
+    /** `correct` out of `total`, as a whole percentage. */
+    accuracy: Schema.Int,
+  }),
+  /** The Concepts given an Introduction in this Session, in the order they were shown. */
+  introduced: Schema.Array(ConceptName),
+  /** The Concepts that were not Mastered when the Session started and are now. */
+  newlyMastered: Schema.Array(ConceptName),
+  /** Course progress and the Daily goal, this Session included. */
+  courseProgress: CourseProgress,
+  /** Whether finishing this Session is what met today's Daily goal. */
+  dailyGoalJustMet: Schema.Boolean,
+});
+export type SessionSummary = typeof SessionSummary.Type;
+
+/** What comes after an answer: another Exercise, or the end of the Session. */
+export const Next = Schema.TaggedUnion({
+  NextExercise: { exercise: Exercise, progress: Progress },
+  Finished: { progress: Progress, summary: SessionSummary },
+});
+export type Next = typeof Next.Type;
+
+export const AnsweredExercise = Schema.Struct({
+  feedback: Feedback,
+  next: Next,
+});
+export type AnsweredExercise = typeof AnsweredExercise.Type;
+
+export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()(
+  "SessionNotFound",
+  { sessionId: Schema.String },
+  { httpApiStatus: 404 },
+) {}
+
+export class ExerciseNotCurrent extends Schema.TaggedError<ExerciseNotCurrent>()(
+  "ExerciseNotCurrent",
+  { exerciseId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
+/** A Weak spots Session was asked for, but the Learner has no In progress Concept. */
+export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
+  "NothingInProgress",
+  { learnerId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
+export const SessionsGroup = HttpApiGroup.make("sessions")
+  .add(
+    HttpApiEndpoint.post("start", "/", {
+      payload: StartSessionRequest,
+      success: StartedSession,
+      error: NothingInProgress,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("answer", "/:sessionId/answers", {
+      params: { sessionId: Schema.String },
+      payload: AnswerRequest,
+      success: AnsweredExercise,
+      error: [SessionNotFound, ExerciseNotCurrent],
+    }),
+  )
+  .prefix("/sessions");
+
+export const ProgressGroup = HttpApiGroup.make("progress").add(
+  HttpApiEndpoint.get("course", "/learners/:learnerId/progress", {
+    params: { learnerId: Schema.String },
+    query: { timeZone: Schema.optionalKey(TimeZone) },
+    success: CourseProgress,
+  }),
+);
+
 // Single source of truth: the server implements it, the web app derives a client from it.
-export const Api = HttpApi.make("api").add(HealthGroup).prefix("/api");
+export const Api = HttpApi.make("api")
+  .add(HealthGroup)
+  .add(SessionsGroup)
+  .add(ProgressGroup)
+  .prefix("/api");

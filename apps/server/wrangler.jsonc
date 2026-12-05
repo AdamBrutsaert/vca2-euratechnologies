@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The production Worker (ADR 0003): Cloudflare serves the web app's files,
+  // and runs the Worker for /api.
+  "name": "vca2-euratechnologies",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  // For `wrangler dev`, set CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+  // to a local Postgres URL.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "8a377f80bb4a43b3979831ffb2d37f07" }],
+  "observability": { "enabled": true },
+}

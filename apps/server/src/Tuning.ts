@@ -1,0 +1,62 @@
+import { Context, Duration } from "effect";
+
+/**
+ * Every number that tunes how Sessions feel, in one place. They are first
+ * guesses, meant to be adjusted after playing.
+ */
+export interface TuningShape {
+  /** Exercises in a Session, before Retries. */
+  readonly sessionLength: number;
+  /** Most Unseen Concepts introduced in one Session. */
+  readonly newConceptsPerSession: number;
+  /** Mastery at which a Concept counts as Mastered. */
+  readonly masteryThreshold: number;
+  /**
+   * Most planned Exercises one Concept takes part in per Session, match pairs
+   * included. Kept below `masteryThreshold`, so no Concept goes from Unseen to
+   * Mastered in a single Session.
+   */
+  readonly exercisesPerConcept: number;
+  /** New Concepts are introduced only while fewer than this are In progress. */
+  readonly inProgressCap: number;
+  /** Mastery from which Recall Games may be used for a Concept. */
+  readonly recallUnlockMastery: number;
+  /** Reviews of Mastered Concepts per Session, when there are any. */
+  readonly reviewsPerSession: { readonly min: number; readonly max: number };
+  /** Share of practice Exercises played as match pairs, when enough introduced Concepts can be paired. */
+  readonly matchPairsShare: number;
+  /** Fewest and most Concepts paired in one match pairs Exercise. */
+  readonly matchPairsSize: { readonly min: number; readonly max: number };
+  /** Options in a multiple choice Exercise, the right one included. */
+  readonly optionCount: number;
+  /** Typed names from this many letters (once normalized) forgive one typo. */
+  readonly typoMinLength: number;
+  /** In a Weak spots Session, how much a Concept just answered wrong outranks one never answered wrong, counted in Mastery. */
+  readonly weakSpotsRecencyWeight: number;
+  /** In a Weak spots Session, how long a wrong answer keeps weighing, fading out over that time. */
+  readonly weakSpotsRecencyWindow: Duration.Duration;
+  /** Sessions a Learner must finish in one local day to meet their Daily goal. */
+  readonly dailyGoal: number;
+}
+
+export const defaultTuning: TuningShape = {
+  sessionLength: 10,
+  newConceptsPerSession: 3,
+  masteryThreshold: 5,
+  exercisesPerConcept: 4,
+  inProgressCap: 6,
+  recallUnlockMastery: 2,
+  reviewsPerSession: { min: 1, max: 2 },
+  matchPairsShare: 0.25,
+  matchPairsSize: { min: 4, max: 5 },
+  optionCount: 4,
+  typoMinLength: 5,
+  weakSpotsRecencyWeight: 3,
+  weakSpotsRecencyWindow: Duration.days(7),
+  dailyGoal: 2,
+};
+
+/** Defaults to {@link defaultTuning}; provide another value to override it. */
+export const Tuning = Context.Reference<TuningShape>("server/Tuning", {
+  defaultValue: () => defaultTuning,
+});
