@@ -41,7 +41,7 @@ For a live demo, `vp run seed-demo` (dev only) runs the pending migrations, then
 
 - the Daily goal met on each of the past 12 local days, none finished today, so Home shows Streak 12 and "0/2";
 - every Fact of the Course's first 4 countries Mastered;
-- 8 In progress Concepts from the next 4 countries: three answered wrong in the last few hours (they lead a Weak spots Session), two at low Mastery never answered wrong, and two whose mistakes are older than the recency window.
+- 8 In progress Concepts from the next 4 countries: three answered wrong in the last few hours (they lead a Weak spots Session), three never answered wrong (two of them at low Mastery), and two whose mistakes are older than the recency window.
 
 It writes the same tables the server uses; the app has no demo code path. Re-running it replaces the demo Learner's progress, with times counted from now. Days are counted in the machine's time zone: set `DEMO_TIME_ZONE` (e.g. `Europe/Paris`) when the demo browser is in another one. `DEMO_LEARNER_ID` picks another Learner ID.
 
