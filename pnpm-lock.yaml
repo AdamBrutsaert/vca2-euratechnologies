@@ -186,6 +186,9 @@ catalogs:
     '@effect/platform-node':
       specifier: ^4.2.0
       version: 4.2.0
+    '@effect/sql-pg':
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/ui':
       specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main
       version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main
@@ -227,6 +230,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.2.0(effect@4.2.0)
       '@vca2/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -338,6 +344,11 @@ packages:
     peerDependencies:
       effect: ^4.2.0
       redis: '>=5.1.0 <7.0.0'
+
+  '@effect/sql-pg@4.2.0':
+    resolution: {integrity: sha512-NDVY4mmoD3xU2QYH7lfafWYPRkAKwsIJWjEY1bEl0FybMqrjDBs+/P2jxbSpH9yoPu7Luq8/E9b+4sAefelTzQ==}
+    peerDependencies:
+      effect: ^4.2.0
 
   '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@main':
     resolution: {integrity: sha512-Kl8+x6zhnYh47dsz+74TpyFOIloYq073ssR+9yjTv8ZBW38c8VoyrxluT8YSejRK8Rb08HkDNsIum4HqFfqxSQ==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@main}
@@ -1520,6 +1531,10 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  '@effect/sql-pg@4.2.0(effect@4.2.0)':
+    dependencies:
+      effect: 4.2.0
 
   '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@main(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.2.0))(effect@4.2.0)':
     dependencies:
