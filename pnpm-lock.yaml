@@ -221,6 +221,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@vca2/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       effect:
         specifier: 'catalog:'
         version: 4.2.0
@@ -243,6 +246,25 @@ importers:
       '@effect/ui':
         specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main
         version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@main(effect@4.2.0)
+      '@vca2/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.0
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@0.3.3(@types/node@26.6.11)(typescript@7.0.2)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 0.3.3(@types/node@26.6.11)(typescript@7.0.2)
+
+  packages/contracts:
+    dependencies:
       effect:
         specifier: 'catalog:'
         version: 4.2.0
