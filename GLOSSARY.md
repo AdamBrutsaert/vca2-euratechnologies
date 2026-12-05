@@ -59,7 +59,7 @@ _Avoid_: Tutorial, lesson card, explanation
 ### Progress
 
 **Mastery**:
-A **Learner**'s score on one **Concept**. A correct answer raises it and a wrong one lowers it.
+A **Learner**'s score on one **Concept**. A correct answer raises it and a wrong one lowers it, between zero and the score at which the Concept is **Mastered**, so a wrong answer on a Mastered Concept always drops it back.
 _Avoid_: XP, points, strength
 
 **Unseen**:
