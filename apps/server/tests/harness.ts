@@ -8,13 +8,15 @@ import {
   type SessionKind,
 } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
-import { Duration, Effect, Layer, Random } from "effect";
+import { Context, Duration, Effect, Layer, Option, Random, Ref } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
+import { AccountStore } from "../src/AccountStore.ts";
 import { AchievementsLive, CoursesLive, ProgressLive, SessionsLive } from "../src/app.ts";
 import { AchievementStore } from "../src/AchievementStore.ts";
 import { type Course, Courses } from "../src/Course.ts";
+import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
 import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
@@ -168,6 +170,32 @@ export interface Scenario {
   readonly courses?: ReadonlyArray<Course>;
 }
 
+/** The Account the fake {@link CurrentAccount} says every request is signed in to; none at first. */
+class SignedIn extends Context.Service<SignedIn, Ref.Ref<Option.Option<string>>>()(
+  "tests/SignedIn",
+) {
+  static readonly layer = Layer.effect(SignedIn, Ref.make(Option.none<string>()));
+}
+
+/** The fake current Account: whatever the scenario last signed in to, whatever the request. */
+const CurrentAccountFake = Layer.effect(
+  CurrentAccount,
+  Effect.gen(function* () {
+    const signedIn = yield* SignedIn;
+    return CurrentAccount.of({ accountId: Ref.get(signedIn) });
+  }),
+);
+
+/** From now on, every request of the scenario is signed in to this Account (Better Auth's user ID). */
+export const signInAs = Effect.fn("signInAs")(function* (accountId: string) {
+  yield* Ref.set(yield* SignedIn, Option.some(accountId));
+});
+
+/** From now on, every request of the scenario is anonymous. */
+export const signOut = Effect.gen(function* () {
+  yield* Ref.set(yield* SignedIn, Option.none());
+});
+
 /**
  * Match pairs is off unless a scenario turns it on, so Sessions stay made of
  * Exercises about one Concept for the tests that read them one at a time.
@@ -179,9 +207,10 @@ const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
  * achievements API, with a catalogue holding the fixture Course, in-memory
  * Progress, Session, XP and Achievement stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
+ * Requests are anonymous until the program calls {@link signInAs}.
  */
 export const runScenario = <A, E>(
-  program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
+  program: (client: Client) => Effect.Effect<A, E, ProgressStore | SignedIn>,
   scenario: Scenario = {},
 ): Promise<A> =>
   Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
@@ -193,6 +222,8 @@ export const runScenario = <A, E>(
         AchievementsLive,
         HttpServer.layerServices,
       ).pipe(
+        Layer.provide(CurrentLearner.layer),
+        Layer.provide(Layer.merge(CurrentAccountFake, AccountStore.layerMemory)),
         Layer.provideMerge(
           Layer.mergeAll(
             Courses.layer(scenario.courses ?? [fixtureCatalogueCourse]),
@@ -200,6 +231,7 @@ export const runScenario = <A, E>(
             SessionStore.layerMemory,
             XpStore.layerMemory,
             AchievementStore.layerMemory,
+            SignedIn.layer,
           ),
         ),
       ),
@@ -395,12 +427,16 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       const other = fixtureCountries.find((candidate) => candidate.code !== country)!;
       return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
     }
+    case "PlaceInPeriodicTable":
+      throw new Error("Flags & capitals has no periodic table");
     case "MatchPairs": {
       const items = Object.values(matchItems(exercise));
       const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));
       if (!correct) attempts.unshift({ first: items[0]!.prompt, second: items[1]!.answer });
       return { _tag: "MatchPairs", attempts };
     }
+    case "PlaceOnTimeline":
+      throw new Error("Flags & capitals has no timeline");
   }
 };
 

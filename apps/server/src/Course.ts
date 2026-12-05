@@ -34,6 +34,7 @@ interface TemplateBase<G extends Game["_tag"]> {
 type TextFace = Extract<Face, { readonly _tag: "Text" }>;
 type MapFace = Extract<Face, { readonly _tag: "Map" }>;
 type LanguagesFace = Extract<Face, { readonly _tag: "Languages" }>;
+type PeriodicTableFace = Extract<Face, { readonly _tag: "PeriodicTable" }>;
 
 /**
  * One way an Exercise can ask about a Concept: in which Game, and from which
@@ -52,7 +53,23 @@ export type ExerciseTemplate =
       /** No typo is forgiven, as in a date, where one digit off is another answer. */
       readonly exact?: boolean;
     })
-  | (TemplateBase<"PickOnMap"> & { readonly answer: MapFace });
+  | (TemplateBase<"PickOnMap"> & { readonly answer: MapFace })
+  | (TemplateBase<"PlaceOnTimeline"> & {
+      /** The date, shown beside the prompt when it is on another Exercise's timeline. */
+      readonly answer: Face;
+      /**
+       * When it happened, to place it among the other Concepts of the same
+       * key. Two Concepts whose years overlap are never on one timeline.
+       */
+      readonly years: Years;
+    })
+  | (TemplateBase<"PlaceInPeriodicTable"> & { readonly answer: PeriodicTableFace });
+
+/** A stretch of years, both included, such as a single year or a whole century. Negative is before Christ. */
+export interface Years {
+  readonly from: number;
+  readonly to: number;
+}
 
 /**
  * What the Session engine knows about a Course. Everything specific to a

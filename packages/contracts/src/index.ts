@@ -13,7 +13,8 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 
 /**
  * Something the web app shows the Learner: a piece of text, a flag, a country
- * highlighted on a map, or every official language of a country.
+ * highlighted on a map, every official language of a country, or an
+ * element's cell highlighted in the periodic table.
  */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
@@ -21,6 +22,8 @@ export const Face = Schema.TaggedUnion({
   Map: { countryCode: Schema.String },
   /** A country's official languages, as French names in lower case, the main one first. */
   Languages: { names: Schema.Array(Schema.String) },
+  /** The periodic table, which comes from the Course package, with one element's cell highlighted: its atomic number. */
+  PeriodicTable: { number: Schema.Int },
 });
 export type Face = typeof Face.Type;
 
@@ -43,6 +46,10 @@ export type Introduction = typeof Introduction.Type;
 
 export const Option = Schema.Struct({ id: Schema.String, face: Face });
 export type Option = typeof Option.Type;
+
+/** An event shown on a timeline, with its date. */
+export const TimelineEvent = Schema.Struct({ face: Face, date: Face });
+export type TimelineEvent = typeof TimelineEvent.Type;
 
 /** The Game an Exercise uses, with its Game-specific data. */
 export const Game = Schema.TaggedUnion({
@@ -77,6 +84,26 @@ export const Game = Schema.TaggedUnion({
     instruction: Schema.String,
     prompt: Face,
   },
+  /**
+   * A Recall Game: the Learner places the event named in the prompt, whose
+   * date is not shown, among other events shown with their dates.
+   */
+  PlaceOnTimeline: {
+    /** What the Learner is asked to do, e.g. "Place cet événement sur la frise". */
+    instruction: Schema.String,
+    prompt: Face,
+    /** The other events, oldest first. */
+    timeline: Schema.Array(TimelineEvent),
+  },
+  /**
+   * A Recall Game: the Learner taps the cell of the element named in the
+   * prompt in an empty periodic table, which comes from the Course package.
+   */
+  PlaceInPeriodicTable: {
+    /** What the Learner is asked to do, e.g. "Où se trouve cet élément dans le tableau périodique ?". */
+    instruction: Schema.String,
+    prompt: Face,
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -102,6 +129,10 @@ export const Answer = Schema.TaggedUnion({
   TypeAnswer: { text: Schema.String },
   /** The ISO code of the country tapped on the map. */
   PickOnMap: { countryCode: Schema.String },
+  /** How many of the timeline's events come before the prompt's: 0 places it first. */
+  PlaceOnTimeline: { position: Schema.Int },
+  /** The cell tapped in the periodic table: the atomic number of the element that belongs there. */
+  PlaceInPeriodicTable: { number: Schema.Int },
 });
 export type Answer = typeof Answer.Type;
 
@@ -161,6 +192,10 @@ export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
 export type SessionKind = typeof SessionKind.Type;
 
 export const StartSessionRequest = Schema.Struct({
+  /**
+   * The device's Learner ID. Whose progress is played is the signed-in
+   * Account's, if any (see {@link LearnerBelongsToAccount}); else this one's.
+   */
   learnerId: Schema.String,
   /** The Course to play: a Course ID from the Course list. */
   courseId: Schema.String,
@@ -332,12 +367,22 @@ export class LessonNotFound extends Schema.TaggedError<LessonNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+/**
+ * This Learner ID's progress belongs to an Account: it can only be reached by
+ * signing in to that Account. The device should make itself a new Learner ID.
+ */
+export class LearnerBelongsToAccount extends Schema.TaggedError<LearnerBelongsToAccount>()(
+  "LearnerBelongsToAccount",
+  { learnerId: Schema.String },
+  { httpApiStatus: 403 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
-      error: [CourseNotFound, LessonNotFound, NothingInProgress],
+      error: [CourseNotFound, LessonNotFound, NothingInProgress, LearnerBelongsToAccount],
     }),
   )
   .add(
@@ -351,11 +396,15 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   .prefix("/sessions");
 
 export const ProgressGroup = HttpApiGroup.make("progress").add(
+  /**
+   * `learnerId` is the device's Learner ID: when signed in, the progress read
+   * is the Account's, whichever device asks.
+   */
   HttpApiEndpoint.get("course", "/learners/:learnerId/courses/:courseId/progress", {
     params: { learnerId: Schema.String, courseId: Schema.String },
     query: { timeZone: Schema.optionalKey(TimeZone) },
     success: CourseProgress,
-    error: CourseNotFound,
+    error: [CourseNotFound, LearnerBelongsToAccount],
   }),
 );
 
@@ -378,10 +427,15 @@ export const CoursesGroup = HttpApiGroup.make("courses").add(
 );
 
 export const AchievementsGroup = HttpApiGroup.make("achievements").add(
-  /** Every Achievement of the catalogue, in catalogue order, with the Learner's state on each. */
+  /**
+   * Every Achievement of the catalogue, in catalogue order, with the Learner's
+   * state on each. `learnerId` is the device's Learner ID: when signed in, the
+   * Achievements read are the Account's, whichever device asks.
+   */
   HttpApiEndpoint.get("list", "/learners/:learnerId/achievements", {
     params: { learnerId: Schema.String },
     success: Schema.Array(AchievementState),
+    error: LearnerBelongsToAccount,
   }),
 );
 

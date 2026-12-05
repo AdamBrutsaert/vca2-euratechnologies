@@ -1,0 +1,105 @@
+import { type BetterAuthOptions, betterAuth } from "better-auth";
+import { memoryAdapter } from "better-auth/adapters/memory";
+import { Context, Effect, Layer, Option } from "effect";
+import { HttpRouter, type Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Pool } from "pg";
+import { CurrentAccount } from "./CurrentLearner.ts";
+
+// Accounts with Better Auth, inside the API, on the app's own Postgres
+// (ADR 0005). Better Auth serves its own routes under `/api/auth`; the app only
+// asks it who a request is signed in as.
+
+/** What the app needs from Better Auth. */
+export class Auth extends Context.Service<
+  Auth,
+  {
+    /** Answers a request to `/api/auth/*`: sign up, sign in, sign out, the session… */
+    readonly handler: (request: Request) => Promise<Response>;
+    /** The ID of the Account the request's cookies are signed in to, if any. */
+    readonly accountIdOf: (headers: Headers.Headers) => Effect.Effect<Option.Option<string>>;
+  }
+>()("server/Auth") {
+  /** Better Auth on the Postgres at `connectionString`; its pool closes with the layer. */
+  static readonly layerPostgres = (options: AuthOptions & { readonly connectionString: string }) =>
+    Layer.effect(
+      Auth,
+      Effect.map(
+        Effect.acquireRelease(
+          Effect.sync(() => new Pool({ connectionString: options.connectionString })),
+          (pool) => Effect.promise(() => pool.end()),
+        ),
+        (pool) => make(pool, options),
+      ),
+    );
+
+  /** Better Auth with its Accounts in memory: for local development without a database. */
+  static readonly layerMemory = (options: AuthOptions) =>
+    Layer.sync(Auth, () =>
+      make(memoryAdapter({ user: [], session: [], account: [], verification: [] }), options),
+    );
+}
+
+export interface AuthOptions {
+  /** Signs session cookies; at least 32 random characters in production. */
+  readonly secret: string;
+  /** Where the Learner opens the app, e.g. "https://curio.example". */
+  readonly baseURL: string;
+  /**
+   * Google's OAuth client, for "Continuer avec Google". Google sign-in is off
+   * unless both are set. Google calls back `<baseURL>/api/auth/callback/google`.
+   */
+  readonly google?: { readonly clientId: string; readonly clientSecret: string } | undefined;
+}
+
+const make = (database: BetterAuthOptions["database"], options: AuthOptions) => {
+  const auth = betterAuth({
+    database,
+    secret: options.secret,
+    baseURL: options.baseURL,
+    basePath: "/api/auth",
+    emailAndPassword: { enabled: true },
+    socialProviders:
+      options.google?.clientId && options.google.clientSecret ? { google: options.google } : {},
+    telemetry: { enabled: false },
+  });
+  return Auth.of({
+    handler: auth.handler,
+    accountIdOf: (headers) =>
+      Effect.map(
+        Effect.promise(() =>
+          auth.api.getSession({
+            headers: new globalThis.Headers(headers as Record<string, string>),
+          }),
+        ),
+        (session) => Option.fromNullishOr(session?.user.id),
+      ),
+  });
+};
+
+/** The current Account, as Better Auth reads it from the request's cookies. */
+export const CurrentAccountLive = Layer.effect(
+  CurrentAccount,
+  Effect.gen(function* () {
+    const auth = yield* Auth;
+    return CurrentAccount.of({
+      accountId: Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        return yield* auth.accountIdOf(request.headers);
+      }),
+    });
+  }),
+);
+
+/** Better Auth's routes, under `/api/auth`. */
+export const AuthRoutes = HttpRouter.use((router) =>
+  Effect.gen(function* () {
+    const auth = yield* Auth;
+    yield* router.add("*", "/api/auth/*", (request) =>
+      Effect.gen(function* () {
+        const web = yield* HttpServerRequest.toWeb(request);
+        const response = yield* Effect.promise(() => auth.handler(web));
+        return HttpServerResponse.fromWeb(response);
+      }).pipe(Effect.orDie),
+    );
+  }),
+);
