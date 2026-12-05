@@ -95,19 +95,26 @@ export const buildSession = Effect.fn("buildSession")(function* (
   });
   const slots: Array<Slot> = [];
   const practiced = [...inProgress];
+  // Exercises each Concept takes part in, so none goes past `exercisesPerConcept`.
+  const uses = new Map<string, number>();
+  const use = (id: string) => uses.set(id, (uses.get(id) ?? 0) + 1);
+  const canUse = (id: string) => (uses.get(id) ?? 0) < tuning.exercisesPerConcept;
   let previous: string | undefined;
   for (let index = 0; index < tuning.sessionLength - reviewCount; index++) {
-    const introduce = toIntroduce.length > 0 && (practiced.length === 0 || index % 2 === 0);
+    const practicable = practiced.filter(canUse);
+    const introduce = toIntroduce.length > 0 && (practicable.length === 0 || index % 2 === 0);
     let conceptId: string;
     if (introduce) {
       conceptId = toIntroduce.shift()!;
       practiced.push(conceptId);
     } else {
-      if (practiced.length === 0) break;
-      const others = practiced.filter((id) => id !== previous);
-      conceptId = yield* pickWeighted(others.length > 0 ? others : practiced, weight);
+      // A Session may come out shorter when its few Concepts have all been used up.
+      if (practicable.length === 0) break;
+      const others = practicable.filter((id) => id !== previous);
+      conceptId = yield* pickWeighted(others.length > 0 ? others : practicable, weight);
     }
     slots.push(slot(conceptId, introduce, false));
+    use(conceptId);
     previous = conceptId;
   }
 
@@ -122,6 +129,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
   for (const conceptId of yield* Random.shuffle(reviews)) {
     const at = yield* Random.nextIntBetween(0, slots.length);
     slots.splice(at, 0, slot(conceptId, false, true));
+    use(conceptId);
   }
 
   const lessonOf = new Map(
@@ -147,14 +155,25 @@ export const buildSession = Effect.fn("buildSession")(function* (
     const matchPairs =
       slot.introduce || slot.review || tuning.matchPairsShare <= 0
         ? undefined
-        : planMatchPairs(course, candidates, tiers[0]!.length, slot, exerciseId);
+        : planMatchPairs(
+            course,
+            candidates,
+            // Only introduced Concepts with Exercises to spare may be paired in.
+            tiers[0]!.length,
+            canUse,
+            slot,
+            exerciseId,
+          );
     const playMatchPairs =
       matchPairs !== undefined && (yield* Random.next) < tuning.matchPairsShare;
-    planned.push(
-      playMatchPairs
-        ? yield* matchPairs
-        : yield* planExercise(course, candidates, slot, exerciseId),
-    );
+    if (playMatchPairs) {
+      const exercise = yield* matchPairs;
+      for (const { conceptId } of exercise.matchPairs)
+        if (conceptId !== slot.conceptId) use(conceptId);
+      planned.push(exercise);
+    } else {
+      planned.push(yield* planExercise(course, candidates, slot, exerciseId));
+    }
   }
   return planned;
 });
@@ -275,6 +294,8 @@ const planMatchPairs = (
   candidates: ReadonlyArray<string>,
   /** How many of the candidates, from the start, are introduced: only they can be paired. */
   introducedCount: number,
+  /** Whether a Concept other than the slot's may still take part in one more Exercise. */
+  canUse: (conceptId: string) => boolean,
   slot: Slot,
   exerciseId: string,
 ) => {
@@ -285,7 +306,7 @@ const planMatchPairs = (
   const chosen = [{ conceptId: slot.conceptId, question }];
   for (const otherId of candidates.slice(0, introducedCount)) {
     if (chosen.length === maxPairs) break;
-    if (otherId === slot.conceptId) continue;
+    if (otherId === slot.conceptId || !canUse(otherId)) continue;
     const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
     if (other === undefined) continue;
     const clash = chosen.some(

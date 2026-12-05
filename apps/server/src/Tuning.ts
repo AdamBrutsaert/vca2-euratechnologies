@@ -11,6 +11,12 @@ export interface TuningShape {
   readonly newConceptsPerSession: number;
   /** Mastery at which a Concept counts as Mastered. */
   readonly masteryThreshold: number;
+  /**
+   * Most planned Exercises one Concept takes part in per Session, match pairs
+   * included. Kept below `masteryThreshold`, so no Concept goes from Unseen to
+   * Mastered in a single Session.
+   */
+  readonly exercisesPerConcept: number;
   /** New Concepts are introduced only while fewer than this are In progress. */
   readonly inProgressCap: number;
   /** Mastery from which Recall Games may be used for a Concept. */
@@ -25,6 +31,7 @@ export const defaultTuning: TuningShape = {
   sessionLength: 10,
   newConceptsPerSession: 3,
   masteryThreshold: 5,
+  exercisesPerConcept: 4,
   inProgressCap: 6,
   recallUnlockMastery: 2,
   reviewsPerSession: { min: 1, max: 2 },
