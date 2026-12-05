@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
 import { CourseProgressView, plural } from "../progress/CourseProgressView.ts";
+import { XpEarnedView } from "../xp/XpView.ts";
 
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent" });
 
@@ -50,7 +51,7 @@ const loloFor = (summary: SessionSummary): LoloExpression => {
 
 /**
  * The end of a Session: the Daily goal (celebrated when this Session met it),
- * first-try accuracy, the Concepts introduced, the Concepts newly Mastered and
+ * first-try accuracy, the XP earned, the Concepts introduced, the Concepts newly Mastered and
  * Course progress.
  */
 export const SummaryView = <M>(
@@ -80,6 +81,7 @@ export const SummaryView = <M>(
             `${correct} ${plural(correct, "bonne réponse", "bonnes réponses")} sur ${total}`,
           ),
       ),
+    XpEarnedView(h, summary),
     ConceptList(h, {
       id: "summary-mastered-heading",
       heading: "Maîtrisés dans cette session",

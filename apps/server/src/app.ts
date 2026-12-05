@@ -8,12 +8,13 @@ import { today } from "./DailyGoal.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
 import { timeZoneOf } from "./timeZone.ts";
+import { XpStore } from "./XpStore.ts";
 
 export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs the Courses, a Progress store, a Session store and the current Learner. */
+/** Needs the Courses, a Progress store, a Session store, an XP store and the current Learner. */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",
@@ -26,6 +27,7 @@ export const SessionsLive = HttpApiBuilder.group(
           runner.start({
             learnerId,
             courseId: payload.courseId,
+            lessonId: payload.lessonId,
             kind: payload.kind ?? "Regular",
             timeZone: timeZoneOf(payload.timeZone),
           }),
@@ -42,7 +44,7 @@ export const SessionsLive = HttpApiBuilder.group(
   }),
 ).pipe(Layer.provide(SessionRunner.layer));
 
-/** Needs the Courses, a Progress store and the current Learner. */
+/** Needs the Courses, a Progress store, an XP store and the current Learner. */
 export const ProgressLive = HttpApiBuilder.group(
   Api,
   "progress",
@@ -50,12 +52,13 @@ export const ProgressLive = HttpApiBuilder.group(
     const courses = yield* Courses;
     const store = yield* ProgressStore;
     const current = yield* CurrentLearner;
+    const xpStore = yield* XpStore;
     return handlers.handle("course", ({ params, query }) =>
       Effect.gen(function* () {
         const course = yield* courses.get(params.courseId);
         const { learnerId } = yield* current.resolve(params.learnerId);
         const date = yield* today(timeZoneOf(query.timeZone));
-        return yield* progressOn(course, store, learnerId, date);
+        return yield* progressOn(course, store, xpStore, learnerId, date);
       }),
     );
   }),

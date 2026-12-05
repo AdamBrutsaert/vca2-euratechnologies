@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./elements": "./src/elements.ts",
     "./flags": "./src/flags.ts",
+    "./history": "./src/history.ts",
     "./map": "./src/map.ts"
   },
   "devDependencies": {

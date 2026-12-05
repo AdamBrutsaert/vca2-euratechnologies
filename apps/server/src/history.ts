@@ -1,0 +1,99 @@
+import type { Introduction } from "@vca2/contracts";
+import {
+  dateLabel,
+  dateSpellings,
+  type HistoricalEvent,
+  type History,
+  history,
+} from "@vca2/course/history";
+import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
+
+/**
+ * The History adapter: one Concept per historical event, asking for its date
+ * (a year, or a century for older ones) or the event of a date.
+ */
+
+const conceptId = (event: HistoricalEvent): string => `history/${event.id}`;
+
+const eventName = (event: HistoricalEvent) => ({ _tag: "Text", text: event.name }) as const;
+const eventDate = (event: HistoricalEvent) =>
+  ({ _tag: "Text", text: dateLabel(event.date) }) as const;
+
+const whenInstruction = "Quand cet événement a-t-il eu lieu ?";
+
+const introduction = (event: HistoricalEvent): Introduction => ({
+  conceptId: conceptId(event),
+  heading: "Nouvel événement",
+  fact: eventDate(event),
+  subject: eventName(event),
+});
+
+const exerciseTemplates = (event: HistoricalEvent): ReadonlyArray<ExerciseTemplate> => [
+  {
+    game: "MultipleChoice",
+    key: "event-to-date",
+    instruction: whenInstruction,
+    prompt: eventName(event),
+    answer: eventDate(event),
+  },
+  {
+    game: "MultipleChoice",
+    key: "date-to-event",
+    instruction: "Quel événement a eu lieu à cette date ?",
+    prompt: eventDate(event),
+    answer: eventName(event),
+  },
+  {
+    game: "MatchPairs",
+    key: "event-date-pairs",
+    instruction: "Associe chaque événement à sa date",
+    prompt: eventName(event),
+    answer: eventDate(event),
+  },
+  {
+    game: "TypeAnswer",
+    key: "event-to-typed-date",
+    instruction:
+      "year" in event.date
+        ? "En quelle année cet événement a-t-il eu lieu ?"
+        : "En quel siècle cet événement a-t-il eu lieu ?",
+    prompt: eventName(event),
+    answer: eventDate(event),
+    accepted: dateSpellings(event.date),
+    // A date one digit or numeral off is another date.
+    exact: true,
+  },
+];
+
+export const historyCourse = (content: History): CourseShape => {
+  const events = new Map<string, HistoricalEvent>();
+  const lessons = content.lessons.map((lesson) => ({
+    id: lesson.id,
+    title: lesson.title,
+    conceptIds: lesson.events.map((event) => {
+      const id = conceptId(event);
+      events.set(id, event);
+      return id;
+    }),
+  }));
+  const eventOf = (id: string) => {
+    const event = events.get(id);
+    if (event === undefined) throw new Error(`Unknown Concept ${id}`);
+    return event;
+  };
+  return {
+    lessons,
+    name: (id) => eventOf(id).name,
+    // Each event is its own subject.
+    subject: (id) => id,
+    introduction: (id) => introduction(eventOf(id)),
+    exerciseTemplates: (id) => exerciseTemplates(eventOf(id)),
+  };
+};
+
+/** The real History Course. */
+export const historyInCatalogue: Course = {
+  id: "history",
+  title: "Histoire",
+  ...historyCourse(history),
+};

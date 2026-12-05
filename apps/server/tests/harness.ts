@@ -20,6 +20,7 @@ import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
+import { XpStore } from "../src/XpStore.ts";
 
 /**
  * A small Course: three Lessons, nine countries, each with a flag, a capital,
@@ -202,8 +203,8 @@ const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
 /**
  * Runs a test program against the sessions, progress and courses API, with a
- * catalogue holding the fixture Course, an
- * in-memory Progress store, a seeded Random and a `TestClock` set to
+ * catalogue holding the fixture Course, in-memory Progress, Session and XP
+ * stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
  * Requests are anonymous until the program calls {@link signInAs}.
  */
@@ -221,6 +222,7 @@ export const runScenario = <A, E>(
             Courses.layer(scenario.courses ?? [fixtureCatalogueCourse]),
             ProgressStore.layerMemory(scenario.mastery ?? {}),
             SessionStore.layerMemory,
+            XpStore.layerMemory,
             SignedIn.layer,
           ),
         ),
@@ -434,19 +436,26 @@ export interface Turn {
 /**
  * Starts a Session of `options.kind` (Regular by default) and answers every
  * Exercise until it finishes, picking with what `pick` returns (the right
- * answer by default), in the fixture Course. Sends `options.timeZone` when given.
+ * answer by default), in the fixture Course. A Regular Session is played in
+ * `options.lessonId`, the first Lesson ("west") by default. Sends
+ * `options.timeZone` when given.
  */
 export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
-  options: { readonly kind?: SessionKind; readonly timeZone?: string | undefined } = {},
+  options: {
+    readonly kind?: SessionKind;
+    readonly lessonId?: string;
+    readonly timeZone?: string | undefined;
+  } = {},
 ) =>
   Effect.gen(function* () {
-    const { kind = "Regular", timeZone } = options;
+    const { kind = "Regular", lessonId = "west", timeZone } = options;
     const zone = timeZone === undefined ? {} : { timeZone };
+    const lesson = kind === "Regular" ? { lessonId } : {};
     const started = yield* client.sessions.start({
-      payload: { learnerId, courseId: fixtureCourseId, kind, ...zone },
+      payload: { learnerId, courseId: fixtureCourseId, kind, ...lesson, ...zone },
     });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;

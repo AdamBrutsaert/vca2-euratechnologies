@@ -4,6 +4,7 @@ import type { CourseShape } from "./Course.ts";
 import { dailyGoalOn } from "./DailyGoal.ts";
 import type { MasteryRow, ProgressStore } from "./ProgressStore.ts";
 import { Tuning } from "./Tuning.ts";
+import type { XpStore } from "./XpStore.ts";
 
 /**
  * Where a Learner stands in the Course: each Concept of each Lesson is
@@ -15,7 +16,7 @@ const conceptsProgress = (
   course: CourseShape,
   rows: ReadonlyArray<MasteryRow>,
   masteryThreshold: number,
-): Omit<CourseProgress, "dailyGoal"> => {
+): Omit<CourseProgress, "dailyGoal" | "xp"> => {
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
   const count = (conceptIds: ReadonlyArray<string>): ConceptCounts => {
     const counts = { mastered: 0, inProgress: 0, unseen: 0 };
@@ -40,10 +41,11 @@ const conceptsProgress = (
   };
 };
 
-/** The Learner's Course progress, with their Daily goal on the local date `date`. */
+/** The Learner's Course progress, with their Daily goal on the local date `date` and their XP total. */
 export const progressOn = Effect.fn("progressOn")(function* (
   course: CourseShape,
   store: ProgressStore["Service"],
+  xpStore: XpStore["Service"],
   learnerId: string,
   date: string,
 ) {
@@ -53,5 +55,6 @@ export const progressOn = Effect.fn("progressOn")(function* (
   return {
     ...conceptsProgress(course, rows, masteryThreshold),
     dailyGoal,
+    xp: yield* xpStore.total(learnerId),
   } satisfies CourseProgress;
 });

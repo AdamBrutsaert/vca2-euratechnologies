@@ -115,7 +115,7 @@ test("a wrong answer in a quit Session still counts as a recent mistake in the n
       Effect.gen(function* () {
         // A regular Session: FR/flag is introduced and answered right, then DE/flag answered wrong.
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: fixtureCourseId },
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
         });
         let exercise = started.exercise;
         while (true) {

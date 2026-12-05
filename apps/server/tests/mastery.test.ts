@@ -23,7 +23,7 @@ test("each answer is saved right away: correct gives +1, wrong gives -1, never b
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: fixtureCourseId },
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
         });
         const changes: Array<{ correct: boolean; before: number; after: number }> = [];
         let exercise = started.exercise;
@@ -53,7 +53,7 @@ test("a wrong Exercise comes back after the remaining ones until it is answered 
   const turns = await runScenario((client) =>
     Effect.gen(function* () {
       const started = yield* client.sessions.start({
-        payload: { learnerId: "learner", courseId: fixtureCourseId },
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
       });
       const turns: Array<{ exercise: Exercise; correct: boolean; progress: Progress }> = [];
       let exercise = started.exercise;
@@ -88,7 +88,7 @@ test("wrong, then correct on the Retry, leaves Mastery where it was", async () =
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: fixtureCourseId },
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
         });
         const concept = conceptOf(started.exercise);
         const before = yield* storedMastery("learner", concept);
@@ -114,7 +114,7 @@ test("starting a new Session halfway keeps the Mastery from the answers already 
   const { expected, stored } = await runScenario((client) =>
     Effect.gen(function* () {
       const started = yield* client.sessions.start({
-        payload: { learnerId: "learner", courseId: fixtureCourseId },
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
       });
       const expected = new Map<string, number>();
       let exercise = started.exercise;
@@ -126,7 +126,7 @@ test("starting a new Session halfway keeps the Mastery from the answers already 
       }
       // The Learner quits and comes back.
       yield* client.sessions.start({
-        payload: { learnerId: "learner", courseId: fixtureCourseId },
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
       });
       const stored = new Map<string, number | undefined>();
       for (const concept of expected.keys()) {

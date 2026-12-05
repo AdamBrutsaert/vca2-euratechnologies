@@ -3,6 +3,7 @@ import { Config, Effect, Layer, Option } from "effect";
 import { AccountStore } from "./AccountStore.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionStore } from "./SessionStore.ts";
+import { XpStore } from "./XpStore.ts";
 
 /** The database URL, from `DATABASE_URL`; unset means no database. */
 export const databaseUrl = Config.option(Config.Redacted("DATABASE_URL"));
@@ -10,17 +11,19 @@ export const databaseUrl = Config.option(Config.Redacted("DATABASE_URL"));
 /** A Postgres client for `DATABASE_URL`, which must be set. */
 export const PgLive = PgClient.layerConfig({ url: Config.Redacted("DATABASE_URL") });
 
-/** The Progress, Session and Account stores in a migrated Postgres database. */
+/** The Progress, Session, XP and Account stores in a migrated Postgres database. */
 export const StoresPostgres = Layer.mergeAll(
   ProgressStore.layerPostgres,
   SessionStore.layerPostgres,
+  XpStore.layerPostgres,
   AccountStore.layerPostgres,
 );
 
-/** The Progress, Session and Account stores in memory: lost when the process stops. */
+/** The Progress, Session, XP and Account stores in memory: lost when the process stops. */
 export const StoresMemory = Layer.mergeAll(
   ProgressStore.layerMemory(),
   SessionStore.layerMemory,
+  XpStore.layerMemory,
   AccountStore.layerMemory,
 );
 
