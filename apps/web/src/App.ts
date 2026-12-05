@@ -18,6 +18,7 @@ import { AchievementCard } from "./achievements/AchievementCard.ts";
 import { AchievementsView, unlockedCount } from "./achievements/AchievementsView.ts";
 import { Account, AccountState, loadAccount, ResetLink } from "./account/Account.ts";
 import { CourseListView } from "./courses/CourseListView.ts";
+import { CourseBadge, courseTheme } from "./courses/courseLook.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
 import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloPopup.ts";
@@ -522,7 +523,7 @@ const HomeCourseProgress = (
     opening: playingOpening,
     graph: () =>
       LessonGraph(h, {
-        props: { progress, opening: playingOpening },
+        props: { progress, opening: playingOpening, courseIcon: model.course?.icon ?? null },
         onEmit: {
           RequestedPlay: ({ lessonId }) => AppMessage.RequestedPlayLessonGraph({ lessonId }),
           TouchedLocked: ({ lessonId }) => AppMessage.TouchedLockedLesson({ lessonId }),
@@ -934,7 +935,7 @@ export const AppNoDeps = Html.component({
         ),
       model.screen === "home" &&
         model.course !== null &&
-        h.div.class("screen screen-page").children(
+        h.div.attrs({ class: "screen screen-page", ...courseTheme(model.course.color) }).children(
           h.div.class("page-body page-body-course").children(
             h.div
               .class("page-toolbar")
@@ -957,9 +958,9 @@ export const AppNoDeps = Html.component({
               }),
               h.h1
                 .ref(ScreenTitle)
-                .class("title")
+                .class("title course-title")
                 .attr("tabindex", "-1")
-                .children(model.course.title),
+                .children(CourseBadge(h, model.course.icon), model.course.title),
               // Rendered before it has text, so screen readers announce what lands in it.
               h.div
                 .class("course-progress-status")

@@ -99,6 +99,10 @@
   --color-streak-bg: var(--orange-100);
   --color-gold: var(--gold-500);
   --color-gold-bg: var(--gold-100);
+  /* On gold, icons and text are dark: 9.2:1. Gold on surface is only 1.9:1,
+     so a gold shape wears its edge, 4.0:1 on surface. */
+  --color-on-gold: var(--gray-900);
+  --color-gold-edge: var(--xp-700);
   /* Text on the streak background: 6.2:1. The hottest Run's flame and ring: 4.0:1 on it. */
   --color-streak-text: var(--orange-800);
   --color-run-hot: var(--red-600);
@@ -1554,6 +1558,13 @@ button:disabled {
   height: 1.75rem;
 }
 
+/* The Course page's title, its badge before it. */
+.course-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .back-link {
   display: inline-flex;
   align-items: center;
@@ -1975,16 +1986,18 @@ button.lesson-badge {
   overflow: visible;
 }
 
-/* Dashed until the Prerequisite is Completed, then solid green like every Mastered sign. */
+/* Dashed until the Prerequisite is Completed, then a solid path in the Course colour. */
 .lesson-graph-edge {
   fill: none;
   stroke: var(--color-border-control);
-  stroke-width: 2;
-  stroke-dasharray: 4 4;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 7;
 }
 
 .lesson-graph-edge[data-done] {
-  stroke: var(--color-success-border);
+  stroke: var(--course-solid);
+  stroke-width: 4;
   stroke-dasharray: none;
 }
 
@@ -1997,76 +2010,118 @@ button.lesson-badge {
 /* The same size as the layout in LessonGraph.ts. */
 .lesson-graph-item {
   position: absolute;
-  width: 168px;
-  height: 64px;
+  width: 136px;
+  height: 148px;
 }
 
+/* A round 3D button in the Course colour, its title under it. The whole item
+   is the button, so the title is part of its name and of its tap target. */
 .lesson-node {
+  --round-edge: var(--course-solid-edge);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   width: 100%;
   height: 100%;
-  padding: 0 var(--space-3) 0 var(--space-2);
-  border: 1px solid var(--color-border-subtle);
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
-  box-shadow: 0 1px 2px color-mix(in oklch, var(--gray-900) 8%, transparent);
-  text-align: start;
-  transition: background-color 150ms ease-out;
+  background: none;
+  text-align: center;
 }
 
-.lesson-node-ring {
+/* The ring (88px) around the face (64px), which stands on its 3D edge. */
+.lesson-node-round {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  color: var(--color-text-secondary);
+  width: 88px;
+  height: 88px;
 }
 
-.lesson-node-ring svg {
+.lesson-node-ring {
   position: absolute;
-  inset: 0;
-}
-
-.lesson-node-ring .icon {
-  position: relative;
-  width: 1rem;
-  height: 1rem;
+  top: 0;
+  left: 0;
 }
 
 .lesson-node-ring-track {
   fill: none;
   stroke: var(--color-bg-track);
-  stroke-width: 4;
+  stroke-width: 6;
 }
 
+/* Mastered is green everywhere, as in the Lesson's card. */
 .lesson-node-ring-fill {
   fill: none;
   stroke: var(--color-success-border);
-  stroke-width: 4;
+  stroke-width: 6;
   stroke-linecap: round;
+}
+
+.lesson-node-face {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background: var(--course-solid);
+  box-shadow:
+    0 var(--press-depth) 0 var(--round-edge),
+    inset 0 3px 0 color-mix(in oklch, var(--gray-0) 25%, transparent);
+  color: var(--course-on-solid);
+  transition:
+    translate 100ms ease-out,
+    box-shadow 100ms ease-out,
+    filter 150ms ease-out;
+}
+
+.lesson-node-face .icon {
+  width: 2rem;
+  height: 2rem;
+  stroke-width: 2.25;
+}
+
+.lesson-node:active .lesson-node-face {
+  translate: 0 var(--press-depth);
+  box-shadow:
+    0 0 0 var(--round-edge),
+    inset 0 3px 0 color-mix(in oklch, var(--gray-0) 25%, transparent);
+}
+
+@media (hover: hover) {
+  .lesson-node:hover .lesson-node-face {
+    filter: brightness(1.08);
+  }
 }
 
 .lesson-node-text {
   display: grid;
   gap: 0.125rem;
+  justify-items: center;
   min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--space-1);
 }
 
 .lesson-node-title {
   display: -webkit-box;
   overflow: hidden;
   font: var(--text-caption);
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 800;
   color: var(--color-text);
+  text-wrap: balance;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .lesson-node-caption {
+  max-width: 100%;
   overflow: hidden;
   color: var(--color-text-secondary);
   font: var(--text-caption);
@@ -2075,55 +2130,73 @@ button.lesson-badge {
   text-overflow: ellipsis;
 }
 
+/* Completed: gold with a star, the star dark on the gold (9.2:1). */
 .lesson-node[data-state="completed"] {
-  border-color: var(--color-success-border);
+  --round-edge: var(--color-gold-edge);
 }
 
-.lesson-node[data-state="completed"] .lesson-node-ring,
-.lesson-node[data-state="completed"] .lesson-node-caption {
-  color: var(--color-success-text);
+.lesson-node[data-state="completed"] .lesson-node-face {
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  outline: 2px solid var(--color-gold-edge);
+  outline-offset: -2px;
 }
 
-/* A Locked Lesson steps back, as in the list. */
+.lesson-node[data-state="completed"] .lesson-node-face .icon {
+  fill: currentColor;
+}
+
+/* A Locked Lesson steps back: grey, with a lock (5.3:1), outlined like a control. */
 .lesson-node[data-state="locked"] {
-  border-style: dashed;
-  border-color: var(--color-border-control);
-  background: var(--color-bg-subtle);
-  box-shadow: none;
+  --round-edge: var(--color-border-control);
+}
+
+.lesson-node[data-state="locked"] .lesson-node-face {
+  background: var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  outline: 2px solid var(--color-border-control);
+  outline-offset: -2px;
 }
 
 .lesson-node[data-state="locked"] .lesson-node-title {
   color: var(--color-text-secondary);
 }
 
-.lesson-node[data-suggested] {
-  border-color: var(--color-accent-solid);
-  box-shadow: 0 0 0 1px var(--color-accent-solid);
+/* The Lesson to play next stands out: a coral halo around its round. */
+.lesson-node[data-suggested] .lesson-node-round::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: 100px;
+  height: 100px;
+  border: 3px solid var(--color-accent-solid);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
 }
 
 .lesson-node[data-suggested] .lesson-node-caption {
   color: var(--color-accent-text);
+  font-weight: 800;
 }
 
-@media (hover: hover) {
-  .lesson-node:hover {
-    background: var(--color-bg-subtle);
+@media (prefers-reduced-motion: no-preference) {
+  /* The halo breathes, softly, to say "here". */
+  .lesson-node[data-suggested] .lesson-node-round::before {
+    animation: lesson-suggested-breathe 2400ms ease-in-out infinite;
   }
 }
 
-/* Lesson opening: after a Session, each Lesson it Completed fills with gold,
-   then the edges to each Lesson it opened light up and its lock breaks. Each
-   beat starts at its --opening-at, from lessonOpening.ts. With reduced motion,
-   the graph shows its final state and the list only highlights. */
-.lesson-node[data-opening] {
-  position: relative;
-  isolation: isolate;
+@keyframes lesson-suggested-breathe {
+  50% {
+    scale: 1.06;
+  }
 }
 
-.lesson-node[data-opening] .lesson-node-text {
-  position: relative;
-}
-
+/* Lesson opening: after a Session, each Lesson it Completed turns gold, then
+   the edges to each Lesson it opened light up and its lock breaks. Each beat
+   starts at its --opening-at, from lessonOpening.ts. With reduced motion, the
+   graph shows its final state and the list only highlights. */
 .lesson-node-breaking-lock {
   display: none;
 }
@@ -2141,39 +2214,44 @@ button.lesson-badge {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lesson-node[data-opening="fill"]::before {
+  /* The Course colour it had wipes away, uncovering the gold. */
+  .lesson-node[data-opening="fill"] .lesson-node-face::before {
     content: "";
     position: absolute;
     z-index: -1;
     inset: 0;
     border-radius: inherit;
-    background: var(--color-gold);
-    opacity: 0;
+    background: var(--course-solid);
     animation: lesson-gold-fill 1200ms var(--ease-out) var(--opening-at) both;
   }
 
-  .lesson-node[data-opening="unlock"] {
+  .lesson-node[data-opening="fill"] .lesson-node-face .icon {
+    animation: lesson-star-pop 1200ms var(--ease-overshoot) var(--opening-at) both;
+  }
+
+  .lesson-node[data-opening="unlock"] .lesson-node-face {
     animation: lesson-unlock 600ms var(--ease-overshoot) var(--opening-at) both;
   }
 
+  /* Over the face, the same size, grey like a Locked face. */
   .lesson-node-breaking-lock {
     position: absolute;
-    top: 50%;
-    left: var(--space-2);
+    top: 12px;
+    left: 12px;
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    margin-top: -18px;
+    width: 64px;
+    height: 64px;
     border-radius: var(--radius-full);
-    background: var(--color-bg-subtle);
+    background: var(--color-border-subtle);
+    box-shadow: inset 0 0 0 2px var(--color-border-control);
     color: var(--color-text-secondary);
     animation: lesson-lock-break 600ms var(--ease-out) var(--opening-at) both;
   }
 
   .lesson-node-breaking-lock .icon {
-    width: 1rem;
-    height: 1rem;
+    width: 2rem;
+    height: 2rem;
   }
 
   .lesson-graph-edge[data-opening="light"] {
@@ -2185,23 +2263,32 @@ button.lesson-badge {
   }
 }
 
-/* Sweeps in from the left, glows, then fades to the Completed look. */
+/* The Course colour covers the gold, then wipes off it from the left. */
 @keyframes lesson-gold-fill {
-  0% {
-    opacity: 1;
-    clip-path: inset(0 100% 0 0);
-  }
-  45% {
-    opacity: 1;
+  0%,
+  20% {
     clip-path: inset(0 0 0 0);
   }
-  60% {
+  70%,
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+/* The star lands as the gold shows. */
+@keyframes lesson-star-pop {
+  0%,
+  30% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  70% {
     opacity: 1;
-    clip-path: inset(0 0 0 0);
+    scale: 1.2;
   }
   100% {
-    opacity: 0;
-    clip-path: inset(0 0 0 0);
+    opacity: 1;
+    scale: 1;
   }
 }
 
