@@ -23,6 +23,7 @@ import { Icon } from "../components/Icon.ts";
 import { IntroductionCard } from "./IntroductionCard.ts";
 import { isRightRunMilestone, isWrongRunMilestone, LoloCue } from "../lolo/lines.ts";
 import { MuteToggle, PlaySound, playSound } from "../sound.ts";
+import { tipAnchor } from "../tips/tips.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
 import { Timeline } from "./Timeline.ts";
@@ -72,6 +73,8 @@ export const SessionProps = Schema.Struct({
   lessonId: Schema.NullOr(Schema.String),
   kind: SessionKind,
   muted: Schema.Boolean,
+  /** A Tip is on screen: the keyboard shortcuts wait, as the rest of the page does. */
+  tipShown: Schema.Boolean,
 });
 
 export const SessionMessage = UiSchema.TaggedEnum({
@@ -191,6 +194,32 @@ const playing = (model: SessionModel, f: (model: PlayingModel) => SessionModel):
 const currentIntroduction = (model: PlayingModel): Introduction | undefined =>
   model.exercise.introductions[model.introductionsSeen];
 
+/**
+ * Recall Games: the Learner produces the answer with no options shown. One
+ * Tip explains them all.
+ */
+const recallGames: ReadonlySet<Exercise["game"]["_tag"]> = new Set([
+  "TypeAnswer",
+  "PickOnMap",
+  "PlaceOnTimeline",
+  "PlaceInPeriodicTable",
+]);
+
+const isRecallGame = (model: PlayingModel) => recallGames.has(model.exercise.game._tag);
+
+/**
+ * The Tips the step on screen explains: the Introduction card, or a Recall
+ * Game. The app shows each the first time only.
+ */
+const stepTips = (model: SessionModel) =>
+  model._tag !== "Playing"
+    ? []
+    : currentIntroduction(model) !== undefined
+      ? [SessionEvents.ReachedTip({ tip: "introduction" })]
+      : isRecallGame(model) && model.answered === null
+        ? [SessionEvents.ReachedTip({ tip: "recall-game" })]
+        : [];
+
 /** Whether the Learner can pick an option right now. */
 const canPick = (model: PlayingModel) =>
   currentIntroduction(model) === undefined &&
@@ -230,7 +259,9 @@ export const SessionNoDeps = Html.component({
         rightInARow: $.model._tag === "Playing" ? $.model.rightInARow : 0,
         wrongInARow: $.model._tag === "Playing" ? $.model.wrongInARow : 0,
       });
-      return $.set(model).run(focusStepOf(model));
+      return $.set(model)
+        .run(focusStepOf(model))
+        .emit(...stepTips(model));
     },
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
     FoundLessonLocked: ($) => $.set(SessionModel.cases.LessonLocked.make({})).run(focusStep),
@@ -248,7 +279,9 @@ export const SessionNoDeps = Html.component({
         ...model,
         introductionsSeen: model.introductionsSeen + 1,
       }));
-      return $.set(model).run(focusStepOf(model));
+      return $.set(model)
+        .run(focusStepOf(model))
+        .emit(...stepTips(model));
     },
     PickedOption: ($, { optionId }) => {
       const model = $.model;
@@ -353,7 +386,11 @@ export const SessionNoDeps = Html.component({
           HtmlCommand.focus(ContinueButton, () => Component.noop),
           ...playSound($.props.muted, right ? "right" : "wrong"),
         )
-        .emit(...(cue === null ? [] : [SessionEvents.ReachedLoloMoment({ cue })]));
+        .emit(
+          ...(cue === null ? [] : [SessionEvents.ReachedLoloMoment({ cue })]),
+          // A wrong answer comes back as a Retry: the first one gets its Tip.
+          ...(right ? [] : [SessionEvents.ReachedTip({ tip: "retry" })]),
+        );
     },
     LostSession: ($) =>
       // Stays on screen, so the notice lands in a live region that is already there.
@@ -385,13 +422,16 @@ export const SessionNoDeps = Html.component({
         failedToSubmit: false,
         replacedLostSession: false,
       };
-      return $.set(upcoming).run(focusStepOf(upcoming));
+      return $.set(upcoming)
+        .run(focusStepOf(upcoming))
+        .emit(...stepTips(upcoming));
     },
     ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
     ClickedMute: ($) => $.emit(SessionEvents.ToggledMute()),
   },
-  subscriptions: ({ model }) => [
-    model._tag === "Playing" &&
+  subscriptions: ({ model, props }) => [
+    !props.tipShown &&
+      model._tag === "Playing" &&
       canPick(model) &&
       model.exercise.game._tag === "MultipleChoice" &&
       HtmlSubscription.shortcuts(
@@ -538,7 +578,12 @@ const StepTitle = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) =
   h.h1
     .ref(StepHeading)
     .class("step-heading")
-    .attrs({ id: instructionId, tabindex: "-1" })
+    .attrs({
+      id: instructionId,
+      tabindex: "-1",
+      // The instruction asks for an answer with no options to pick from.
+      ...(isRecallGame(model) ? tipAnchor("recall-game") : {}),
+    })
     .children(
       // Inside the heading, so it is read out when focus lands on the Exercise.
       model.exercise.review && h.span.class("tag").children("Révision"),
@@ -753,7 +798,10 @@ const FeedbackFooter = (
     // Rendered before it has text, so screen readers announce what lands in it.
     h.div
       .class("step-footer feedback")
-      .attrs({ "data-verdict": feedback?.verdict })
+      .attrs({
+        "data-verdict": feedback?.verdict,
+        ...(feedback?.verdict === "wrong" ? tipAnchor("retry") : {}),
+      })
       .children(
         h.div
           .attrs({ role: "status" })

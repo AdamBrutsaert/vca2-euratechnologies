@@ -752,6 +752,7 @@ export const AppNoDeps = Html.component({
             lessonId: model.lessonId,
             kind: model.sessionKind,
             muted: model.muted,
+            tipShown: currentTip(model.tips) !== undefined && model.tips.anchor !== null,
           },
           onEmit: {
             ToggledMute: () => AppMessage.ToggledMute(),
