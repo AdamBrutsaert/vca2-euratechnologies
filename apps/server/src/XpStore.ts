@@ -19,6 +19,11 @@ export class XpStore extends Context.Service<
     readonly credit: (learnerId: string, amount: number) => Effect.Effect<void>;
     /** Every XP the Learner ever earned, summed; 0 when none. */
     readonly total: (learnerId: string) => Effect.Effect<number>;
+    /**
+     * Adds every XP earning of one Learner to another's, keeping when each was
+     * earned, so the other's total becomes the sum of both. The first keeps its own.
+     */
+    readonly merge: (fromLearnerId: string, intoLearnerId: string) => Effect.Effect<void>;
   }
 >()("server/XpStore") {
   /** Keeps earnings in memory, starting from none. */
@@ -38,6 +43,13 @@ export class XpStore extends Context.Service<
             Effect.map((all) =>
               (all.get(learnerId) ?? []).reduce((sum, earning) => sum + earning.amount, 0),
             ),
+          ),
+        merge: (fromLearnerId, intoLearnerId) =>
+          Ref.update(earnings, (all) =>
+            new Map(all).set(intoLearnerId, [
+              ...(all.get(intoLearnerId) ?? []),
+              ...(all.get(fromLearnerId) ?? []),
+            ]),
           ),
       });
     }),
@@ -70,6 +82,13 @@ export class XpStore extends Context.Service<
             Effect.map((rows) => Number(rows[0]!.total)),
             Effect.orDie,
           ),
+        merge: (fromLearnerId, intoLearnerId) =>
+          sql`
+            INSERT INTO xp_earned (learner_id, amount, earned_at)
+            SELECT ${intoLearnerId}, amount, earned_at
+            FROM xp_earned
+            WHERE learner_id = ${fromLearnerId}
+          `.pipe(Effect.asVoid, Effect.orDie),
       });
     }),
   );

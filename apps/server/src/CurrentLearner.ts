@@ -2,7 +2,9 @@ import { LearnerBelongsToAccount } from "@vca2/contracts";
 import { Context, Effect, Layer, Option } from "effect";
 import type { HttpServerRequest } from "effect/http";
 import { AccountStore } from "./AccountStore.ts";
+import { AchievementStore } from "./AchievementStore.ts";
 import { ProgressStore } from "./ProgressStore.ts";
+import { XpStore } from "./XpStore.ts";
 
 /**
  * Who sent the request: the Account it is signed in to, if any. The one seam
@@ -32,7 +34,8 @@ export interface Learner {
  * Resolves whose progress a request plays, from the device's Learner ID and
  * the signed-in Account. Signed in, it is the Account's, whatever the device;
  * the first time, the Account takes over the device's progress, and a device
- * with progress of its own is merged into it once (keeping the best of both)
+ * with progress of its own is merged into it once (keeping the best of both,
+ * the sum of their XP and every Achievement either unlocked)
  * and belongs to the Account from then on. Anonymous, it
  * is the device's, unless that Learner ID belongs to an Account.
  */
@@ -44,13 +47,15 @@ export class CurrentLearner extends Context.Service<
     ) => Effect.Effect<Learner, LearnerBelongsToAccount, HttpServerRequest.HttpServerRequest>;
   }
 >()("server/CurrentLearner") {
-  /** Needs the current Account, the Account store and the Progress store. */
+  /** Needs the current Account and the Account, Progress, XP and Achievement stores. */
   static readonly layer = Layer.effect(
     CurrentLearner,
     Effect.gen(function* () {
       const current = yield* CurrentAccount;
       const accounts = yield* AccountStore;
       const progress = yield* ProgressStore;
+      const xp = yield* XpStore;
+      const achievements = yield* AchievementStore;
 
       /**
        * Merges a device's own progress into the Account's, once. A device with
@@ -69,6 +74,8 @@ export class CurrentLearner extends Context.Service<
         // Linking first makes the merge happen once, however many requests race.
         if (yield* accounts.link(accountId, deviceLearnerId)) {
           yield* progress.merge(deviceLearnerId, accountLearnerId);
+          yield* xp.merge(deviceLearnerId, accountLearnerId);
+          yield* achievements.merge(deviceLearnerId, accountLearnerId);
         }
       });
 
