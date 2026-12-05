@@ -13,6 +13,8 @@ export interface PlannedExercise {
   readonly solution: Answer;
   /** For Games where the Learner types: every name accepted. */
   readonly accepted?: ReadonlyArray<string>;
+  /** For Games where the Learner types: whether no typo is forgiven. */
+  readonly exact?: boolean;
   /** In a match pairs Exercise: each Concept paired, its two items, and the Exercise it comes back as when mismatched. */
   readonly matchPairs?: ReadonlyArray<MatchedConcept>;
 }
@@ -381,6 +383,7 @@ const planTypeAnswer = (
   correctAnswer: template.answer,
   solution: { _tag: "TypeAnswer", text: template.accepted[0] },
   accepted: template.accepted,
+  ...(template.exact === true ? { exact: true } : {}),
 });
 
 const planPickOnMap = (
