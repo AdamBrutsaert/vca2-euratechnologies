@@ -14,12 +14,19 @@ import { europe } from "./content/europe.ts";
 export type CountryCode = string;
 
 /** The kinds of Fact a country has. */
-export type FactKind = "flag" | "capital" | "location";
+export type FactKind = "flag" | "capital" | "location" | "language";
 
 export interface Capital {
   /** French name, as shown to the Learner. */
   readonly name: string;
   /** Other names a Learner may type for it, such as `"Washington DC"`. */
+  readonly alternativeNames: ReadonlyArray<string>;
+}
+
+export interface Language {
+  /** French name, lower case as in running text, such as `"portugais"`. */
+  readonly name: string;
+  /** Other names a Learner may type for it, such as `"castillan"`. */
   readonly alternativeNames: ReadonlyArray<string>;
 }
 
@@ -31,6 +38,11 @@ export interface Country {
   readonly alternativeNames: ReadonlyArray<string>;
   /** Every official capital; the first is the one shown to the Learner. */
   readonly capitals: readonly [Capital, ...Array<Capital>];
+  /**
+   * Its official languages, the one shown first leading. A country without
+   * any yet has no language Fact.
+   */
+  readonly languages?: readonly [Language, ...Array<Language>];
 }
 
 export interface Lesson {

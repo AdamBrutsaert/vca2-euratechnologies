@@ -48,6 +48,21 @@ const pickWeighted = <A>(items: ReadonlyArray<A>, weight: (item: A) => number) =
 
 const sameFace = (a: Face, b: Face) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Every answer right for a template's prompt. */
+const rightAnswers = (template: ExerciseTemplate) => template.rightAnswers ?? [template.answer];
+
+/** Whether two templates could be answered with the same Face. */
+const overlap = (a: ExerciseTemplate, b: ExerciseTemplate) =>
+  rightAnswers(a).some((face) => rightAnswers(b).some((other) => sameFace(face, other)));
+
+/** Picks a key, then one of its variants. */
+const pickTemplate = <T extends ExerciseTemplate>(templates: ReadonlyArray<T>) =>
+  Effect.gen(function* () {
+    const key = yield* pick([...new Set(templates.map((template) => template.key))]);
+    const variants = templates.filter((template) => template.key === key);
+    return variants.length === 1 ? variants[0]! : yield* pick(variants);
+  });
+
 /** One Exercise to plan: the Concept it asks about, and how. */
 interface Slot {
   readonly conceptId: string;
@@ -190,7 +205,7 @@ const planExercise = Effect.fn("planExercise")(function* (
   slot: Slot,
   exerciseId: string,
 ) {
-  const template = yield* pick(
+  const template = yield* pickTemplate(
     course
       .exerciseTemplates(slot.conceptId)
       // Match pairs asks about several Concepts at once: it is chosen apart, in `buildSession`.
@@ -233,7 +248,9 @@ const planMultipleChoice = Effect.fn("planMultipleChoice")(function* (
     const other = course
       .exerciseTemplates(otherId)
       .find((candidate) => candidate.key === template.key);
-    if (other === undefined || sameFace(other.answer, template.answer)) continue;
+    if (other === undefined) continue;
+    // A wrong option must be wrong: not any of the prompt's right answers.
+    if (rightAnswers(template).some((face) => sameFace(face, other.answer))) continue;
     if (wrongAnswers.some((face) => sameFace(face, other.answer))) continue;
     wrongAnswers.push(other.answer);
   }
@@ -268,7 +285,7 @@ const planTypeAnswer = (
   },
   conceptId,
   correctAnswer: template.answer,
-  solution: { _tag: "TypeAnswer", text: template.answer.text },
+  solution: { _tag: "TypeAnswer", text: template.accepted[0] },
   accepted: template.accepted,
 });
 
@@ -317,9 +334,7 @@ const planMatchPairs = (
       .find((candidate) => candidate.key === template.key);
     if (other === undefined) continue;
     const clash = chosen.some(
-      (pair) =>
-        sameFace(pair.template.prompt, other.prompt) ||
-        sameFace(pair.template.answer, other.answer),
+      (pair) => sameFace(pair.template.prompt, other.prompt) || overlap(pair.template, other),
     );
     if (!clash) chosen.push({ conceptId: otherId, template: other });
   }

@@ -11,11 +11,16 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 // Sessions
 // ---------------------------------------------------------------------------
 
-/** Something the web app shows the Learner: a piece of text, a flag, or a country highlighted on a map. */
+/**
+ * Something the web app shows the Learner: a piece of text, a flag, a country
+ * highlighted on a map, or every official language of a country.
+ */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Flag: { countryCode: Schema.String },
   Map: { countryCode: Schema.String },
+  /** A country's official languages, as French names in lower case, the main one first. */
+  Languages: { names: Schema.Array(Schema.String) },
 });
 export type Face = typeof Face.Type;
 
