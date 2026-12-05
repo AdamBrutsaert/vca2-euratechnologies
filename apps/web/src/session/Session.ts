@@ -19,6 +19,7 @@ import { HttpApiClient } from "effect/http-api";
 import { FaceView, languageList } from "../components/FaceView.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
+import { IntroductionCard } from "./IntroductionCard.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
 import { AnswerInput, TypeAnswer } from "./TypeAnswer.ts";
@@ -342,7 +343,15 @@ export const SessionNoDeps = Html.component({
                 h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
             ),
           introduction !== undefined
-            ? IntroductionCard(h, introduction)
+            ? IntroductionCard(h, {
+                introduction,
+                heading: h.h1
+                  .ref(StepHeading)
+                  .class("step-heading")
+                  .attr("tabindex", "-1")
+                  .children(introduction.heading),
+                onContinue: SessionMessage.ClickedContinueIntroduction(),
+              })
             : model.exercise.game._tag === "TypeAnswer"
               ? TypeAnswer(h, {
                   exerciseId: model.exercise.id,
@@ -394,33 +403,6 @@ const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => 
         ),
   });
 };
-
-const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: Introduction) =>
-  h.div.class("step").children(
-    h.div.class("step-body").children(
-      h.h1
-        .ref(StepHeading)
-        .class("step-heading")
-        .attr("tabindex", "-1")
-        .children(introduction.heading),
-      h.figure.class("introduction").children(
-        // The caption names the country, so the image adds nothing to read out.
-        FaceView(h, introduction.fact, { alt: "" }),
-        h.figcaption
-          .class("introduction-subject")
-          .children(FaceView(h, introduction.subject, { alt: "" })),
-      ),
-    ),
-    h.div
-      .class("step-footer")
-      .children(
-        h.button
-          .class("button button-primary")
-          .attr("type", "button")
-          .on("click", SessionMessage.ClickedContinueIntroduction())
-          .children("Continuer"),
-      ),
-  );
 
 /**
  * Names a flag or map option by its number: its country would give the

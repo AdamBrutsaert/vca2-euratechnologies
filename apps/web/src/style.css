@@ -387,43 +387,142 @@ button:disabled {
   vector-effect: non-scaling-stroke;
 }
 
-.introduction {
+/* ==========================================================================
+   Introduction card: the new Fact large on a tinted panel, then its subject
+   with a small context picture. Enters as a fade, plus a rise and a pop when
+   motion is allowed.
+   ========================================================================== */
+
+.intro-card {
   display: grid;
-  gap: var(--space-4);
-  justify-items: center;
-  padding: var(--space-6) var(--space-4);
+  overflow: hidden;
   border-radius: var(--radius-md);
   background: var(--color-bg-surface);
   box-shadow:
     0 0 0 1px oklch(0 0 0 / 0.06),
-    0 1px 2px oklch(0 0 0 / 0.06);
+    0 1px 2px oklch(0 0 0 / 0.06),
+    0 8px 24px oklch(0 0 0 / 0.06);
   border: 1px solid transparent;
+  animation: intro-card-in 400ms var(--ease-out) both;
 }
 
-.introduction .flag {
+.intro-card-fact {
+  display: grid;
+  place-items: center;
+  min-height: 9rem;
+  padding: var(--space-8) var(--space-6);
+  background: var(--color-accent-subtle);
+  animation: intro-card-fact-in 500ms var(--ease-out) both;
+}
+
+.intro-card-fact .flag {
   max-width: 16rem;
+  box-shadow: 0 4px 12px oklch(0 0 0 / 0.12);
 }
 
-.introduction .map {
+.intro-card-fact .map {
   max-width: 20rem;
 }
 
-.introduction-subject {
-  font: var(--text-display);
+/* A Fact shown as text, such as a capital: the largest thing on the card. */
+.intro-card-fact > .face-text {
+  font: var(--text-title);
+  font-size: 2.25rem;
+  color: var(--color-accent-text);
   text-align: center;
   text-wrap: balance;
-}
-
-/* A Fact shown as text, such as a capital: the largest thing on the card. */
-.introduction > .face-text {
-  font: var(--text-title);
-  text-align: center;
   overflow-wrap: anywhere;
 }
 
-/* Under a text Fact, the country reads as its caption. */
-.introduction > .face-text + .introduction-subject {
-  color: var(--color-text-secondary);
+.intro-card-languages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.intro-card-language {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  color: var(--color-accent-text);
+  font: var(--text-display);
+}
+
+.intro-card-language:first-child {
+  background: var(--color-accent-solid);
+  color: var(--color-on-accent);
+}
+
+.intro-card-subject {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  font: var(--text-display);
+  text-align: center;
+  text-wrap: balance;
+  animation: intro-card-subject-in 400ms var(--ease-out) both;
+}
+
+.intro-card-context {
+  flex: none;
+  width: 2.5rem;
+}
+
+@keyframes intro-card-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes intro-card-fact-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes intro-card-subject-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The Fact, then its subject, land one after the other. */
+  .intro-card-fact {
+    animation-delay: 120ms;
+  }
+
+  .intro-card-subject {
+    animation-delay: 240ms;
+  }
+
+  @keyframes intro-card-in {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+      scale: 0.98;
+    }
+  }
+
+  @keyframes intro-card-fact-in {
+    from {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+
+  @keyframes intro-card-subject-in {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
 }
 
 .prompt {
