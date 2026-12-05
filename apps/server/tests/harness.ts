@@ -6,6 +6,7 @@ import { HttpApiTest } from "effect/http-api";
 import { SessionsLive } from "../src/app.ts";
 import { Course } from "../src/Course.ts";
 import { ProgressStore, type MasteryRow } from "../src/ProgressStore.ts";
+import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 
 /** A small Course: two Lessons, seven countries. */
 export const fixtureCourse: FlagsAndCapitals = {
@@ -84,6 +85,8 @@ export interface Scenario {
   /** Mastery rows already stored, per Learner ID. */
   readonly mastery?: Record<string, ReadonlyArray<MasteryRow>>;
   readonly seed?: string;
+  /** Overrides some tuning numbers. */
+  readonly tuning?: Partial<TuningShape>;
 }
 
 /**
@@ -106,6 +109,7 @@ export const runScenario = <A, E>(
         ),
       ),
     ),
+    Effect.provideService(Tuning, { ...defaultTuning, ...scenario.tuning }),
     Random.withSeed(scenario.seed ?? "seed"),
     Effect.scoped,
     Effect.runPromise,
@@ -129,12 +133,15 @@ export interface Turn {
 
 /**
  * Starts a Session and answers every Exercise until it finishes, picking
- * the option `choose` returns (the first one by default).
+ * the option `choose` returns (the right one by default).
  */
 export const playSession = (
   client: Client,
   learnerId: string,
-  choose: (exercise: Exercise) => string = (exercise) => exercise.game.options[0]!.id,
+  choose: (exercise: Exercise) => string = (exercise) =>
+    exercise.game.options.find(
+      (option) => textOf(option.face) === countryName(flagOf(exercise.game.prompt)),
+    )!.id,
 ) =>
   Effect.gen(function* () {
     const started = yield* client.sessions.start({ payload: { learnerId } });
@@ -154,3 +161,32 @@ export const playSession = (
     }
     throw new Error("The Session never finished");
   });
+
+/** The Concept an Exercise asks about, read from its flag prompt. */
+export const conceptOf = (exercise: Exercise): string => `${flagOf(exercise.game.prompt)}/flag`;
+
+/** Answers an Exercise right or wrong, on purpose. */
+export const answerExercise = (
+  client: Client,
+  sessionId: string,
+  exercise: Exercise,
+  correct: boolean,
+) => {
+  const right = countryName(flagOf(exercise.game.prompt));
+  const option = exercise.game.options.find(
+    (candidate) => (textOf(candidate.face) === right) === correct,
+  )!;
+  return client.sessions.answer({
+    params: { sessionId },
+    payload: { exerciseId: exercise.id, answer: { _tag: "MultipleChoice", optionId: option.id } },
+  });
+};
+
+/** The stored Mastery of one Concept, or undefined when it is Unseen. */
+export const storedMastery = Effect.fn("storedMastery")(function* (
+  learnerId: string,
+  conceptId: string,
+) {
+  const rows = yield* (yield* ProgressStore).read(learnerId);
+  return rows.find((row) => row.conceptId === conceptId)?.mastery;
+});

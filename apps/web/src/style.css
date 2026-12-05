@@ -452,3 +452,30 @@ button:disabled {
 .feedback[data-verdict="wrong"] .feedback-detail {
   color: var(--color-danger-text);
 }
+
+.feedback-message > * {
+  animation: feedback-in 150ms var(--ease-out) both;
+}
+
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes feedback-in {
+    from {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+}
+
+.session-notice p {
+  margin-inline: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  font: var(--text-body);
+}
