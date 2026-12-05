@@ -5,8 +5,9 @@ import { AchievementStore } from "./AchievementStore.ts";
 import { achievements, listingOf } from "./Achievements.ts";
 import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
-import { CurrentLearner } from "./CurrentLearner.ts";
+import { CurrentAccount, CurrentLearner } from "./CurrentLearner.ts";
 import { today } from "./DailyGoal.ts";
+import { Leagues } from "./League.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
 import { timeZoneOf } from "./timeZone.ts";
@@ -16,7 +17,10 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs the Courses, a Progress store, a Session store, an XP store, an Achievement store and the current Learner. */
+/**
+ * Needs the Courses, a Progress store, a Session store, an XP store, an
+ * Achievement store, the current Learner, and what the Leagues need.
+ */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",
@@ -44,7 +48,7 @@ export const SessionsLive = HttpApiBuilder.group(
         ),
       );
   }),
-).pipe(Layer.provide(SessionRunner.layer));
+).pipe(Layer.provide(SessionRunner.layer), Layer.provide(Leagues.layer));
 
 /** Needs the Courses, a Progress store, an XP store and the current Learner. */
 export const ProgressLive = HttpApiBuilder.group(
@@ -98,6 +102,24 @@ export const AchievementsLive = HttpApiBuilder.group(
   }),
 );
 
+/** Needs the current Account, a League store, an XP store, the Account store and the Account names. */
+export const LeaguesLive = HttpApiBuilder.group(
+  Api,
+  "leagues",
+  Effect.fn(function* (handlers) {
+    const leagues = yield* Leagues;
+    const current = yield* CurrentAccount;
+    return handlers.handle("current", () => Effect.flatMap(current.accountId, leagues.current));
+  }),
+).pipe(Layer.provide(Leagues.layer));
+
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([HealthLive, SessionsLive, ProgressLive, CoursesLive, AchievementsLive]),
+  Layer.provide([
+    HealthLive,
+    SessionsLive,
+    ProgressLive,
+    CoursesLive,
+    AchievementsLive,
+    LeaguesLive,
+  ]),
 );
