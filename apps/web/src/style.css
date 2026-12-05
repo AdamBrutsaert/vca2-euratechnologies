@@ -1486,6 +1486,12 @@ button:disabled {
   color: var(--color-text-secondary);
 }
 
+/* Its badge is a button when touching a Locked Lesson explains it. */
+button.lesson-badge {
+  border: 0;
+  cursor: pointer;
+}
+
 .lesson-lock {
   display: inline-flex;
   margin-inline-end: var(--space-1);

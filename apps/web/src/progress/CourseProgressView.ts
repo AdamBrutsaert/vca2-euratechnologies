@@ -57,8 +57,9 @@ const countsLine = (counts: ConceptCounts) =>
  * starts a Session in it when `onPlay` is given; a Locked one names the
  * Prerequisites it is waiting for instead. The first open Lesson not yet
  * Completed is marked as the one to play next. Each meter measures the
- * Mastered Concepts. With `locked`, a Locked Lesson reacts to a touch, which
- * starts nothing: the Locked Tip points at the one touched.
+ * Mastered Concepts. With `locked`, a Locked Lesson reacts to a touch, or to
+ * its "Verrouillée" button from the keyboard, which starts nothing: the
+ * Locked Tip points at the one touched.
  */
 export const CourseProgressView = <M>(
   h: Html.H<M>,
@@ -141,37 +142,38 @@ export const CourseProgressView = <M>(
                     valueText: describe(lesson),
                   },
                   view: (meter) =>
-                    meter
-                      .root(h.div.class("meter"))
-                      .children(
-                        h.div
-                          .class("meter-row")
-                          .children(
-                            h.h3
-                              .class("lesson-title")
-                              .children(
-                                state === "locked" &&
-                                  h.span
-                                    .class("lesson-lock")
-                                    .attr("aria-hidden", "true")
-                                    .children(Icon(h, "lock")),
-                                meter.label(h.span.class("meter-label")).children(lesson.title),
-                                state === "locked" &&
-                                  h.span.class("lesson-badge").children("Verrouillée"),
-                                state === "completed" &&
-                                  h.span
-                                    .class("lesson-badge lesson-badge-completed")
-                                    .children("Terminée"),
-                                suggested && h.span.class("lesson-badge").children("Conseillée"),
-                              ),
-                            meter
-                              .value(h.span.class("meter-value"))
-                              .children(`${lesson.mastered} / ${totalOf(lesson)}`),
-                          ),
+                    meter.root(h.div.class("meter")).children(
+                      h.div.class("meter-row").children(
+                        h.h3.class("lesson-title").children(
+                          state === "locked" &&
+                            h.span
+                              .class("lesson-lock")
+                              .attr("aria-hidden", "true")
+                              .children(Icon(h, "lock")),
+                          meter.label(h.span.class("meter-label")).children(lesson.title),
+                          state === "locked" &&
+                            (locked === undefined
+                              ? h.span.class("lesson-badge").children("Verrouillée")
+                              : // Reachable by keyboard: its click reaches the card's.
+                                h.button
+                                  .class("lesson-badge")
+                                  .attr("type", "button")
+                                  .attr("aria-label", `Verrouillée : ${lesson.title}`)
+                                  .children("Verrouillée")),
+                          state === "completed" &&
+                            h.span
+                              .class("lesson-badge lesson-badge-completed")
+                              .children("Terminée"),
+                          suggested && h.span.class("lesson-badge").children("Conseillée"),
+                        ),
                         meter
-                          .track(h.div.class("meter-track"))
-                          .children(meter.indicator(h.div.class("meter-indicator"))),
+                          .value(h.span.class("meter-value"))
+                          .children(`${lesson.mastered} / ${totalOf(lesson)}`),
                       ),
+                      meter
+                        .track(h.div.class("meter-track"))
+                        .children(meter.indicator(h.div.class("meter-indicator"))),
+                    ),
                 }),
                 h.div.class("lesson-footer").children(
                   state === "locked"
