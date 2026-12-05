@@ -8,7 +8,7 @@ test("Recall Games never appear for a Concept below Mastery 2, and do appear fro
   const low = ["FR/flag", "DE/capital", "IT/location"];
   const high = ["BE/flag", "CH/capital", "PT/location"];
   const recalled = new Set<string>();
-  for (let seed = 0; seed < 8; seed++) {
+  for (let seed = 0; seed < 10; seed++) {
     const turns = await runScenario((client) => playSession(client, "learner"), {
       seed: String(seed),
       mastery: {

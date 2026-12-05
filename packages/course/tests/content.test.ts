@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { americas, asia, oceania } from "../src/content/americasAsiaOceania.ts";
-import { europe } from "../src/content/europe.ts";
 import { flagsAndCapitals } from "../src/index.ts";
 import { worldMap } from "../src/map.ts";
 
@@ -59,23 +58,33 @@ describe("the Flags & capitals Course", () => {
   });
 });
 
-describe("Europe", () => {
+describe("official languages", () => {
   it("gives every country its official languages, each with a French name", () => {
-    for (const { code } of europe.flatMap((lesson) => lesson.countries)) {
-      const languages = byCode.get(code)?.languages ?? [];
-      expect(languages.length, code).toBeGreaterThan(0);
-      for (const language of languages) {
+    for (const { code, languages } of countries) {
+      expect(languages?.length ?? 0, code).toBeGreaterThan(0);
+      for (const language of languages ?? []) {
         expect(language.name, code).toMatch(/^\p{Ll}[\p{L} -]*$/u);
       }
     }
+  });
+
+  it("makes the Course 780 Concepts: a flag, a capital, a location and languages per country", () => {
+    const concepts = countries.flatMap((country) =>
+      country.languages === undefined
+        ? ["flag", "capital", "location"]
+        : ["flag", "capital", "location", "language"],
+    );
+    expect(concepts).toHaveLength(780);
   });
 
   it("lists every language official at national level, and only those", () => {
     const languages = (code: string) => byCode.get(code)?.languages?.map(({ name }) => name);
     expect(languages("CH")).toEqual(["allemand", "français", "italien", "romanche"]);
     expect(languages("BE")).toEqual(["néerlandais", "français", "allemand"]);
+    expect(languages("IN")).toEqual(["hindi", "anglais"]);
     // De facto national language, no regional co-official ones.
     expect(languages("GB")).toEqual(["anglais"]);
+    expect(languages("US")).toEqual(["anglais"]);
     expect(languages("ES")).toEqual(["espagnol"]);
   });
 });

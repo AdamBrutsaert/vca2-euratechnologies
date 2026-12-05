@@ -18,9 +18,8 @@ import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 
 /**
- * A small Course: three Lessons, nine countries, each with a flag, a capital
- * and a location Concept, and all but Bolivia with a language Concept. The
- * last Lesson has a name with accents and alternative names, a country with
+ * A small Course: three Lessons, nine countries, each with a flag, a capital,
+ * a location and a language Concept. The last Lesson has a name with accents and alternative names, a country with
  * several capitals, and a capital starting with an article. Switzerland and
  * Belgium have several languages, shared with France, Germany and Italy.
  */
@@ -115,6 +114,7 @@ export const fixtureCourse: FlagsAndCapitals = {
             { name: "Sucre", alternativeNames: [] },
             { name: "La Paz", alternativeNames: [] },
           ],
+          languages: [{ name: "espagnol", alternativeNames: ["castillan"] }],
         },
       ],
     },

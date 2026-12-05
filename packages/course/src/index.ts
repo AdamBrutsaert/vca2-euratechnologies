@@ -6,8 +6,20 @@
  * group of regions live in their own file under `content/`.
  */
 
-import { africa, middleEast } from "./content/africaAndMiddleEast.ts";
-import { americas, asia, oceania } from "./content/americasAsiaOceania.ts";
+import {
+  africa,
+  africaLanguages,
+  middleEast,
+  middleEastLanguages,
+} from "./content/africaAndMiddleEast.ts";
+import {
+  americas,
+  americasLanguages,
+  asia,
+  asiaLanguages,
+  oceania,
+  oceaniaLanguages,
+} from "./content/americasAsiaOceania.ts";
 import { europe, europeLanguages } from "./content/europe.ts";
 
 /** ISO 3166-1 alpha-2 code, upper case, such as `"FR"`. */
@@ -38,14 +50,19 @@ export interface Country {
   readonly alternativeNames: ReadonlyArray<string>;
   /** Every official capital; the first is the one shown to the Learner. */
   readonly capitals: readonly [Capital, ...Array<Capital>];
-  /**
-   * Its official languages, the one shown first leading. A country without
-   * any yet has no language Fact.
-   */
-  readonly languages?: readonly [Language, ...Array<Language>];
+  /** Its official languages, the one shown first leading. */
+  readonly languages: readonly [Language, ...Array<Language>];
 }
 
-/** The official languages of some countries, by country code. */
+/** A country as its region's Lessons list it, before its languages are merged in. */
+export type CountryDraft = Omit<Country, "languages">;
+
+/** A Lesson as its region lists it: its countries without their languages. */
+export interface LessonDraft extends Omit<Lesson, "countries"> {
+  readonly countries: ReadonlyArray<CountryDraft>;
+}
+
+/** The official languages of a region's countries, by country code. */
 export type OfficialLanguages = Readonly<
   Record<CountryCode, readonly [Language, ...Array<Language>]>
 >;
@@ -63,14 +80,23 @@ export interface FlagsAndCapitals {
   readonly lessons: ReadonlyArray<Lesson>;
 }
 
-/** Languages are filled in region by region; a country not listed yet has no language Fact. */
-const officialLanguages: OfficialLanguages = { ...europeLanguages };
+/** Every country's official languages, listed region by region next to its Lessons. */
+const officialLanguages: OfficialLanguages = {
+  ...europeLanguages,
+  ...americasLanguages,
+  ...asiaLanguages,
+  ...middleEastLanguages,
+  ...africaLanguages,
+  ...oceaniaLanguages,
+};
 
-const withLanguages = (lesson: Lesson): Lesson => ({
+/** Gives every country of a Lesson its languages: a country without any is a content error. */
+const withLanguages = (lesson: LessonDraft): Lesson => ({
   ...lesson,
   countries: lesson.countries.map((country) => {
     const languages = officialLanguages[country.code];
-    return languages === undefined ? country : { ...country, languages };
+    if (languages === undefined) throw new Error(`${country.code} has no official languages`);
+    return { ...country, languages };
   }),
 });
 

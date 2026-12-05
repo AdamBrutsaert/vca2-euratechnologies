@@ -1,4 +1,5 @@
-import type { Capital, Country, Lesson } from "../index.ts";
+import type { Capital, CountryDraft, LessonDraft, OfficialLanguages } from "../index.ts";
+import { languages } from "./languages.ts";
 
 /** A capital with the other names a Learner may type for it. */
 const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
@@ -15,7 +16,7 @@ const country = (
   name: string,
   capitals: string | Capital | readonly [Capital, ...Array<Capital>],
   alternativeNames: ReadonlyArray<string> = [],
-): Country => ({
+): CountryDraft => ({
   code,
   name,
   alternativeNames,
@@ -24,7 +25,7 @@ const country = (
 });
 
 /** The Americas' Lessons, in Course order. */
-export const americas: ReadonlyArray<Lesson> = [
+export const americas: ReadonlyArray<LessonDraft> = [
   {
     id: "north-america",
     title: "Amérique du Nord",
@@ -94,11 +95,72 @@ export const americas: ReadonlyArray<Lesson> = [
   },
 ];
 
+const {
+  anglais,
+  aymara,
+  créoleHaïtien,
+  espagnol,
+  français,
+  guarani,
+  néerlandais,
+  portugais,
+  quechua,
+  russe,
+} = languages;
+
+/**
+ * The official languages of the Americas' countries: those official at
+ * national level, or the de facto national language where none is official
+ * de jure (États-Unis, Mexique, Argentine, Chili, Uruguay). Indigenous
+ * languages official only where they are spoken, as in Peru, Colombia or
+ * Nicaragua, are left out.
+ */
+export const americasLanguages: OfficialLanguages = {
+  US: [anglais],
+  CA: [anglais, français],
+  MX: [espagnol],
+  BR: [portugais],
+  AR: [espagnol],
+  CL: [espagnol],
+  PE: [espagnol],
+  CO: [espagnol],
+  VE: [espagnol],
+  // The Constitution makes Spanish and all 36 indigenous languages official;
+  // only the most spoken ones are listed.
+  BO: [espagnol, quechua, aymara, guarani],
+  // Kichwa and Shuar are "official for intercultural relations" only.
+  EC: [espagnol],
+  UY: [espagnol],
+  PY: [espagnol, guarani],
+  GY: [anglais],
+  SR: [néerlandais],
+  GT: [espagnol],
+  BZ: [anglais],
+  HN: [espagnol],
+  SV: [espagnol],
+  NI: [espagnol],
+  CR: [espagnol],
+  PA: [espagnol],
+  CU: [espagnol],
+  JM: [anglais],
+  HT: [créoleHaïtien, français],
+  DO: [espagnol],
+  BS: [anglais],
+  BB: [anglais],
+  TT: [anglais],
+  AG: [anglais],
+  DM: [anglais],
+  GD: [anglais],
+  KN: [anglais],
+  LC: [anglais],
+  VC: [anglais],
+};
+
 /**
  * Asia's Lessons, in Course order. Western Asia (Turkey, Iran, the Arabian
  * Peninsula, the Levant and the Caucasus) is in the Middle East's Lessons.
  */
-export const asia: ReadonlyArray<Lesson> = [
+export const asia: ReadonlyArray<LessonDraft> = [
   {
     id: "east-asia",
     title: "Asie de l’Est",
@@ -158,8 +220,78 @@ export const asia: ReadonlyArray<Lesson> = [
   },
 ];
 
+const {
+  bengali,
+  birman,
+  chinois,
+  cingalais,
+  coréen,
+  dari,
+  divehi,
+  dzongkha,
+  filipino,
+  hindi,
+  indonésien,
+  japonais,
+  kazakh,
+  khmer,
+  kirghiz,
+  lao,
+  malais,
+  mongol,
+  népalais,
+  ourdou,
+  ouzbek,
+  pachto,
+  tadjik,
+  tamoul,
+  tétoum,
+  thaï,
+  turkmène,
+  vietnamien,
+} = languages;
+
+/**
+ * The official languages of Asia's countries: those official at national
+ * level, or the de facto national language where none is official de jure
+ * (Japon). Languages official only in a state or province, such as India's
+ * scheduled languages, are left out.
+ */
+export const asiaLanguages: OfficialLanguages = {
+  CN: [chinois],
+  JP: [japonais],
+  KR: [coréen],
+  KP: [coréen],
+  MN: [mongol],
+  TH: [thaï],
+  VN: [vietnamien],
+  ID: [indonésien],
+  PH: [filipino, anglais],
+  MY: [malais],
+  SG: [anglais, malais, chinois, tamoul],
+  KH: [khmer],
+  LA: [lao],
+  MM: [birman],
+  BN: [malais],
+  TL: [tétoum, portugais],
+  IN: [hindi, anglais],
+  PK: [ourdou, anglais],
+  BD: [bengali],
+  LK: [cingalais, tamoul],
+  NP: [népalais],
+  BT: [dzongkha],
+  MV: [divehi],
+  AF: [pachto, dari],
+  // Russian is "officially used on a par with" Kazakh.
+  KZ: [kazakh, russe],
+  UZ: [ouzbek],
+  TM: [turkmène],
+  KG: [kirghiz, russe],
+  TJ: [tadjik],
+};
+
 /** Oceania's Lessons, in Course order. */
-export const oceania: ReadonlyArray<Lesson> = [
+export const oceania: ReadonlyArray<LessonDraft> = [
   {
     id: "oceania",
     title: "Océanie",
@@ -182,3 +314,42 @@ export const oceania: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const {
+  bichelamar,
+  fidjien,
+  gilbertin,
+  hindiFidjien,
+  hiriMotu,
+  maori,
+  marshallais,
+  nauruan,
+  paluan,
+  samoan,
+  tokPisin,
+  tongien,
+  tuvaluan,
+} = languages;
+
+/**
+ * The official languages of Oceania's countries: those official at national
+ * level, or the de facto national language where none is official de jure
+ * (Australie, anglais in Nouvelle-Zélande). Sign languages and languages
+ * official only in a state, as in Micronesia, are left out.
+ */
+export const oceaniaLanguages: OfficialLanguages = {
+  AU: [anglais],
+  NZ: [anglais, maori],
+  PG: [anglais, tokPisin, hiriMotu],
+  FJ: [anglais, fidjien, hindiFidjien],
+  SB: [anglais],
+  VU: [bichelamar, anglais, français],
+  WS: [samoan, anglais],
+  TO: [tongien, anglais],
+  KI: [anglais, gilbertin],
+  TV: [tuvaluan, anglais],
+  NR: [nauruan, anglais],
+  PW: [paluan, anglais],
+  FM: [anglais],
+  MH: [marshallais, anglais],
+};

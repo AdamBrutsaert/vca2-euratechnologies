@@ -43,14 +43,14 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
 
   expect(progress).toEqual({
     // Four Concepts per country: its flag, its capital, its location and its
-    // languages; Bolivia has no languages yet, so only three.
+    // languages.
     mastered: 4,
     inProgress: 3,
-    unseen: 28,
+    unseen: 29,
     lessons: [
       { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 13 },
       { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 8 },
-      { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 7 },
+      { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 8 },
     ],
     // Checked in dailyGoal.test.ts.
     dailyGoal: expect.anything(),
