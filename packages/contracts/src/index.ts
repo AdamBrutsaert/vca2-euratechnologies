@@ -277,6 +277,14 @@ export const ConceptName = Schema.Struct({
 });
 export type ConceptName = typeof ConceptName.Type;
 
+/** A Lesson, as the Learner reads it. */
+export const LessonName = Schema.Struct({
+  lessonId: Schema.String,
+  /** E.g. "Europe de l'Ouest". */
+  title: Schema.String,
+});
+export type LessonName = typeof LessonName.Type;
+
 // ---------------------------------------------------------------------------
 // Achievements
 // ---------------------------------------------------------------------------
@@ -313,6 +321,10 @@ export const SessionSummary = Schema.Struct({
   introduced: Schema.Array(ConceptName),
   /** The Concepts that were not Mastered when the Session started and are now. */
   newlyMastered: Schema.Array(ConceptName),
+  /** The Lessons of the Course that became Completed during this Session, in Course order. */
+  lessonsCompleted: Schema.Array(LessonName),
+  /** The Lessons of the Course that were Locked when the Session started and no longer are, in Course order. */
+  lessonsOpened: Schema.Array(LessonName),
   /** Course progress, the Daily goal and the XP total, this Session included. */
   courseProgress: CourseProgress,
   /** Whether finishing this Session is what met today's Daily goal. */

@@ -68,7 +68,7 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
   });
 });
 
-test("the summary lists exactly the Concepts introduced and the Concepts newly Mastered, and the Course progress after the Session", async () => {
+test("the summary lists exactly the Concepts introduced and the Concepts newly Mastered, the Lessons Completed and opened, and the Course progress after the Session", async () => {
   const reviewed = new Set<string>();
   const { turns, progress } = await runScenario(
     (client) =>
@@ -108,5 +108,8 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
     { conceptId: "FR/language", name: "France (langue officielle)" },
   ]);
   expect(summary.newlyMastered).toEqual([{ conceptId: "FR/flag", name: "France (drapeau)" }]);
+  // France's flag alone Completes no Lesson, so none opens.
+  expect(summary.lessonsCompleted).toEqual([]);
+  expect(summary.lessonsOpened).toEqual([]);
   expect(summary.courseProgress).toEqual(progress);
 });

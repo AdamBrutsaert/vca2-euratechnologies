@@ -33,6 +33,10 @@ export interface LiveSession {
   readonly firstTriesCorrect: number;
   /** The Concepts already Mastered when the Session started. */
   readonly masteredAtStart: ReadonlyArray<string>;
+  /** The Lessons of the Course Completed when the Session started; missing from older Sessions. */
+  readonly completedAtStart?: ReadonlyArray<string>;
+  /** The Lessons of the Course Locked when the Session started; missing from older Sessions. */
+  readonly lockedAtStart?: ReadonlyArray<string>;
 }
 
 /**
