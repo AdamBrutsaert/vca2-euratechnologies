@@ -41,23 +41,36 @@ export const TipAnchorRect = Schema.Struct({
 });
 export type TipAnchorRect = typeof TipAnchorRect.Type;
 
+/** A Tip on screen, and where its anchor is. */
+export const ShownTip = Schema.Struct({ tip: TipId, anchor: TipAnchorRect });
+export type ShownTip = typeof ShownTip.Type;
+
 /**
  * Lolo's Tips as the app knows them: which ones the Learner has seen (null
  * until loaded from the server, and no Tip shows until then), the Tips
- * requested and waiting their turn, and where the first one's anchor is.
+ * requested and waiting their turn, and the one on screen.
  */
 export const TipsState = Schema.Struct({
   seen: Schema.NullOr(Schema.Array(TipId)),
   queue: Schema.Array(TipId),
-  /** The anchor of the first Tip in `queue`; null until it is found in the document. */
-  anchor: Schema.NullOr(TipAnchorRect),
+  /**
+   * The Tip on screen: the first in `queue` whose anchor is in the document.
+   * A Tip whose anchor is elsewhere keeps its place and lets the next ones by.
+   */
+  shown: Schema.NullOr(ShownTip),
+  /** Whether the document was searched for the queue's anchors since it last changed. */
+  searched: Schema.Boolean,
 });
 export type TipsState = typeof TipsState.Type;
+
+/** The Tips asked for when the app opens: the Course list is the first screen. */
+export const openingTips: ReadonlyArray<TipId> = ["courses"];
 
 export const initialTips = (requested: ReadonlyArray<TipId>): TipsState => ({
   seen: null,
   queue: [...requested],
-  anchor: null,
+  shown: null,
+  searched: false,
 });
 
 /**
@@ -70,44 +83,62 @@ export const requestTips = (state: TipsState, tips: ReadonlyArray<TipId>): TipsS
     (tip, index) =>
       !state.queue.includes(tip) && !state.seen?.includes(tip) && tips.indexOf(tip) === index,
   );
-  return fresh.length === 0 ? state : { ...state, queue: [...state.queue, ...fresh] };
+  return fresh.length === 0
+    ? state
+    : { ...state, queue: [...state.queue, ...fresh], searched: false };
 };
 
 /** The Tips seen came from the server: the queue drops those already seen. */
 export const loadedSeen = (state: TipsState, seen: ReadonlyArray<TipId>): TipsState => {
   const queue = state.queue.filter((tip) => !seen.includes(tip));
-  return { seen, queue, anchor: queue[0] === state.queue[0] ? state.anchor : null };
+  return { seen, queue, shown: null, searched: false };
 };
 
-/**
- * The Tip whose turn it is, if any: Lolo's popups wait while there is one.
- * It shows once its anchor is found (see {@link measureTipAnchor}).
- */
-export const currentTip = (state: TipsState): TipId | undefined =>
-  state.seen === null ? undefined : state.queue[0];
+/** The Tips whose anchors are looked for in the document: none until the Tips seen are loaded. */
+export const tipsToFind = (state: TipsState): ReadonlyArray<TipId> =>
+  state.seen === null ? [] : state.queue;
 
-/** "Compris": the current Tip is seen, the next one's turn comes. */
+/** The Tip on screen, if any. */
+export const shownTip = (state: TipsState): ShownTip | undefined => state.shown ?? undefined;
+
+/**
+ * Whether Lolo's popups wait: while a Tip is on screen, or may be about to
+ * be (its queue not searched yet). A Tip whose anchor isn't there holds
+ * nothing back.
+ */
+export const popupsWait = (state: TipsState): boolean =>
+  state.shown !== null || (state.seen !== null && state.queue.length > 0 && !state.searched);
+
+/** "Compris": the Tip is seen, the next one's turn comes. */
 export const markedSeen = (state: TipsState, tip: TipId): TipsState => ({
   seen: [...(state.seen ?? []), tip],
   queue: state.queue.filter((queued) => queued !== tip),
-  anchor: null,
+  shown: null,
+  searched: false,
 });
 
 /** "Ne plus afficher de Tips": every Tip is seen, none is left. */
-export const markedAllSeen = (): TipsState => ({ seen: [...tipIds], queue: [], anchor: null });
+export const markedAllSeen = (): TipsState => ({
+  seen: [...tipIds],
+  queue: [],
+  shown: null,
+  searched: true,
+});
 
 /**
  * "Revoir les Tips": no Tip is seen any more, each shows again at its moment.
- * The Courses Tip is asked for now: its moment comes back with the Course list.
+ * The opening Tips are asked for now: their moment comes back with the Course list.
  */
-export const resetSeen = (): TipsState => ({ seen: [], queue: ["courses"], anchor: null });
+export const resetSeen = (): TipsState => ({
+  seen: [],
+  queue: [...openingTips],
+  shown: null,
+  searched: false,
+});
 
-/** The anchor of `tip` was measured; ignored when it is no longer the current Tip. */
-export const measuredAnchor = (
-  state: TipsState,
-  tip: TipId,
-  anchor: TipAnchorRect | null,
-): TipsState => (currentTip(state) === tip ? { ...state, anchor } : state);
+/** The queue's anchors were searched; a Tip no longer queued is ignored. */
+export const measuredAnchor = (state: TipsState, shown: ShownTip | null): TipsState =>
+  shown !== null && !state.queue.includes(shown.tip) ? state : { ...state, shown, searched: true };
 
 /**
  * The anchor of a Tip in the document, scrolled into view the first time,
@@ -132,33 +163,57 @@ const measure = (tip: TipId, scroll: boolean): TipAnchorRect | null => {
   };
 };
 
-const sameRect = (a: TipAnchorRect | null, b: TipAnchorRect | null) =>
+const sameShown = (a: ShownTip | null, b: ShownTip | null) =>
   a === b ||
   (a !== null &&
     b !== null &&
-    (Object.keys(a) as Array<keyof TipAnchorRect>).every((key) => a[key] === b[key]));
+    a.tip === b.tip &&
+    (Object.keys(a.anchor) as Array<keyof TipAnchorRect>).every(
+      (key) => a.anchor[key] === b.anchor[key],
+    ));
 
 /**
- * While a Tip is current, finds its anchor in the document and follows it as
- * the page moves (it loads, scrolls or is resized), sending where it is.
+ * While Tips are queued, finds the first one whose anchor is in the document
+ * and follows that anchor as the page moves (it loads, scrolls or is
+ * resized), sending which Tip it is and where, or null when no anchor is there.
  */
-export const measureTipAnchor = <M>(
-  tip: TipId,
-  toMessage: (tip: TipId, anchor: TipAnchorRect | null) => M,
+export const measureTipAnchors = <M>(
+  tips: ReadonlyArray<TipId>,
+  toMessage: (shown: ShownTip | null) => M,
 ) =>
-  Subscription.make("tipAnchor", tip, (tip) => {
-    let scrolled = false;
+  Subscription.make("tipAnchors", tips.join(" "), (key) => {
+    const queue = key.split(" ") as Array<TipId>;
+    const scrolled = new Set<TipId>();
     return Stream.tick("150 millis").pipe(
-      Stream.map(() => {
-        const anchor = measure(tip, !scrolled);
-        // Scrolled once found: measured again next tick, where it landed.
-        if (anchor !== null) scrolled = true;
-        return anchor;
+      Stream.map((): ShownTip | null => {
+        for (const tip of queue) {
+          const anchor = measure(tip, !scrolled.has(tip));
+          // Scrolled once found: measured again next tick, where it landed.
+          if (anchor !== null) {
+            scrolled.add(tip);
+            return { tip, anchor };
+          }
+        }
+        return null;
       }),
-      Stream.changesWith(sameRect),
-      Stream.map((anchor) => toMessage(tip, anchor)),
+      Stream.changesWith(sameShown),
+      Stream.map(toMessage),
     );
   });
+
+/** Loads the Tips the Learner has seen; null when that fails. */
+export class LoadTipsSeen extends Command.Service<LoadTipsSeen>()("tips/LoadTipsSeen", {
+  args: { learnerId: Schema.String },
+  success: Schema.NullOr(Schema.Array(TipId)),
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId }) =>
+        client.tips.seen({ params: { learnerId } }).pipe(Effect.orElseSucceed(() => null));
+    }),
+  );
+}
 
 /** Tells the server the Learner saw a Tip; a failure only means it may show again. */
 export class MarkTipSeen extends Command.Service<MarkTipSeen>()("tips/MarkTipSeen", {

@@ -28,20 +28,24 @@ import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
 import { TipOverlay } from "./tips/TipOverlay.ts";
 import {
-  currentTip,
   initialTips,
   loadedSeen,
+  LoadTipsSeen,
   MarkAllTipsSeen,
   markedAllSeen,
   markedSeen,
   MarkTipSeen,
   measuredAnchor,
-  measureTipAnchor,
+  measureTipAnchors,
+  openingTips,
+  popupsWait,
   requestTips,
   ResetTips,
   resetSeen,
+  ShownTip,
+  shownTip,
   tipAnchor,
-  TipAnchorRect,
+  tipsToFind,
   TipsState,
 } from "./tips/tips.ts";
 import { XpTotalView } from "./xp/XpView.ts";
@@ -171,7 +175,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   FailedLoadTipsSeen: {},
   /** The moment these Tips explain has come: each shows unless seen already. */
   RequestedTips: { tips: Schema.Array(TipId) },
-  MeasuredTipAnchor: { tip: TipId, anchor: Schema.NullOr(TipAnchorRect) },
+  MeasuredTipAnchor: { shown: Schema.NullOr(ShownTip) },
   ClickedTipGotIt: { tip: TipId },
   ClickedTurnOffTips: {},
   RequestedSeeTipsAgain: {},
@@ -278,25 +282,6 @@ export class LoadAchievements extends Command.Service<LoadAchievements>()("app/L
   );
 }
 
-/** Loads the Tips the Learner has seen; until it succeeds, no Tip shows. */
-export class LoadTipsSeen extends Command.Service<LoadTipsSeen>()("app/LoadTipsSeen", {
-  args: { learnerId: Schema.String },
-  success: AppMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const client = yield* HttpApiClient.make(Api);
-      return ({ learnerId }) =>
-        client.tips.seen({ params: { learnerId } }).pipe(
-          Effect.match({
-            onSuccess: (seen) => AppMessage.SucceededLoadTipsSeen({ seen }),
-            onFailure: () => AppMessage.FailedLoadTipsSeen(),
-          }),
-        );
-    }),
-  );
-}
-
 /** Picks what Lolo says at each moment, at random among its lines. */
 export class PickLoloLines extends Command.Service<PickLoloLines>()("app/PickLoloLines", {
   args: { cues: Schema.Array(LoloCue) },
@@ -356,11 +341,23 @@ const loadingLeague = LeagueState.cases.Loading.make({});
 const offersWeakSpots = (progress: typeof CourseProgressState.Type) =>
   progress._tag === "Loaded" && progress.progress.inProgress > 0;
 
-/** On the Course's page, the Weak spots Tip comes the first time its button is there. */
-const weakSpotsTip =
-  (screen: typeof AppModel.Type.screen, progress: typeof CourseProgressState.Type) =>
-  (tips: TipsState): TipsState =>
-    screen === "home" && offersWeakSpots(progress) ? requestTips(tips, ["weak-spots"]) : tips;
+/**
+ * The Tips a screen brings as it shows: on the Course's page the Lessons, and
+ * Weak spots once its button is there; on the League's page, the League.
+ */
+const screenTips = (
+  screen: typeof AppModel.Type.screen,
+  progress: typeof CourseProgressState.Type,
+): Array<TipId> =>
+  screen === "home"
+    ? ["lessons", ...(offersWeakSpots(progress) ? (["weak-spots"] as const) : [])]
+    : screen === "league"
+      ? ["league"]
+      : [];
+
+/** Lolo's popup on screen: none while a Tip is, or may be about to be. */
+const loloPopupOf = (model: typeof AppModel.Type) =>
+  popupsWait(model.tips) ? undefined : model.loloPopups[0];
 
 /** The Account entry point: who is signed in, or an invitation to sign in. */
 const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
@@ -429,13 +426,19 @@ export const AppNoDeps = Html.component({
       summary: null,
       streakWentUp: false,
       muted: $.props.muted,
-      tips: initialTips($.props.resetLink === null ? ["courses"] : []),
+      tips: initialTips($.props.resetLink === null ? openingTips : []),
       loloPopups: [],
       loloPopupsMade: 0,
     }).run(
       LoadCourses.make({}),
       LoadAccount.make({}),
-      LoadTipsSeen.make({ learnerId: $.props.learnerId }),
+      LoadTipsSeen.make({ learnerId: $.props.learnerId }).pipe(
+        Command.map((seen) =>
+          seen === null
+            ? AppMessage.FailedLoadTipsSeen()
+            : AppMessage.SucceededLoadTipsSeen({ seen }),
+        ),
+      ),
     ),
   update: {
     SucceededLoadCourses: ($, { courses }) =>
@@ -448,7 +451,7 @@ export const AppNoDeps = Html.component({
         screen: () => "home" as const,
         course: () => course,
         courseProgress: () => loading,
-        tips: (tips) => requestTips(tips, ["lessons"]),
+        tips: (tips) => requestTips(tips, screenTips("home", loading)),
       }).run(
         focusTitle,
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
@@ -458,7 +461,7 @@ export const AppNoDeps = Html.component({
       const courseProgress = CourseProgressState.cases.Loaded.make({ progress });
       return $.evolve({
         courseProgress: () => courseProgress,
-        tips: weakSpotsTip($.model.screen, courseProgress),
+        tips: (tips) => requestTips(tips, screenTips($.model.screen, courseProgress)),
       });
     },
     FailedLoadCourseProgress: ($) =>
@@ -523,7 +526,12 @@ export const AppNoDeps = Html.component({
     RequestedLeaveSession: ($) => {
       const { course } = $.model;
       if (course === null) return $.model;
-      return $.evolve({ screen: () => "home" as const, courseProgress: () => loading }).run(
+      // Back on the Course's page after a Session: the Daily goal it counts towards.
+      return $.evolve({
+        screen: () => "home" as const,
+        courseProgress: () => loading,
+        tips: (tips) => requestTips(tips, ["daily-goal"]),
+      }).run(
         focusTitle,
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       );
@@ -533,7 +541,7 @@ export const AppNoDeps = Html.component({
       $.evolve({
         screen: () => "home" as const,
         tips: (tips) =>
-          weakSpotsTip("home", $.model.courseProgress)(requestTips(tips, ["daily-goal"])),
+          requestTips(tips, ["daily-goal", ...screenTips("home", $.model.courseProgress)]),
       }).run(focusTitle),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
     ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
@@ -545,7 +553,7 @@ export const AppNoDeps = Html.component({
         screen: () => "league" as const,
         backFromPage: backFrom($.model),
         league: () => loadingLeague,
-        tips: (tips) => requestTips(tips, ["league"]),
+        tips: (tips) => requestTips(tips, screenTips("league", $.model.courseProgress)),
       }).run(focusTitle, LoadLeague.make({})),
     SucceededLoadLeague: ($, { league }) =>
       $.evolve({ league: () => LeagueState.cases.Loaded.make({ league }) }),
@@ -586,14 +594,13 @@ export const AppNoDeps = Html.component({
     ClickedBackFromPage: ($) =>
       $.evolve({
         screen: () => $.model.backFromPage,
-        tips: weakSpotsTip($.model.backFromPage, $.model.courseProgress),
+        tips: (tips) => requestTips(tips, screenTips($.model.backFromPage, $.model.courseProgress)),
       }).run(focusTitle),
     SucceededLoadTipsSeen: ($, { seen }) => $.evolve({ tips: (tips) => loadedSeen(tips, seen) }),
     // Tips stay off: better none than every one again.
     FailedLoadTipsSeen: ($) => $.model,
     RequestedTips: ($, { tips }) => $.evolve({ tips: (state) => requestTips(state, tips) }),
-    MeasuredTipAnchor: ($, { tip, anchor }) =>
-      $.evolve({ tips: (tips) => measuredAnchor(tips, tip, anchor) }),
+    MeasuredTipAnchor: ($, { shown }) => $.evolve({ tips: (tips) => measuredAnchor(tips, shown) }),
     ClickedTipGotIt: ($, { tip }) =>
       $.evolve({ tips: (tips) => markedSeen(tips, tip) }).run(
         MarkTipSeen.make({ learnerId: $.props.learnerId, tip }),
@@ -606,12 +613,12 @@ export const AppNoDeps = Html.component({
       $.evolve({ tips: () => resetSeen() }).run(ResetTips.make({ learnerId: $.props.learnerId })),
   },
   subscriptions: ({ model }) => {
-    const tip = currentTip(model.tips);
+    const tips = tipsToFind(model.tips);
     // Lolo's popups wait, their clock stopped, while a Tip is up.
-    const popup = tip === undefined ? model.loloPopups[0] : undefined;
+    const popup = loloPopupOf(model);
     return [
-      tip !== undefined &&
-        measureTipAnchor(tip, (tip, anchor) => AppMessage.MeasuredTipAnchor({ tip, anchor })),
+      tips.length > 0 &&
+        measureTipAnchors(tips, (shown) => AppMessage.MeasuredTipAnchor({ shown })),
       popup !== undefined &&
         Subscription.make("loloPopupTimeout", popup.id, (id) =>
           Stream.fromEffect(
@@ -820,7 +827,7 @@ export const AppNoDeps = Html.component({
             lessonId: model.lessonId,
             kind: model.sessionKind,
             muted: model.muted,
-            tipShown: currentTip(model.tips) !== undefined && model.tips.anchor !== null,
+            tipShown: shownTip(model.tips) !== undefined,
           },
           onEmit: {
             ToggledMute: () => AppMessage.ToggledMute(),
@@ -899,21 +906,18 @@ export const AppNoDeps = Html.component({
                   .children("Revenir à l’accueil"),
               ),
           ),
-      LoloPopup(h, currentTip(model.tips) === undefined ? model.loloPopups[0] : undefined, (id) =>
-        AppMessage.DismissedLoloPopup({ id }),
-      ),
+      LoloPopup(h, loloPopupOf(model), (id) => AppMessage.DismissedLoloPopup({ id })),
       TipView(h, model.tips),
     ),
 });
 
-/** The current Tip, once its anchor is found. */
+/** The Tip on screen, over its anchor. */
 function TipView(h: Html.H<typeof AppMessage.Type>, tips: TipsState) {
-  const tip = currentTip(tips);
+  const shown = shownTip(tips);
   return (
-    tip !== undefined &&
-    tips.anchor !== null &&
-    TipOverlay(h, tip, tips.anchor, {
-      gotIt: AppMessage.ClickedTipGotIt({ tip }),
+    shown !== undefined &&
+    TipOverlay(h, shown.tip, shown.anchor, {
+      gotIt: AppMessage.ClickedTipGotIt({ tip: shown.tip }),
       turnOff: AppMessage.ClickedTurnOffTips(),
     })
   );
