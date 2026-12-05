@@ -1,6 +1,11 @@
 import { expect, it } from "vite-plus/test";
 import { elements } from "../src/elements.ts";
 import { historyCourses } from "../src/history.ts";
+import { humanBody } from "../src/humanBody.ts";
+import { livingWorld } from "../src/livingWorld.ts";
+import { planetEarth } from "../src/planetEarth.ts";
+import { scientists } from "../src/scientists.ts";
+import { solarSystem } from "../src/solarSystem.ts";
 import { countriesOfTheWorld, factConceptId, factKinds } from "../src/index.ts";
 
 /** About two short sentences: what fits on the Introduction card on a phone. */
@@ -25,6 +30,21 @@ const courses: Record<string, ReadonlyArray<readonly [string, string]>> = {
   ),
   Sciences: elements.lessons.flatMap((lesson) =>
     lesson.elements.map((element) => [element.symbol, element.description] as const),
+  ),
+  "Système solaire": solarSystem.lessons.flatMap((lesson) =>
+    lesson.bodies.map((body) => [body.id, body.description] as const),
+  ),
+  "Corps humain": humanBody.lessons.flatMap((lesson) =>
+    lesson.parts.map((part) => [part.id, part.description] as const),
+  ),
+  "La Terre": planetEarth.lessons.flatMap((lesson) =>
+    lesson.terms.map((term) => [term.id, term.description] as const),
+  ),
+  "Le vivant": livingWorld.lessons.flatMap((lesson) =>
+    lesson.animals.map((animal) => [animal.id, animal.description] as const),
+  ),
+  "Savants et découvertes": scientists.lessons.flatMap((lesson) =>
+    lesson.discoveries.map((discovery) => [discovery.id, discovery.description] as const),
   ),
 };
 

@@ -14,8 +14,8 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 
 /**
  * Something the web app shows the Learner: a piece of text, a flag, a country
- * highlighted on a map, or an element's cell highlighted in the periodic
- * table.
+ * highlighted on a map, an element's cell highlighted in the periodic table,
+ * or one part of a diagram highlighted.
  */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
@@ -23,6 +23,8 @@ export const Face = Schema.TaggedUnion({
   Map: { countryCode: Schema.String },
   /** The periodic table, which comes from the Course package, with one element's cell highlighted: its atomic number. */
   PeriodicTable: { number: Schema.Int },
+  /** A diagram, which comes from the Course package, such as the human body, with one of its parts highlighted. */
+  Diagram: { diagram: Schema.String, part: Schema.String },
 });
 export type Face = typeof Face.Type;
 
@@ -105,6 +107,17 @@ export const Game = Schema.TaggedUnion({
     instruction: Schema.String,
     prompt: Face,
   },
+  /**
+   * A Recall Game: the Learner taps the part of a diagram, which comes from
+   * the Course package, that the prompt names, such as an organ on the human body.
+   */
+  PlaceOnDiagram: {
+    /** What the Learner is asked to do, e.g. "Où se trouve cet organe ?". */
+    instruction: Schema.String,
+    prompt: Face,
+    /** The diagram to tap a part of, e.g. "organs". */
+    diagram: Schema.String,
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -117,6 +130,7 @@ export const recallGames: ReadonlySet<Game["_tag"]> = new Set([
   "PickOnMap",
   "PlaceOnTimeline",
   "PlaceInPeriodicTable",
+  "PlaceOnDiagram",
 ]);
 
 export const Exercise = Schema.Struct({
@@ -145,6 +159,8 @@ export const Answer = Schema.TaggedUnion({
   PlaceOnTimeline: { position: Schema.Int },
   /** The cell tapped in the periodic table: the atomic number of the element that belongs there. */
   PlaceInPeriodicTable: { number: Schema.Int },
+  /** The part of the diagram tapped. */
+  PlaceOnDiagram: { part: Schema.String },
 });
 export type Answer = typeof Answer.Type;
 

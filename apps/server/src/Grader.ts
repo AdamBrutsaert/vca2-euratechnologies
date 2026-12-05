@@ -47,6 +47,10 @@ const gradeOne = (
       const correct = solution._tag === "PlaceInPeriodicTable" && answer.number === solution.number;
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
     }
+    case "PlaceOnDiagram": {
+      const correct = solution._tag === "PlaceOnDiagram" && answer.part === solution.part;
+      return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
+    }
     case "MatchPairs":
       return { verdict: "wrong", correctAnswer, solution };
   }

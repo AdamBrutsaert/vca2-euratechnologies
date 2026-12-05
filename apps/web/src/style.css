@@ -214,6 +214,11 @@
   --color-ptable-cell-hover: var(--gray-300);
   --color-ptable-cell-border: var(--gray-500);
   --color-ptable-mini-cell: var(--gray-300);
+  /* Diagrams: parts like map land on a sea background; the outline they sit
+     on (a body, say) a step lighter than the parts, and lines darker. Picked,
+     correct and wrong parts reuse the map's colors. */
+  --color-diagram-decor: var(--gray-200);
+  --color-diagram-line: var(--gray-500);
 
   /* Course theme: a container with `data-course-color` swaps these (the
      border is the one to draw on the subtle fill, 3:1 or more). Without a key
@@ -4035,6 +4040,117 @@ button.lesson-badge {
 .intro-card-context:has(.ptable-mini) {
   order: 1;
   width: min(14rem, 100%);
+}
+
+/* ==========================================================================
+   Diagrams: a small one showing a part (see DiagramView), and the place on
+   a diagram Game, where the Learner taps a part
+   ========================================================================== */
+
+.diagram,
+.diagram-canvas {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-map-sea);
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+.diagram {
+  height: auto;
+  max-height: 16rem;
+}
+
+.diagram-decor {
+  fill: var(--color-diagram-decor);
+}
+
+.diagram-lines {
+  fill: none;
+  stroke: var(--color-diagram-line);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Even-odd, so a ring, like a layer of the Earth, keeps its hole. */
+.diagram-part {
+  fill: var(--color-map-land);
+  fill-rule: evenodd;
+  stroke: var(--color-map-border);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  transition: fill 150ms ease-out;
+}
+
+.diagram-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.diagram-part[data-state="highlight"],
+.diagram-part[data-state="selected"] {
+  fill: var(--color-map-highlight);
+}
+
+.diagram-part[data-state="correct"] {
+  fill: var(--color-map-correct);
+  stroke: var(--color-map-outline-strong);
+  stroke-width: 2;
+}
+
+.diagram-part[data-state="wrong"] {
+  fill: var(--color-map-wrong);
+}
+
+/* Printed over the parts, it lets taps through to them. */
+.diagram-text {
+  fill: var(--color-text);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.diagram-picker {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Tall enough to aim at a small part, short enough to leave the legend and
+   the feedback in view. */
+.diagram-canvas {
+  height: clamp(14rem, 42dvh, 30rem);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.diagram-canvas:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.diagram-canvas .diagram-part {
+  cursor: pointer;
+}
+
+.diagram-canvas[data-revealed] .diagram-part {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .diagram-canvas:not([data-revealed]) .diagram-part:not([data-state]):hover {
+    fill: var(--color-map-land-hover);
+  }
+}
+
+/* Beside a Concept's name on its Introduction card, the diagram goes under it, wide enough to read. */
+.intro-card-subject:has(.diagram) {
+  flex-direction: column;
+}
+
+.intro-card-context:has(.diagram) {
+  order: 1;
+  width: min(16rem, 100%);
 }
 
 /* ==========================================================================

@@ -5,11 +5,17 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./diagrams": "./src/diagrams.ts",
     "./elements": "./src/elements.ts",
     "./flags": "./src/flags.ts",
     "./history": "./src/history.ts",
+    "./humanBody": "./src/humanBody.ts",
+    "./livingWorld": "./src/livingWorld.ts",
     "./look": "./src/look.ts",
-    "./map": "./src/map.ts"
+    "./map": "./src/map.ts",
+    "./planetEarth": "./src/planetEarth.ts",
+    "./scientists": "./src/scientists.ts",
+    "./solarSystem": "./src/solarSystem.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",

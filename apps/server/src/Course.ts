@@ -5,6 +5,11 @@ import { Context, Effect, Layer } from "effect";
 import { elementsInCatalogue } from "./elements.ts";
 import { countriesOfTheWorldCourse } from "./countriesOfTheWorld.ts";
 import { historyInCatalogue } from "./history.ts";
+import { humanBodyInCatalogue } from "./humanBody.ts";
+import { livingWorldInCatalogue } from "./livingWorld.ts";
+import { planetEarthInCatalogue } from "./planetEarth.ts";
+import { scientistsInCatalogue } from "./scientists.ts";
+import { solarSystemInCatalogue } from "./solarSystem.ts";
 
 /** A Lesson as the Session engine sees it: Concept IDs in Course order. */
 export interface CourseLesson {
@@ -30,6 +35,7 @@ interface TemplateBase<G extends Game["_tag"]> {
 type TextFace = Extract<Face, { readonly _tag: "Text" }>;
 type MapFace = Extract<Face, { readonly _tag: "Map" }>;
 type PeriodicTableFace = Extract<Face, { readonly _tag: "PeriodicTable" }>;
+type DiagramFace = Extract<Face, { readonly _tag: "Diagram" }>;
 
 /**
  * One way an Exercise can ask about a Concept: in which Game, and from which
@@ -56,7 +62,9 @@ export type ExerciseTemplate =
        */
       readonly years: Years;
     })
-  | (TemplateBase<"PlaceInPeriodicTable"> & { readonly answer: PeriodicTableFace });
+  | (TemplateBase<"PlaceInPeriodicTable"> & { readonly answer: PeriodicTableFace })
+  /** The part to tap, on the diagram the answer names. */
+  | (TemplateBase<"PlaceOnDiagram"> & { readonly answer: DiagramFace });
 
 /** A stretch of years, both included, such as a single year or a whole century. Negative is before Christ. */
 export interface Years {
@@ -198,6 +206,11 @@ export class Courses extends Context.Service<
   static readonly layerLive = Courses.layer([
     countriesOfTheWorldInCatalogue,
     elementsInCatalogue,
+    solarSystemInCatalogue,
+    humanBodyInCatalogue,
+    planetEarthInCatalogue,
+    livingWorldInCatalogue,
+    scientistsInCatalogue,
     ...historyInCatalogue,
   ]);
 }
