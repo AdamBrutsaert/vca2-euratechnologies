@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { countryName, flagOf, playSession, runScenario, textOf, type Turn } from "./harness.ts";
+import { choose, playSession, read, runScenario, type Turn } from "./harness.ts";
 
 /** The Session summary, from the answer that finished the Session. */
 const summaryOf = (turns: ReadonlyArray<Turn>) => {
@@ -14,10 +14,7 @@ test("first-try accuracy ignores Retries: one wrong answer out of 10 is 90%", as
   const turns = await runScenario((client) =>
     playSession(client, "learner", (exercise) => {
       // The third answer is wrong; its Retry, at the end, is right.
-      const correct = ++answers !== 3;
-      const right = countryName(flagOf(exercise.game.prompt));
-      return exercise.game.options.find((option) => (textOf(option.face) === right) === correct)!
-        .id;
+      return choose(exercise, ++answers !== 3);
     }),
   );
 
@@ -32,10 +29,12 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
       mastery: {
         learner: [
           { conceptId: "FR/flag", mastery: 5 },
+          { conceptId: "FR/capital", mastery: 1 },
           { conceptId: "DE/flag", mastery: 2 },
           { conceptId: "ES/flag", mastery: 0 },
           { conceptId: "IT/flag", mastery: 5 },
-          { conceptId: "PT/flag", mastery: 5 },
+          { conceptId: "IT/capital", mastery: 5 },
+          { conceptId: "PT/capital", mastery: 5 },
         ],
         "someone-else": [{ conceptId: "BE/flag", mastery: 5 }],
       },
@@ -43,12 +42,13 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
   );
 
   expect(progress).toEqual({
-    mastered: 3,
-    inProgress: 2,
-    unseen: 2,
+    // Two Concepts per country: its flag and its capital.
+    mastered: 4,
+    inProgress: 3,
+    unseen: 7,
     lessons: [
-      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 1, unseen: 2 },
-      { lessonId: "south", title: "Sud", mastered: 2, inProgress: 1, unseen: 0 },
+      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 5 },
+      { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 2 },
     ],
   });
 });
@@ -59,14 +59,11 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
     (client) =>
       Effect.gen(function* () {
         const turns = yield* playSession(client, "learner", (exercise) => {
-          const country = flagOf(exercise.game.prompt);
+          const { conceptId } = read(exercise);
           // Each Review is answered wrong once, then right on its Retry.
-          const correct = !exercise.review || reviewed.has(country);
-          if (exercise.review) reviewed.add(country);
-          const right = countryName(country);
-          return exercise.game.options.find(
-            (option) => (textOf(option.face) === right) === correct,
-          )!.id;
+          const correct = !exercise.review || reviewed.has(conceptId);
+          if (exercise.review) reviewed.add(conceptId);
+          return choose(exercise, correct);
         });
         const progress = yield* client.progress.course({ params: { learnerId: "learner" } });
         return { turns, progress };
@@ -83,14 +80,14 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
     },
   );
 
-  const asked = turns.map(({ exercise }) => flagOf(exercise.game.prompt));
-  expect(asked).toContain("FR");
-  expect(reviewed).toContain("DE");
+  const asked = turns.map(({ exercise }) => read(exercise).conceptId);
+  expect(asked).toContain("FR/flag");
+  expect(reviewed).toContain("DE/flag");
   const summary = summaryOf(turns);
   expect(summary.introduced).toEqual([
+    { conceptId: "FR/capital", name: "France (capitale)" },
+    { conceptId: "DE/capital", name: "Allemagne (capitale)" },
     { conceptId: "BE/flag", name: "Belgique (drapeau)" },
-    { conceptId: "CH/flag", name: "Suisse (drapeau)" },
-    { conceptId: "ES/flag", name: "Espagne (drapeau)" },
   ]);
   expect(summary.newlyMastered).toEqual([{ conceptId: "FR/flag", name: "France (drapeau)" }]);
   expect(summary.courseProgress).toEqual(progress);
