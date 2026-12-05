@@ -10,6 +10,7 @@ export const SoundName = Schema.Literals([
   "dailyGoal",
   "achievement",
   "promotion",
+  "lessonOpened",
 ]);
 export type SoundName = typeof SoundName.Type;
 
@@ -81,6 +82,13 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: C6, to: E6, at: 1.96, duration: 0.16, wave: "triangle" },
     { frequency: E6, at: 2.14, duration: 0.5, wave: "sine", volume: 0.1 },
     { frequency: G5, at: 2.14, duration: 0.5, wave: "triangle", volume: 0.06 },
+  ],
+  // A lock clicking open, then a shimmer rising out of it.
+  lessonOpened: [
+    { frequency: 1800, to: 900, at: 0, duration: 0.04, wave: "square", volume: 0.05 },
+    { frequency: 1400, to: 700, at: 0.06, duration: 0.04, wave: "square", volume: 0.05 },
+    { frequency: G5, to: C6, at: 0.12, duration: 0.3, wave: "sine" },
+    { frequency: E6, at: 0.3, duration: 0.45, wave: "triangle", volume: 0.07 },
   ],
 };
 

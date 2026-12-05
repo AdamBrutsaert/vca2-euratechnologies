@@ -27,6 +27,8 @@ import { LeagueView } from "./league/LeagueView.ts";
 import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { LessonGraph } from "./progress/LessonGraph.ts";
+import { LessonOpening, lessonOpeningSequence } from "./progress/lessonOpening.ts";
+import { plural } from "./progress/lessons.ts";
 import { LessonsView, SaveLessonsView } from "./progress/lessonsView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
@@ -131,6 +133,13 @@ export const AppModel = Schema.Struct({
    * screen; null until first loaded.
    */
   dailyGoal: Schema.NullOr(DailyGoal),
+  /**
+   * The Lessons the Session just ended Completed and opened, from leaving its
+   * summary until the Course page has played them, once.
+   */
+  lessonOpening: Schema.NullOr(LessonOpening),
+  /** What the Course page announces once the Lessons just opened have opened. */
+  lessonsOpenedNews: Schema.NullOr(Schema.String),
   /** The Locked Lesson touched last: the Locked Tip points at it. */
   lockedLessonTouched: Schema.NullOr(Schema.String),
   league: LeagueState,
@@ -179,6 +188,10 @@ export const AppMessage = UiSchema.TaggedEnum({
   DismissedAchievementCard: { achievementId: Schema.String },
   RequestedLeaveSession: {},
   ClickedBackHome: {},
+  /** The first lock of the Lessons just opened breaks. */
+  ReachedLessonUnlock: {},
+  /** The Course page has played the Lessons just changed; and said so. */
+  FinishedLessonOpening: {},
   ToggledMute: {},
   LoadedAccount: { account: AccountState },
   ClickedAccount: {},
@@ -396,6 +409,28 @@ const summaryArrived = (muted: boolean, summary: typeof SessionSummary.Type) => 
   PickLoloLines.make({ cues: summaryCues(summary) }),
 ];
 
+/** The Lessons a summary changed, to play on the Course page; none if it changed none. */
+const lessonOpeningOf = (summary: typeof SessionSummary.Type | null): LessonOpening | null =>
+  summary === null || (summary.lessonsCompleted.length === 0 && summary.lessonsOpened.length === 0)
+    ? null
+    : {
+        completed: summary.lessonsCompleted.map(({ lessonId }) => lessonId),
+        opened: summary.lessonsOpened.map(({ lessonId }) => lessonId),
+      };
+
+const titles = new Intl.ListFormat("fr-FR", { type: "conjunction" });
+
+/** "Leçons débloquées : Sud et Nord", as the Course page announces them. */
+const lessonsOpenedNews = (opened: ReadonlyArray<{ readonly title: string }>) =>
+  opened.length === 0
+    ? null
+    : `${plural(opened.length, "Leçon débloquée", "Leçons débloquées")} : ${titles.format(
+        opened.map(({ title }) => title),
+      )}`;
+
+/** How long the news of the Lessons just opened stays, after they have opened, to be read out. */
+const lessonOpeningNewsLinger = 4000;
+
 const ScreenTitle = Html.ref("App.screenTitle", "h1");
 const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 
@@ -464,9 +499,10 @@ const HomeCourseProgress = (
       touchedId: model.lockedLessonTouched,
       onTouch: (lessonId) => AppMessage.TouchedLockedLesson({ lessonId }),
     },
+    opening: model.lessonOpening,
     graph: () =>
       LessonGraph(h, {
-        props: { progress },
+        props: { progress, opening: model.lessonOpening },
         onEmit: {
           RequestedPlay: ({ lessonId }) => AppMessage.RequestedPlayLessonGraph({ lessonId }),
           TouchedLocked: ({ lessonId }) => AppMessage.TouchedLockedLesson({ lessonId }),
@@ -482,6 +518,8 @@ const playLesson = (lessonId: string) =>
     sessionKind: () => "Regular" as const,
     lessonId: () => lessonId,
     streakWentUp: () => false,
+    lessonOpening: () => null,
+    lessonsOpenedNews: () => null,
   }) satisfies UiStruct.EvolveFields<typeof AppModel.Type>;
 
 /** The screen a page opened from the toolbar goes back to: the one it was opened from. */
@@ -523,6 +561,8 @@ export const AppNoDeps = Html.component({
       lessonId: null,
       courseProgress: loading,
       dailyGoal: null,
+      lessonOpening: null,
+      lessonsOpenedNews: null,
       lockedLessonTouched: null,
       league: loadingLeague,
       summary: null,
@@ -600,6 +640,8 @@ export const AppNoDeps = Html.component({
         sessionKind: () => "WeakSpots" as const,
         lessonId: () => null,
         streakWentUp: () => false,
+        lessonOpening: () => null,
+        lessonsOpenedNews: () => null,
       }).viewTransition(sessionIn),
     TouchedLockedLesson: ($, { lessonId }) =>
       $.evolve({
@@ -666,15 +708,26 @@ export const AppNoDeps = Html.component({
         )
         .viewTransition(back);
     },
-    // Back on the Course's page after a Session: the Daily goal it counts towards.
+    // Back on the Course's page after a Session: the Daily goal it counts towards, and
+    // the Lessons the Session Completed and opened, played on the graph or list once.
     ClickedBackHome: ($) =>
       $.evolve({
         screen: () => "home" as const,
         tips: (tips) =>
           requestTips(tips, ["daily-goal", ...screenTips("home", $.model.courseProgress)]),
+        lessonOpening: () => lessonOpeningOf($.model.summary),
+        lessonsOpenedNews: () => null,
       })
         .run(focusTitle)
         .viewTransition(back),
+    ReachedLessonUnlock: ($) => {
+      const opened = $.model.summary?.lessonsOpened ?? [];
+      return $.evolve({ lessonsOpenedNews: () => lessonsOpenedNews(opened) }).run(
+        ...(opened.length > 0 ? playSound($.model.muted, "lessonOpened") : []),
+      );
+    },
+    FinishedLessonOpening: ($) =>
+      $.evolve({ lessonOpening: () => null, lessonsOpenedNews: () => null }),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
     ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }).viewTransition(forward),
     // Signing in or out may change whose Daily goal it is.
@@ -757,7 +810,28 @@ export const AppNoDeps = Html.component({
     const tips = tipsToFind(model.tips);
     // Lolo's popups wait, their clock stopped, while a Tip is up.
     const popup = loloPopupOf(model);
+    const opening =
+      model.lessonOpening !== null && model.courseProgress._tag === "Loaded"
+        ? lessonOpeningSequence(model.courseProgress.progress.lessons, model.lessonOpening)
+        : null;
     return [
+      // Keyed by Session: each one's changes play once.
+      opening !== null &&
+        Subscription.make("lessonOpening", model.sessions, () =>
+          Stream.concat(
+            Stream.fromEffect(
+              Effect.sleep(opening.unlocks[0]?.at ?? 0).pipe(
+                Effect.as(AppMessage.ReachedLessonUnlock()),
+              ),
+            ),
+            // Long enough after the last lock breaks for its news to be read out.
+            Stream.fromEffect(
+              Effect.sleep(
+                lessonOpeningNewsLinger + opening.end - (opening.unlocks[0]?.at ?? 0),
+              ).pipe(Effect.as(AppMessage.FinishedLessonOpening())),
+            ),
+          ),
+        ),
       tips.length > 0 &&
         measureTipAnchors(tips, (shown) => AppMessage.MeasuredTipAnchor({ shown })),
       popup !== undefined &&
@@ -870,6 +944,8 @@ export const AppNoDeps = Html.component({
                 .children(
                   model.courseProgress._tag === "Loading" &&
                     h.p.class("summary-empty").children("Chargement de ta progression…"),
+                  model.lessonsOpenedNews !== null &&
+                    h.p.class("visually-hidden").children(model.lessonsOpenedNews),
                   model.courseProgress._tag === "FailedToLoad" &&
                     h.p
                       .class("summary-empty")
