@@ -25,7 +25,7 @@ import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
 import { Leagues } from "./League.ts";
-import { lockedLessons, recordCompleted } from "./LessonPath.ts";
+import { lessonPath, recordCompleted } from "./LessonPath.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
@@ -241,13 +241,18 @@ export class SessionRunner extends Context.Service<
             lessonId === undefined ? { courseId } : { courseId, lessonId },
           );
         }
-        const locked = yield* lockedLessons(completedStore, course, learnerId);
+        const tuning = yield* Tuning;
+        const rows = yield* store.read(learnerId);
+        const { completed, locked } = yield* lessonPath(
+          completedStore,
+          course,
+          learnerId,
+          rows,
+          tuning.masteryThreshold,
+        );
         if (kind === "Regular" && lesson !== undefined && locked.has(lesson.id)) {
           return yield* new LessonLocked({ courseId: course.id, lessonId: lesson.id });
         }
-        const completed = yield* completedStore.completed(learnerId, course.id);
-        const tuning = yield* Tuning;
-        const rows = yield* store.read(learnerId);
         // Locked Lessons stay out of play: their Concepts are planned as if never seen.
         const outOfPlay = new Set(
           course.lessons.filter(({ id }) => locked.has(id)).flatMap(({ conceptIds }) => conceptIds),

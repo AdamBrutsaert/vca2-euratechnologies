@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { CompletedStore } from "./CompletedStore.ts";
 import type { Course, CourseShape } from "./Course.ts";
 import { dailyGoalOn } from "./DailyGoal.ts";
-import { lockedLessons } from "./LessonPath.ts";
+import { lessonPath } from "./LessonPath.ts";
 import type { MasteryRow, ProgressStore } from "./ProgressStore.ts";
 import { Tuning } from "./Tuning.ts";
 import type { XpStore } from "./XpStore.ts";
@@ -60,8 +60,13 @@ export const progressOn = Effect.fn("progressOn")(function* (
   const { masteryThreshold } = yield* Tuning;
   const rows = yield* store.read(learnerId);
   const dailyGoal = yield* dailyGoalOn(store, learnerId, date);
-  const completed = yield* completedStore.completed(learnerId, course.id);
-  const locked = yield* lockedLessons(completedStore, course, learnerId);
+  const { completed, locked } = yield* lessonPath(
+    completedStore,
+    course,
+    learnerId,
+    rows,
+    masteryThreshold,
+  );
   return {
     ...lessonsProgress(course, rows, masteryThreshold, completed, locked),
     dailyGoal,

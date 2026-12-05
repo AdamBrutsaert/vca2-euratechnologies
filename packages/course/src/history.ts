@@ -148,6 +148,7 @@ export const history: History = {
     {
       id: "middle-ages",
       title: "Moyen Âge",
+      prerequisites: ["antiquity"],
       events: [
         {
           id: "battle-of-poitiers",
@@ -201,6 +202,7 @@ export const history: History = {
     {
       id: "early-modern",
       title: "Temps modernes",
+      prerequisites: ["middle-ages"],
       events: [
         {
           id: "gutenberg-printing-press",
@@ -240,6 +242,7 @@ export const history: History = {
     {
       id: "revolutions",
       title: "Révolutions et XIXe siècle",
+      prerequisites: ["early-modern"],
       events: [
         { id: "storming-of-the-bastille", name: "Prise de la Bastille", date: { year: 1789 } },
         { id: "execution-of-louis-xvi", name: "Exécution de Louis XVI", date: { year: 1793 } },
@@ -270,6 +273,7 @@ export const history: History = {
     {
       id: "world-wars",
       title: "De 1900 à 1945",
+      prerequisites: ["revolutions"],
       events: [
         {
           id: "separation-of-church-and-state",
@@ -313,6 +317,7 @@ export const history: History = {
     {
       id: "since-1945",
       title: "Depuis 1945",
+      prerequisites: ["world-wars"],
       events: [
         {
           id: "independence-of-india",
