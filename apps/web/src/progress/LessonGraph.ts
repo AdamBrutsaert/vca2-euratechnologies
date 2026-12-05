@@ -7,6 +7,7 @@ import { Icon } from "../components/Icon.ts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { type LessonState, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { layOutLessonGraph } from "./lessonGraphLayout.ts";
+import { tipAnchor } from "../tips/tips.ts";
 
 export const LessonGraphProps = Schema.Struct({ progress: CourseProgress });
 
@@ -25,6 +26,8 @@ const LessonGraphMessage = UiSchema.TaggedEnum({
 
 export const LessonGraphEvents = UiSchema.TaggedEnum({
   RequestedPlay: { lessonId: Schema.String },
+  /** A Locked Lesson's card was opened: the Locked Tip explains it. */
+  TouchedLocked: { lessonId: Schema.String },
 });
 
 // Sizes in CSS pixels; the stylesheet gives the nodes the same width and height.
@@ -106,10 +109,15 @@ export const LessonGraph = Html.component({
 }).make({
   init: ($) => $.set({ open: false, lessonId: null }),
   update: {
-    RequestedOpenLessonDialog: ($, { triggerId }) =>
-      triggerId === null || !triggerId.startsWith(nodeIdPrefix)
-        ? $.model
-        : $.evolve({ open: () => true, lessonId: () => triggerId.slice(nodeIdPrefix.length) }),
+    RequestedOpenLessonDialog: ($, { triggerId }) => {
+      if (triggerId === null || !triggerId.startsWith(nodeIdPrefix)) return $.model;
+      const lessonId = triggerId.slice(nodeIdPrefix.length);
+      const opened = $.evolve({ open: () => true, lessonId: () => lessonId });
+      const lesson = $.props.progress.lessons.find((lesson) => lesson.lessonId === lessonId);
+      return lesson !== undefined && stateOf(lesson) === "locked"
+        ? opened.emit(LessonGraphEvents.TouchedLocked({ lessonId }))
+        : opened;
+    },
     RequestedCloseLessonDialog: ($) => $.evolve({ open: () => false }),
     ClickedPlayLesson: ($, { lessonId }) => $.emit(LessonGraphEvents.RequestedPlay({ lessonId })),
   },
@@ -121,6 +129,8 @@ export const LessonGraph = Html.component({
       lessons.filter((lesson) => stateOf(lesson) === "completed").map((lesson) => lesson.lessonId),
     );
     const suggestedId = suggestedLessonId(lessons);
+    // The Lessons Tip points at the Lesson to play next, else at the first one.
+    const lessonsTipId = suggestedId ?? lessons[0]?.lessonId;
     const width = layout.columns * columnWidth;
     const height = Math.max(0, layout.rows * rowHeight - (rowHeight - nodeHeight));
     const left = (column: number) => column * columnWidth + (columnWidth - nodeWidth) / 2;
@@ -188,7 +198,10 @@ export const LessonGraph = Html.component({
                                 .attr("id", nodeId(lesson.lessonId))
                                 .class("lesson-node")
                                 .attr("data-state", state)
-                                .attr("data-suggested", suggested ? "" : undefined),
+                                .attr("data-suggested", suggested ? "" : undefined)
+                                .attrs(
+                                  lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {},
+                                ),
                             )
                             .children(
                               ProgressRing(h, lesson, state),
@@ -213,6 +226,8 @@ export const LessonGraph = Html.component({
                 dialog
                   .popup(h.div.class("lesson-dialog"))
                   .attr("data-state", stateOf(shown))
+                  // The Locked Tip points at a Locked Lesson's card, which says what it waits for.
+                  .attrs(stateOf(shown) === "locked" ? tipAnchor("locked") : {})
                   .children(
                     h.div
                       .class("lesson-dialog-header")

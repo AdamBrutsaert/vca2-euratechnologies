@@ -1,6 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import type { CourseListing } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { tipAnchor } from "../tips/tips.ts";
 
 /** Every Course, one button each: picking one opens its progress. */
 export const CourseListView = <M>(
@@ -10,6 +11,7 @@ export const CourseListView = <M>(
 ) =>
   h.ul
     .class("course-list")
+    .attrs(tipAnchor("courses"))
     .children(
       ...courses.map((course) =>
         h.li

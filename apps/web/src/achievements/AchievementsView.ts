@@ -1,6 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import type { AchievementListing, AchievementState } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { tipAnchor } from "../tips/tips.ts";
 
 /** How many Achievements are unlocked, out of all of them. */
 export const unlockedCount = (achievements: ReadonlyArray<AchievementState>): string => {
@@ -43,6 +44,7 @@ export const AchievementsUnlockedView = <M>(
   h.section
     .class("summary-section")
     .attr("aria-labelledby", "summary-achievements-heading")
+    .attrs(tipAnchor("achievements"))
     .children(
       h.h2
         .class("section-heading")

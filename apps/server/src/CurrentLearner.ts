@@ -7,6 +7,7 @@ import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { Courses } from "./Course.ts";
 import { recordCompleted } from "./LessonStates.ts";
 import { ProgressStore } from "./ProgressStore.ts";
+import { TipStore } from "./TipStore.ts";
 import { XpStore } from "./XpStore.ts";
 
 /**
@@ -39,8 +40,9 @@ export interface Learner {
  * the first time, the Account takes over the device's progress, and a device
  * with progress of its own is merged into it once (keeping the best of both,
  * the sum of their XP, every Achievement either unlocked and every Lesson
- * either Completed, plus those the merged Mastery completes)
- * and belongs to the Account from then on. Anonymous, it
+ * either Completed, plus those the merged Mastery completes) and belongs to
+ * the Account from then on. The Tips a device has seen are moved to the
+ * Account, whether it has progress or not. Anonymous, it
  * is the device's, unless that Learner ID belongs to an Account.
  */
 export class CurrentLearner extends Context.Service<
@@ -59,7 +61,7 @@ export class CurrentLearner extends Context.Service<
 >()("server/CurrentLearner") {
   /**
    * Needs the current Account, the Courses and the Account, Progress, XP,
-   * Achievement and Lesson Completed stores.
+   * Achievement, Lesson Completed and Tip stores.
    */
   static readonly layer = Layer.effect(
     CurrentLearner,
@@ -70,17 +72,24 @@ export class CurrentLearner extends Context.Service<
       const xp = yield* XpStore;
       const achievements = yield* AchievementStore;
       const completed = yield* LessonCompletedStore;
+      const tips = yield* TipStore;
       const courses = yield* Courses;
 
       /**
        * Merges a device's own progress into the Account's, once. A device with
-       * no progress stays unlinked, so it can still play anonymously.
+       * no progress stays unlinked, so it can still play anonymously. Its Tips
+       * seen are moved to the Account either way: cleared on the device once
+       * copied, so "Revoir les Tips" is not undone by the next request.
        */
       const mergeDevice = Effect.fn("CurrentLearner.mergeDevice")(function* (
         accountId: string,
         deviceLearnerId: string,
         accountLearnerId: string,
       ) {
+        if ((yield* tips.seen(deviceLearnerId)).size > 0) {
+          yield* tips.merge(deviceLearnerId, accountLearnerId);
+          yield* tips.reset(deviceLearnerId);
+        }
         const [mastery, finished] = yield* Effect.all([
           progress.read(deviceLearnerId),
           progress.finishedSessions(deviceLearnerId),

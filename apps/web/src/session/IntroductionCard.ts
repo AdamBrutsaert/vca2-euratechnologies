@@ -2,6 +2,7 @@ import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import type { Face, Introduction } from "@vca2/contracts";
 import { FaceView } from "../components/FaceView.ts";
+import { tipAnchor } from "../tips/tips.ts";
 
 /**
  * The card that presents a new Concept: its heading names the kind of Fact,
@@ -26,6 +27,7 @@ export const IntroductionCard = <M>(
       h.figure
         .key(introduction.conceptId)
         .class(`intro-card intro-card-${introduction.fact._tag.toLowerCase()}`)
+        .attrs(tipAnchor("introduction"))
         .children(
           // The caption names the subject, so the pictures add nothing to read out.
           h.div.class("intro-card-fact").children(FactView(h, introduction.fact)),

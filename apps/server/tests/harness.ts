@@ -20,6 +20,7 @@ import {
   LeaguesLive,
   ProgressLive,
   SessionsLive,
+  TipsLive,
 } from "../src/app.ts";
 import { AchievementStore } from "../src/AchievementStore.ts";
 import { LessonCompletedStore } from "../src/LessonCompletedStore.ts";
@@ -29,6 +30,7 @@ import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
 import { LeagueStore } from "../src/LeagueStore.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
+import { TipStore } from "../src/TipStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 import { XpStore } from "../src/XpStore.ts";
 
@@ -165,6 +167,7 @@ const makeClient = HttpApiTest.groups(Api, [
   "courses",
   "achievements",
   "leagues",
+  "tips",
 ]);
 export type Client = Effect.Success<typeof makeClient>;
 
@@ -249,6 +252,7 @@ export const runScenario = <A, E>(
         CoursesLive,
         AchievementsLive,
         LeaguesLive,
+        TipsLive,
         HttpServer.layerServices,
       ).pipe(
         Layer.provide(CurrentLearner.layer),
@@ -271,6 +275,7 @@ export const runScenario = <A, E>(
               ),
             ),
             LeagueStore.layerMemory,
+            TipStore.layerMemory,
             SignedIn.layer,
           ),
         ),

@@ -7,20 +7,31 @@ import { countsLine, describe, playLabel, stateOf, totalOf, waitingFor } from ".
 
 /**
  * What a Lesson's heading holds, around its `title`: a lock while it is
- * Locked, then a badge for Locked, Completed or the one to play next.
+ * Locked, then a badge for Locked, Completed or the one to play next. With
+ * `touchable`, the Locked badge is a button, so the keyboard reaches the
+ * touch its card reacts to.
  */
 export const LessonTitle = <M, T>(
   h: Html.H<M>,
   lesson: LessonProgress,
   suggested: boolean,
   title: T,
+  touchable = false,
 ) => {
   const state = stateOf(lesson);
   return [
     state === "locked" &&
       h.span.class("lesson-lock").attr("aria-hidden", "true").children(Icon(h, "lock")),
     title,
-    state === "locked" && h.span.class("lesson-badge").children("Verrouillée"),
+    state === "locked" &&
+      (touchable
+        ? // Its click reaches the card's.
+          h.button
+            .class("lesson-badge")
+            .attr("type", "button")
+            .attr("aria-label", `Verrouillée : ${lesson.title}`)
+            .children("Verrouillée")
+        : h.span.class("lesson-badge").children("Verrouillée")),
     state === "completed" &&
       h.span.class("lesson-badge lesson-badge-completed").children("Terminée"),
     suggested && h.span.class("lesson-badge").children("Conseillée"),
