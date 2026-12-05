@@ -10,20 +10,35 @@ export interface CourseLesson {
   readonly conceptIds: ReadonlyArray<string>;
 }
 
-/**
- * One way of asking about a Concept. Concepts whose questions share a `key`
- * ask the same thing, so their answers can be each other's wrong options.
- */
-export interface Question {
-  readonly game: Game["_tag"];
+interface TemplateBase<G extends Game["_tag"]> {
+  readonly game: G;
+  /**
+   * Concepts whose templates share a key ask the same thing, so their answers
+   * can be each other's wrong options, or be paired in one match pairs.
+   */
   readonly key: string;
-  /** The instruction shown to the Learner. */
-  readonly text: string;
+  /** What the Learner is asked to do, e.g. "À quel pays appartient ce drapeau ?". */
+  readonly instruction: string;
   readonly prompt: Face;
-  readonly answer: Face;
-  /** For Games where the Learner types: every name accepted, including the answer's. */
-  readonly accepted?: ReadonlyArray<string>;
 }
+
+type TextFace = Extract<Face, { readonly _tag: "Text" }>;
+type MapFace = Extract<Face, { readonly _tag: "Map" }>;
+
+/**
+ * One way an Exercise can ask about a Concept: in which Game, and from which
+ * prompt to which answer. The Session builder fills in the rest, such as the
+ * wrong options.
+ */
+export type ExerciseTemplate =
+  | (TemplateBase<"MultipleChoice"> & { readonly answer: Face })
+  | (TemplateBase<"MatchPairs"> & { readonly answer: Face })
+  | (TemplateBase<"TypeAnswer"> & {
+      readonly answer: TextFace;
+      /** Every name the Learner may type, the answer's included. */
+      readonly accepted: ReadonlyArray<string>;
+    })
+  | (TemplateBase<"PickOnMap"> & { readonly answer: MapFace });
 
 /**
  * What the Session engine knows about a Course. Everything specific to a
@@ -40,8 +55,8 @@ export interface CourseShape {
    */
   readonly subject: (conceptId: string) => string;
   readonly introduction: (conceptId: string) => Introduction;
-  /** Every Question the Concept can be asked through, for any Game. */
-  readonly questions: (conceptId: string) => ReadonlyArray<Question>;
+  /** Every way an Exercise can ask about the Concept, for any Game. */
+  readonly exerciseTemplates: (conceptId: string) => ReadonlyArray<ExerciseTemplate>;
 }
 
 export class Course extends Context.Service<Course, CourseShape>()("server/Course") {

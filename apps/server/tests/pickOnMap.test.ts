@@ -38,7 +38,7 @@ test("pick on a map asks for a country by name; tapping it is right, tapping any
   const right = await pickUnitedStates("US");
   expect(right.exercise.game).toEqual({
     _tag: "PickOnMap",
-    question: "Où se trouve ce pays ?",
+    instruction: "Où se trouve ce pays ?",
     prompt: { _tag: "Text", text: "États-Unis" },
   });
   expect(read(right.exercise).conceptId).toBe("US/location");

@@ -1,6 +1,6 @@
 import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
 import { Effect, Random } from "effect";
-import type { CourseShape, Question } from "./Course.ts";
+import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 import type { TuningShape } from "./Tuning.ts";
 
@@ -190,9 +190,9 @@ const planExercise = Effect.fn("planExercise")(function* (
   slot: Slot,
   exerciseId: string,
 ) {
-  const question = yield* pick(
+  const template = yield* pick(
     course
-      .questions(slot.conceptId)
+      .exerciseTemplates(slot.conceptId)
       // Match pairs asks about several Concepts at once: it is chosen apart, in `buildSession`.
       .filter((candidate) => candidate.game !== "MatchPairs")
       .filter((candidate) => slot.recall || !recallGames.has(candidate.game)),
@@ -202,17 +202,18 @@ const planExercise = Effect.fn("planExercise")(function* (
     review: slot.review,
     introductions: slot.introduce ? [course.introduction(slot.conceptId)] : [],
   };
-  switch (question.game) {
+  switch (template.game) {
     case "MultipleChoice":
-      return yield* planMultipleChoice(course, tuning, candidates, slot, question, exercise);
+      return yield* planMultipleChoice(course, tuning, candidates, slot, template, exercise);
     case "TypeAnswer":
-      return planTypeAnswer(slot, question, exercise);
+      return planTypeAnswer(slot, template, exercise);
     case "PickOnMap":
-      return planPickOnMap(slot, question, exercise);
-    case "MatchPairs":
-      return yield* Effect.die("Match pairs is planned by planMatchPairs");
+      return planPickOnMap(slot, template, exercise);
   }
 });
+
+/** The templates of one Game. */
+type Template<G extends ExerciseTemplate["game"]> = Extract<ExerciseTemplate, { readonly game: G }>;
 
 /** What every Exercise carries, whatever its Game. */
 type ExerciseBase = Omit<Exercise, "game">;
@@ -222,67 +223,68 @@ const planMultipleChoice = Effect.fn("planMultipleChoice")(function* (
   { optionCount }: TuningShape,
   candidates: ReadonlyArray<string>,
   { conceptId }: Slot,
-  question: Question,
+  template: Template<"MultipleChoice">,
   exercise: ExerciseBase,
 ) {
   const wrongAnswers: Array<Face> = [];
   for (const otherId of candidates) {
     if (wrongAnswers.length === optionCount - 1) break;
     if (otherId === conceptId) continue;
-    const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
-    if (other === undefined || sameFace(other.answer, question.answer)) continue;
+    const other = course
+      .exerciseTemplates(otherId)
+      .find((candidate) => candidate.key === template.key);
+    if (other === undefined || sameFace(other.answer, template.answer)) continue;
     if (wrongAnswers.some((face) => sameFace(face, other.answer))) continue;
     wrongAnswers.push(other.answer);
   }
-  const faces = yield* Random.shuffle([question.answer, ...wrongAnswers]);
+  const faces = yield* Random.shuffle([template.answer, ...wrongAnswers]);
   const options = faces.map((face, index) => ({ id: `${index + 1}`, face }));
-  const correct = options.find((option) => option.face === question.answer)!;
+  const correct = options.find((option) => option.face === template.answer)!;
 
   return {
     exercise: {
       ...exercise,
-      game: { _tag: "MultipleChoice", question: question.text, prompt: question.prompt, options },
+      game: {
+        _tag: "MultipleChoice",
+        instruction: template.instruction,
+        prompt: template.prompt,
+        options,
+      },
     },
     conceptId,
-    correctAnswer: question.answer,
+    correctAnswer: template.answer,
     solution: { _tag: "MultipleChoice", optionId: correct.id },
   } satisfies PlannedExercise;
 });
 
 const planTypeAnswer = (
   { conceptId }: Slot,
-  question: Question,
+  template: Template<"TypeAnswer">,
   exercise: ExerciseBase,
-): PlannedExercise => {
-  const shown = question.answer._tag === "Text" ? question.answer.text : "";
-  return {
-    exercise: {
-      ...exercise,
-      game: { _tag: "TypeAnswer", question: question.text, prompt: question.prompt },
-    },
-    conceptId,
-    correctAnswer: question.answer,
-    solution: { _tag: "TypeAnswer", text: shown },
-    accepted: question.accepted ?? [shown],
-  };
-};
+): PlannedExercise => ({
+  exercise: {
+    ...exercise,
+    game: { _tag: "TypeAnswer", instruction: template.instruction, prompt: template.prompt },
+  },
+  conceptId,
+  correctAnswer: template.answer,
+  solution: { _tag: "TypeAnswer", text: template.answer.text },
+  accepted: template.accepted,
+});
 
 const planPickOnMap = (
   { conceptId }: Slot,
-  question: Question,
+  template: Template<"PickOnMap">,
   exercise: ExerciseBase,
-): PlannedExercise => {
-  const countryCode = question.answer._tag === "Map" ? question.answer.countryCode : "";
-  return {
-    exercise: {
-      ...exercise,
-      game: { _tag: "PickOnMap", question: question.text, prompt: question.prompt },
-    },
-    conceptId,
-    correctAnswer: question.answer,
-    solution: { _tag: "PickOnMap", countryCode },
-  };
-};
+): PlannedExercise => ({
+  exercise: {
+    ...exercise,
+    game: { _tag: "PickOnMap", instruction: template.instruction, prompt: template.prompt },
+  },
+  conceptId,
+  correctAnswer: template.answer,
+  solution: { _tag: "PickOnMap", countryCode: template.answer.countryCode },
+});
 
 /**
  * Plans a match pairs Exercise on the slot's Concept and other introduced
@@ -300,22 +302,26 @@ const planMatchPairs = (
   slot: Slot,
   exerciseId: string,
 ) => {
-  const question = course
-    .questions(slot.conceptId)
+  const template = course
+    .exerciseTemplates(slot.conceptId)
     .find((candidate) => candidate.game === "MatchPairs");
-  if (question === undefined) return undefined;
-  const chosen = [{ conceptId: slot.conceptId, question }];
+  if (template === undefined) return undefined;
+  const chosen: Array<{ readonly conceptId: string; readonly template: ExerciseTemplate }> = [
+    { conceptId: slot.conceptId, template },
+  ];
   for (const otherId of candidates) {
     if (chosen.length === tuning.matchPairsSize.max) break;
     if (otherId === slot.conceptId || !pairable(otherId)) continue;
-    const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
+    const other = course
+      .exerciseTemplates(otherId)
+      .find((candidate) => candidate.key === template.key);
     if (other === undefined) continue;
     const clash = chosen.some(
       (pair) =>
-        sameFace(pair.question.prompt, other.prompt) ||
-        sameFace(pair.question.answer, other.answer),
+        sameFace(pair.template.prompt, other.prompt) ||
+        sameFace(pair.template.answer, other.answer),
     );
-    if (!clash) chosen.push({ conceptId: otherId, question: other });
+    if (!clash) chosen.push({ conceptId: otherId, template: other });
   }
   if (chosen.length < tuning.matchPairsSize.min) return undefined;
 
@@ -326,11 +332,11 @@ const planMatchPairs = (
     const rightOrder = yield* Random.shuffle(pairs);
     const left = leftOrder.map((pair, index) => ({
       id: `l${index + 1}`,
-      face: pair.question.prompt,
+      face: pair.template.prompt,
     }));
     const right = rightOrder.map((pair, index) => ({
       id: `r${index + 1}`,
-      face: pair.question.answer,
+      face: pair.template.answer,
     }));
     const matched: Array<MatchedConcept> = [];
     for (const pair of pairs) {
@@ -355,14 +361,14 @@ const planMatchPairs = (
         introductions: [],
         game: {
           _tag: "MatchPairs",
-          question: question.text,
+          instruction: template.instruction,
           left,
           right,
           pairs: matched.map(({ left, right }) => ({ left, right })),
         },
       },
       conceptId: slot.conceptId,
-      correctAnswer: question.answer,
+      correctAnswer: template.answer,
       solution: {
         _tag: "MatchPairs",
         attempts: matched.map(({ left, right }) => ({ first: left, second: right })),

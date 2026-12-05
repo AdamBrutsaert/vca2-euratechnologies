@@ -37,14 +37,14 @@ export type Option = typeof Option.Type;
 /** The Game an Exercise uses, with its Game-specific data. */
 export const Game = Schema.TaggedUnion({
   MultipleChoice: {
-    /** The instruction, e.g. "À quel pays appartient ce drapeau ?". */
-    question: Schema.String,
+    /** What the Learner is asked to do, e.g. "À quel pays appartient ce drapeau ?". */
+    instruction: Schema.String,
     prompt: Face,
     options: Schema.Array(Option),
   },
   MatchPairs: {
-    /** The instruction, e.g. "Associe chaque drapeau à son pays". */
-    question: Schema.String,
+    /** What the Learner is asked to do, e.g. "Associe chaque drapeau à son pays". */
+    instruction: Schema.String,
     /** The prompt side of each pair, e.g. the flags. */
     left: Schema.Array(Option),
     /** The answer side of each pair, e.g. the country names, in another order. */
@@ -54,8 +54,8 @@ export const Game = Schema.TaggedUnion({
   },
   /** A Recall Game: the Learner types the answer, a country or capital name. */
   TypeAnswer: {
-    /** The instruction, e.g. "Quelle est la capitale de ce pays ?". */
-    question: Schema.String,
+    /** What the Learner is asked to do, e.g. "Quelle est la capitale de ce pays ?". */
+    instruction: Schema.String,
     prompt: Face,
   },
   /**
@@ -63,8 +63,8 @@ export const Game = Schema.TaggedUnion({
    * world map, which comes from the Course package.
    */
   PickOnMap: {
-    /** The instruction, e.g. "Où se trouve ce pays ?". */
-    question: Schema.String,
+    /** What the Learner is asked to do, e.g. "Où se trouve ce pays ?". */
+    instruction: Schema.String,
     prompt: Face,
   },
 });
