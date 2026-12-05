@@ -1,7 +1,15 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
 import { ProgressStore } from "../src/ProgressStore.ts";
-import { choose, conceptOf, countryOf, playSession, read, runScenario } from "./harness.ts";
+import {
+  choose,
+  conceptOf,
+  countryOf,
+  multipleChoice,
+  playSession,
+  read,
+  runScenario,
+} from "./harness.ts";
 
 test("a first Session introduces at most 3 Concepts, each right before its first Exercise, over 10 Exercises", async () => {
   const turns = await runScenario((client) => playSession(client, "new-learner"));
@@ -63,12 +71,13 @@ test("each Exercise shows 4 different options, exactly one of them correct and a
     const { conceptId, rightOptionId } = read(exercise);
     expect(introduced).toContain(conceptId);
 
-    const countries = exercise.game.options.map((option) => countryOf(option.face));
+    const { options } = multipleChoice(exercise);
+    const countries = options.map((option) => countryOf(option.face));
     expect(countries).toHaveLength(4);
     expect(new Set(countries).size).toBe(4);
 
     const { feedback } = answered;
-    const right = exercise.game.options.find((option) => option.id === rightOptionId)!;
+    const right = options.find((option) => option.id === rightOptionId)!;
     expect(feedback.correctAnswer).toEqual(right.face);
     expect(feedback.verdict).toBe(index % 2 === 0 ? "correct" : "wrong");
   }

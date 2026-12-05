@@ -1,4 +1,4 @@
-import { type AnsweredExercise, Api, type Exercise, type Face } from "@vca2/contracts";
+import { type Answer, type AnsweredExercise, Api, type Exercise, type Face } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
 import { Effect, Layer, Random } from "effect";
 import { HttpServer } from "effect/http";
@@ -94,6 +94,12 @@ export interface Scenario {
  * in-memory Progress store and a seeded Random. The program may also read
  * the same Progress store.
  */
+/**
+ * Match pairs is off unless a scenario turns it on, so Sessions stay
+ * multiple choice for the tests that read one option at a time.
+ */
+const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
+
 export const runScenario = <A, E>(
   program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
   scenario: Scenario = {},
@@ -109,7 +115,7 @@ export const runScenario = <A, E>(
         ),
       ),
     ),
-    Effect.provideService(Tuning, { ...defaultTuning, ...scenario.tuning }),
+    Effect.provideService(Tuning, { ...harnessTuning, ...scenario.tuning }),
     Random.withSeed(scenario.seed ?? "seed"),
     Effect.scoped,
     Effect.runPromise,
@@ -157,7 +163,7 @@ export interface Reading {
 }
 
 export const read = (exercise: Exercise): Reading => {
-  const { prompt, options } = exercise.game;
+  const { prompt, options } = multipleChoice(exercise);
   const country = countryOf(prompt);
   const direction: Direction =
     prompt._tag === "Flag"
@@ -176,10 +182,45 @@ export const read = (exercise: Exercise): Reading => {
 /** The Concept an Exercise asks about. */
 export const conceptOf = (exercise: Exercise): string => read(exercise).conceptId;
 
+/** The Game of a multiple choice Exercise. */
+export const multipleChoice = (exercise: Exercise) => {
+  if (exercise.game._tag !== "MultipleChoice") throw new Error(`Expected multiple choice`);
+  return exercise.game;
+};
+
 /** Picks the right option, or a wrong one. */
 export const choose = (exercise: Exercise, correct: boolean): string => {
   const { rightOptionId } = read(exercise);
-  return exercise.game.options.find((option) => (option.id === rightOptionId) === correct)!.id;
+  return multipleChoice(exercise).options.find(
+    (option) => (option.id === rightOptionId) === correct,
+  )!.id;
+};
+
+/** The item IDs of a match pairs Exercise, per country: its prompt side (left) and answer side (right). */
+export const matchItems = (
+  exercise: Exercise,
+): Record<string, { readonly prompt: string; readonly answer: string }> => {
+  if (exercise.game._tag !== "MatchPairs") throw new Error(`Expected match pairs`);
+  const { left, right } = exercise.game;
+  return Object.fromEntries(
+    left.map((item) => {
+      const country = countryOf(item.face);
+      const answer = right.find((other) => countryOf(other.face) === country);
+      if (answer === undefined) throw new Error(`Nothing pairs with ${country}`);
+      return [country, { prompt: item.id, answer: answer.id }];
+    }),
+  );
+};
+
+/** Answers any Exercise right, or wrong (in match pairs: one wrong pairing first). */
+export const answerFor = (exercise: Exercise, correct: boolean): Answer => {
+  if (exercise.game._tag === "MultipleChoice") {
+    return { _tag: "MultipleChoice", optionId: choose(exercise, correct) };
+  }
+  const items = Object.values(matchItems(exercise));
+  const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));
+  if (!correct) attempts.unshift({ first: items[0]!.prompt, second: items[1]!.answer });
+  return { _tag: "MatchPairs", attempts };
 };
 
 export interface Turn {
@@ -205,7 +246,10 @@ export const playSession = (
         params: { sessionId: started.sessionId },
         payload: {
           exerciseId: exercise.id,
-          answer: { _tag: "MultipleChoice", optionId: pick(exercise) },
+          answer:
+            exercise.game._tag === "MultipleChoice"
+              ? { _tag: "MultipleChoice", optionId: pick(exercise) }
+              : answerFor(exercise, true),
         },
       });
       turns.push({ exercise, answered });
@@ -226,7 +270,7 @@ export const answerExercise = (
     params: { sessionId },
     payload: {
       exerciseId: exercise.id,
-      answer: { _tag: "MultipleChoice", optionId: choose(exercise, correct) },
+      answer: answerFor(exercise, correct),
     },
   });
 

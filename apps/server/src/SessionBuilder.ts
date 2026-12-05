@@ -11,6 +11,15 @@ export interface PlannedExercise {
   readonly conceptId: string;
   readonly correctAnswer: Face;
   readonly solution: Answer;
+  /** In a match pairs Exercise: each Concept paired, its two items, and the Exercise it comes back as when mismatched. */
+  readonly matchPairs?: ReadonlyArray<MatchedConcept>;
+}
+
+export interface MatchedConcept {
+  readonly conceptId: string;
+  readonly left: string;
+  readonly right: string;
+  readonly retry: PlannedExercise;
 }
 
 const pick = <A>(items: ReadonlyArray<A>) =>
@@ -44,6 +53,7 @@ interface Slot {
  * fewer than the cap are In progress; the other Exercises practice In-progress
  * Concepts, weighted toward the lowest Mastery; and a few Reviews of Mastered Concepts are mixed in.
  * Wrong options are drawn from introduced Concepts first, then from the same Lesson.
+ * A share of the practice Exercises are match pairs, which pair introduced Concepts only.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
   course: CourseShape,
@@ -116,10 +126,108 @@ export const buildSession = Effect.fn("buildSession")(function* (
     ];
     const candidates: Array<string> = [];
     for (const tier of tiers) candidates.push(...(yield* Random.shuffle(tier)));
-    planned.push(yield* planExercise(course, candidates, slot, `${index + 1}`));
+    const exerciseId = `${index + 1}`;
+    const matchPairs =
+      slot.introduce || slot.review || tuning.matchPairsShare <= 0
+        ? undefined
+        : planMatchPairs(course, candidates, tiers[0]!.length, slot, exerciseId);
+    const playMatchPairs =
+      matchPairs !== undefined && (yield* Random.next) < tuning.matchPairsShare;
+    planned.push(
+      playMatchPairs
+        ? yield* matchPairs
+        : yield* planExercise(course, candidates, slot, exerciseId),
+    );
   }
   return planned;
 });
+
+const minPairs = 4;
+const maxPairs = 5;
+
+/**
+ * Plans a match pairs Exercise on the slot's Concept and 3–4 other introduced
+ * Concepts asked the same way, or returns undefined when there are too few.
+ * Each paired Concept also gets a multiple choice Exercise to come back as.
+ */
+const planMatchPairs = (
+  course: CourseShape,
+  /** Concepts whose answers may be wrong options, most wanted first. */
+  candidates: ReadonlyArray<string>,
+  /** How many of the candidates, from the start, are introduced: only they can be paired. */
+  introducedCount: number,
+  slot: Slot,
+  exerciseId: string,
+) => {
+  const question = course
+    .questions(slot.conceptId)
+    .find((candidate) => candidate.game === "MatchPairs");
+  if (question === undefined) return undefined;
+  const chosen = [{ conceptId: slot.conceptId, question }];
+  for (const otherId of candidates.slice(0, introducedCount)) {
+    if (chosen.length === maxPairs) break;
+    if (otherId === slot.conceptId) continue;
+    const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
+    if (other === undefined) continue;
+    const clash = chosen.some(
+      (pair) =>
+        sameFace(pair.question.prompt, other.prompt) ||
+        sameFace(pair.question.answer, other.answer),
+    );
+    if (!clash) chosen.push({ conceptId: otherId, question: other });
+  }
+  if (chosen.length < minPairs) return undefined;
+
+  return Effect.gen(function* () {
+    const count = yield* Random.nextIntBetween(minPairs, chosen.length);
+    const pairs = chosen.slice(0, count);
+    const leftOrder = yield* Random.shuffle(pairs);
+    const rightOrder = yield* Random.shuffle(pairs);
+    const left = leftOrder.map((pair, index) => ({
+      id: `l${index + 1}`,
+      face: pair.question.prompt,
+    }));
+    const right = rightOrder.map((pair, index) => ({
+      id: `r${index + 1}`,
+      face: pair.question.answer,
+    }));
+    const matched: Array<MatchedConcept> = [];
+    for (const pair of pairs) {
+      matched.push({
+        conceptId: pair.conceptId,
+        left: left[leftOrder.indexOf(pair)]!.id,
+        right: right[rightOrder.indexOf(pair)]!.id,
+        retry: yield* planExercise(
+          course,
+          candidates,
+          { conceptId: pair.conceptId, introduce: false, review: false },
+          exerciseId,
+        ),
+      });
+    }
+    return {
+      exercise: {
+        id: exerciseId,
+        review: false,
+        introductions: [],
+        game: {
+          _tag: "MatchPairs",
+          question: question.text,
+          left,
+          right,
+          pairs: matched.map(({ left, right }) => ({ left, right })),
+        },
+      },
+      conceptId: slot.conceptId,
+      correctAnswer: question.answer,
+      solution: {
+        _tag: "MatchPairs",
+        attempts: matched.map(({ left, right }) => ({ first: left, second: right })),
+      },
+      matchPairs: matched,
+    } satisfies PlannedExercise;
+  });
+};
 
 const optionCount = 4;
 

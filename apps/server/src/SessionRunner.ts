@@ -12,7 +12,7 @@ import {
 } from "@vca2/contracts";
 import { Context, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
-import { grade } from "./Grader.ts";
+import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, type PlannedExercise } from "./SessionBuilder.ts";
 import { Tuning } from "./Tuning.ts";
@@ -37,6 +37,19 @@ const retryOf = (planned: PlannedExercise, retry: number): PlannedExercise => ({
   ...planned,
   exercise: { ...planned.exercise, id: `retry-${retry}`, introductions: [] },
 });
+
+/**
+ * What comes back at the end of the queue after an answer: the Exercise
+ * itself when it was wrong, or, in match pairs, an Exercise for each
+ * mismatched Concept.
+ */
+const comebacksOf = (planned: PlannedExercise, graded: Graded): ReadonlyArray<PlannedExercise> => {
+  const wrong = graded.scores.filter((score) => score.verdict === "wrong");
+  if (planned.matchPairs === undefined) return wrong.length > 0 ? [planned] : [];
+  return planned.matchPairs
+    .filter((matched) => wrong.some((score) => score.conceptId === matched.conceptId))
+    .map((matched) => matched.retry);
+};
 
 /**
  * Keeps live Sessions in memory, hands out their Exercises and grades the
@@ -125,7 +138,7 @@ export class SessionRunner extends Context.Service<
             Effect.Effect<
               {
                 readonly current: PlannedExercise;
-                readonly graded: Omit<Feedback, "masteryChanges">;
+                readonly graded: Graded;
                 readonly session: LiveSession;
               },
               SessionNotFound | ExerciseNotCurrent
@@ -140,12 +153,14 @@ export class SessionRunner extends Context.Service<
               return [Effect.fail(new ExerciseNotCurrent({ exerciseId })), all];
             }
             const graded = grade(current, answer);
-            const wrong = graded.verdict === "wrong";
+            const comebacks = comebacksOf(current, graded).map((planned, index) =>
+              retryOf(planned, session.retries + index + 1),
+            );
             const next: LiveSession = {
               ...session,
-              queue: wrong ? [...rest, retryOf(current, session.retries + 1)] : rest,
+              queue: [...rest, ...comebacks],
               answered: session.answered + 1,
-              retries: wrong ? session.retries + 1 : session.retries,
+              retries: session.retries + comebacks.length,
             };
             const updated = new Map(all);
             if (next.queue.length > 0) updated.set(sessionId, next);
@@ -153,9 +168,12 @@ export class SessionRunner extends Context.Service<
             return [Effect.succeed({ current, graded, session: next }), updated];
           },
         );
-        const { current, graded, session } = yield* step;
-        const change = yield* applyToMastery(session.learnerId, current.conceptId, graded.verdict);
-        const feedback: Feedback = { ...graded, masteryChanges: [change] };
+        const { graded, session } = yield* step;
+        const masteryChanges = [];
+        for (const { conceptId, verdict } of graded.scores) {
+          masteryChanges.push(yield* applyToMastery(session.learnerId, conceptId, verdict));
+        }
+        const feedback: Feedback = { ...graded.feedback, masteryChanges };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
         if (upcoming === undefined) {
