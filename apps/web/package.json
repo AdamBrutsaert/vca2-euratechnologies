@@ -9,7 +9,7 @@
     "preview": "vp preview"
   },
   "dependencies": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@main",
+    "@effect/ui": "catalog:",
     "@effect/ui-kit": "catalog:",
     "@vca2/contracts": "workspace:*",
     "effect": "catalog:"
