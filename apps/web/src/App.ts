@@ -31,6 +31,8 @@ import { LessonOpening, lessonOpeningSequence } from "./progress/lessonOpening.t
 import { LessonPage } from "./progress/LessonPage.ts";
 import { plural, playLabel, stateOf } from "./progress/lessons.ts";
 import { LessonsView, SaveLessonsView } from "./progress/lessonsView.ts";
+import { searchConcepts } from "./search/conceptSearch.ts";
+import { SearchPage } from "./search/SearchPage.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
@@ -98,6 +100,15 @@ const LeagueState = Schema.TaggedUnion({
   FailedToLoad: {},
 });
 
+/** Every Course with the Learner's progress in it, as the search screen knows them. */
+const SearchState = Schema.TaggedUnion({
+  Loading: {},
+  Loaded: {
+    courses: Schema.Array(Schema.Struct({ course: CourseListing, progress: CourseProgress })),
+  },
+  FailedToLoad: {},
+});
+
 /** The Lessons a Session just changed, as the Course page plays and announces them. */
 const LessonOpeningState = Schema.Struct({
   lessons: LessonOpening,
@@ -112,7 +123,7 @@ export const AppModel = Schema.Struct({
    * `courses` lists the Courses; `home` is the chosen Course's page; `account`
    * signs in and out; `achievements` lists every Achievement; `league` ranks
    * the Account's League this week; `lesson` is a Lesson page, which lists
-   * one Lesson's Concepts.
+   * one Lesson's Concepts; `search` finds the Concepts met in every Course.
    */
   screen: Schema.Literals([
     "courses",
@@ -123,11 +134,12 @@ export const AppModel = Schema.Struct({
     "achievements",
     "league",
     "lesson",
+    "search",
   ]),
   account: AccountState,
   /** Until the Learner leaves the Account screen it opened. */
   resetLink: Schema.NullOr(ResetLink),
-  /** The screen the Achievements and League screens go back to: the one they were opened from. */
+  /** The screen the Achievements, League and search screens go back to: the one they were opened from. */
   backFromPage: Schema.Literals(["courses", "home"]),
   achievements: AchievementsState,
   courses: CoursesState,
@@ -141,6 +153,11 @@ export const AppModel = Schema.Struct({
   lessonId: Schema.NullOr(Schema.String),
   /** The Lesson whose page shows, or showed last; a Lesson of `course`. */
   lessonPageId: Schema.NullOr(Schema.String),
+  /** The screen the Lesson page goes back to: its Course's Lessons, or the search it was opened from. */
+  lessonPageFrom: Schema.Literals(["home", "search"]),
+  search: SearchState,
+  /** What the Learner typed on the search screen; kept while they look at a Lesson page. */
+  searchQuery: Schema.String,
   courseProgress: CourseProgressState,
   /**
    * The Learner's Daily goal and Streak, across Courses, shown on the Courses
@@ -194,8 +211,15 @@ export const AppMessage = UiSchema.TaggedEnum({
   PickedLessonsView: { view: LessonsView },
   /** Opens the page of a Lesson of any Course: its Concepts, without starting a Session. */
   RequestedLessonPage: { course: CourseListing, lessonId: Schema.String },
-  /** The Lesson page goes back to its Course's Lessons. */
+  /** The Lesson page goes back to its Course's Lessons, or to the search it was opened from. */
   ClickedBackFromLessonPage: {},
+  ClickedSearch: {},
+  SucceededLoadSearch: {
+    courses: Schema.Array(Schema.Struct({ course: CourseListing, progress: CourseProgress })),
+  },
+  FailedLoadSearch: {},
+  ClickedRetryLoadSearch: {},
+  ChangedSearchQuery: { query: Schema.String },
   ClickedWeakSpots: {},
   /** A Locked Lesson can't be played: touching it only explains why. */
   TouchedLockedLesson: { lessonId: Schema.String },
@@ -275,6 +299,41 @@ export class LoadLeague extends Command.Service<LoadLeague>()("app/LoadLeague", 
           Effect.match({
             onSuccess: (league) => AppMessage.SucceededLoadLeague({ league }),
             onFailure: () => AppMessage.FailedLoadLeague(),
+          }),
+        );
+    }),
+  );
+}
+
+/** Loads every Course and the Learner's progress in each, for search. */
+export class LoadSearch extends Command.Service<LoadSearch>()("app/LoadSearch", {
+  args: { learnerId: Schema.String },
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId }) =>
+        client.courses.list().pipe(
+          Effect.flatMap((courses) =>
+            Effect.forEach(
+              courses,
+              (course) =>
+                client.progress
+                  .course({
+                    params: { learnerId, courseId: course.courseId },
+                    query: { timeZone: browserTimeZone() },
+                  })
+                  .pipe(Effect.map((progress) => ({ course, progress }))),
+              { concurrency: "unbounded" },
+            ),
+          ),
+          Effect.match({
+            onSuccess: (courses) => AppMessage.SucceededLoadSearch({ courses }),
+            onFailure: (error) =>
+              error._tag === "LearnerBelongsToAccount"
+                ? AppMessage.LostDeviceToAccount()
+                : AppMessage.FailedLoadSearch(),
           }),
         );
     }),
@@ -465,6 +524,7 @@ const loading = CourseProgressState.cases.Loading.make({});
 const loadingCourses = CoursesState.cases.Loading.make({});
 const loadingAchievements = AchievementsState.cases.Loading.make({});
 const loadingLeague = LeagueState.cases.Loading.make({});
+const loadingSearch = SearchState.cases.Loading.make({});
 
 /** The Weak spots button is offered when the Course has Concepts In progress to drill. */
 const offersWeakSpots = (progress: typeof CourseProgressState.Type) =>
@@ -497,8 +557,13 @@ const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
     .on("click", onClick)
     .children(Icon(h, "user"), account._tag === "SignedIn" ? account.name : "Se connecter");
 
-/** What every main screen's toolbar ends with, in the same order: Achievements, League, sound. */
+/** What every main screen's toolbar ends with, in the same order: search, Achievements, League, sound. */
 const PageButtons = (h: Html.H<typeof AppMessage.Type>, muted: boolean) => [
+  h.button
+    .class("icon-button")
+    .attrs({ type: "button", "aria-label": "Chercher un concept" })
+    .on("click", AppMessage.ClickedSearch())
+    .children(Icon(h, "search")),
   h.button
     .class("icon-button")
     .attrs({ type: "button", "aria-label": "Mes succès" })
@@ -593,6 +658,9 @@ export const AppNoDeps = Html.component({
       sessionKind: "Regular" as const,
       lessonId: null,
       lessonPageId: null,
+      lessonPageFrom: "home" as const,
+      search: loadingSearch,
+      searchQuery: "",
       courseProgress: loading,
       dailyGoal: null,
       lessonOpening: null,
@@ -674,6 +742,8 @@ export const AppNoDeps = Html.component({
         screen: () => "lesson" as const,
         course: () => course,
         lessonPageId: () => lessonId,
+        lessonPageFrom: () =>
+          $.model.screen === "search" ? ("search" as const) : ("home" as const),
         ...leaveCoursePage,
         courseProgress: (progress) => (loaded ? progress : loading),
       })
@@ -690,13 +760,18 @@ export const AppNoDeps = Html.component({
         )
         .viewTransition(forward);
     },
+    // Back to the search as it was left: same query, same results.
     ClickedBackFromLessonPage: ($) =>
-      $.evolve({
-        screen: () => "home" as const,
-        tips: (tips) => requestTips(tips, screenTips("home", $.model.courseProgress)),
-      })
-        .run(focusTitle)
-        .viewTransition(back),
+      $.model.lessonPageFrom === "search"
+        ? $.evolve({ screen: () => "search" as const })
+            .run(focusTitle)
+            .viewTransition(back)
+        : $.evolve({
+            screen: () => "home" as const,
+            tips: (tips) => requestTips(tips, screenTips("home", $.model.courseProgress)),
+          })
+            .run(focusTitle)
+            .viewTransition(back),
     // The other view shows the Lessons as they are now; the news still comes.
     PickedLessonsView: ($, { view }) =>
       $.evolve({
@@ -819,6 +894,25 @@ export const AppNoDeps = Html.component({
     FailedLoadLeague: ($) => $.evolve({ league: () => LeagueState.cases.FailedToLoad.make({}) }),
     ClickedRetryLoadLeague: ($) =>
       $.evolve({ league: () => loadingLeague }).run(LoadLeague.make({})),
+    // Reloaded each time, so Concepts met since can be found.
+    ClickedSearch: ($) =>
+      $.evolve({
+        screen: () => "search" as const,
+        backFromPage: backFrom($.model),
+        ...leaveCoursePage,
+        search: () => loadingSearch,
+        searchQuery: () => "",
+      })
+        .run(focusTitle, LoadSearch.make({ learnerId: $.props.learnerId }))
+        .viewTransition(forward),
+    SucceededLoadSearch: ($, { courses }) =>
+      $.evolve({ search: () => SearchState.cases.Loaded.make({ courses }) }),
+    FailedLoadSearch: ($) => $.evolve({ search: () => SearchState.cases.FailedToLoad.make({}) }),
+    ClickedRetryLoadSearch: ($) =>
+      $.evolve({ search: () => loadingSearch }).run(
+        LoadSearch.make({ learnerId: $.props.learnerId }),
+      ),
+    ChangedSearchQuery: ($, { query }) => $.evolve({ searchQuery: () => query }),
     ToggledMute: ($) => {
       const muted = !$.model.muted;
       return $.evolve({ muted: () => muted }).run(SaveMuted.make({ muted }));
@@ -1166,6 +1260,7 @@ export const AppNoDeps = Html.component({
               ),
         ),
       model.screen === "lesson" && model.course !== null && LessonScreen(h, model, model.course),
+      model.screen === "search" && SearchScreen(h, model),
       model.screen === "summary" &&
         model.summary !== null &&
         model.achievementCards.length > 0 &&
@@ -1213,16 +1308,17 @@ function LessonScreen(
   const playable = lesson !== undefined && stateOf(lesson) !== "locked";
   return h.div.class("screen screen-page screen-narrow").children(
     h.div.class("page-body").children(
-      h.div
-        .class("page-toolbar")
-        .children(
-          h.button
-            .class("back-link")
-            .attr("type", "button")
-            .on("click", AppMessage.ClickedBackFromLessonPage())
-            .children(Icon(h, "arrow-left"), course.title),
-          MuteToggle(h, model.muted, AppMessage.ToggledMute()),
-        ),
+      h.div.class("page-toolbar").children(
+        h.button
+          .class("back-link")
+          .attr("type", "button")
+          .on("click", AppMessage.ClickedBackFromLessonPage())
+          .children(
+            Icon(h, "arrow-left"),
+            model.lessonPageFrom === "search" ? "Recherche" : course.title,
+          ),
+        MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+      ),
       h.div.class("page-intro").children(
         h.h1
           .ref(ScreenTitle)
@@ -1268,6 +1364,56 @@ function LessonScreen(
   );
 }
 
+/**
+ * The search screen: a field that finds, as the Learner types, the Concepts
+ * they have met in every Course, each leading to its Lesson page.
+ */
+function SearchScreen(h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.Type) {
+  const { search } = model;
+  return h.div.class("screen screen-page screen-narrow").children(
+    h.div.class("page-body").children(
+      h.div
+        .class("page-toolbar")
+        .children(BackLink(h, model), MuteToggle(h, model.muted, AppMessage.ToggledMute())),
+      h.div.class("page-intro").children(
+        h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Recherche"),
+        h.p
+          .class("lead")
+          .children("Retrouve un concept que tu as déjà rencontré, dans n’importe quel cours."),
+        h.div
+          .class("course-progress-status")
+          .attrs({ role: "status" })
+          .children(
+            search._tag === "Loading" &&
+              h.p.class("summary-empty").children("Chargement de tes concepts…"),
+            search._tag === "FailedToLoad" &&
+              h.p
+                .class("summary-empty")
+                .children("Tes concepts n’ont pas pu être chargés. Vérifie ta connexion."),
+          ),
+      ),
+      ...(search._tag === "Loaded"
+        ? SearchPage(h, {
+            query: model.searchQuery,
+            found: searchConcepts(search.courses, model.searchQuery),
+            onQuery: (query) => AppMessage.ChangedSearchQuery({ query }),
+            onOpen: ({ course, lessonId }) => AppMessage.RequestedLessonPage({ course, lessonId }),
+          })
+        : []),
+    ),
+    search._tag === "FailedToLoad" &&
+      h.div
+        .class("page-footer")
+        .children(
+          h.button
+            .class("button button-secondary")
+            .attr("type", "button")
+            .on("click", AppMessage.ClickedRetryLoadSearch())
+            .children("Recharger mes concepts"),
+        ),
+  );
+}
+
 /** The card of the first Achievement still to show, numbered among those the Session unlocked. */
 function AchievementCardView(
   h: Html.H<typeof AppMessage.Type>,
@@ -1306,6 +1452,7 @@ export const App = AppNoDeps.pipe(
     LoadAchievements.layer,
     LoadAccount.layer,
     LoadLeague.layer,
+    LoadSearch.layer,
     StartAsNewDevice.layer,
     PickLoloLines.layer,
     LoadTipsSeen.layer,

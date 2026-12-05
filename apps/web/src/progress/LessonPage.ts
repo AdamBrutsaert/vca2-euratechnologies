@@ -3,7 +3,7 @@ import type { ConceptProgress, ConceptProgressStatus, LessonProgress } from "@vc
 import { FaceView } from "../components/FaceView.ts";
 import { plural, stateOf, waitingFor } from "./lessons.ts";
 
-const statusLabels: Record<ConceptProgressStatus, string> = {
+export const statusLabels: Record<ConceptProgressStatus, string> = {
   Mastered: "Maîtrisé",
   InProgress: "En cours",
   Unseen: "À découvrir",
