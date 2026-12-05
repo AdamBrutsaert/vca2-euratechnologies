@@ -3,7 +3,7 @@ import type { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 
 /** The moments the app plays a sound for. */
-export const SoundName = Schema.Literals(["right", "wrong", "finished", "dailyGoal"]);
+export const SoundName = Schema.Literals(["right", "wrong", "finished", "dailyGoal", "promotion"]);
 export type SoundName = typeof SoundName.Type;
 
 const storageKey = "vca2.muted";
@@ -56,6 +56,13 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: C6, at: 0.56, duration: 0.7, wave: "triangle" },
     { frequency: E6, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
     { frequency: G5, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
+  ],
+  // Two rising glides and a high ring, timed to the League badge after the end-of-Session sound.
+  promotion: [
+    { frequency: G5, to: C6, at: 1.8, duration: 0.16, wave: "triangle" },
+    { frequency: C6, to: E6, at: 1.96, duration: 0.16, wave: "triangle" },
+    { frequency: E6, at: 2.14, duration: 0.5, wave: "sine", volume: 0.1 },
+    { frequency: G5, at: 2.14, duration: 0.5, wave: "triangle", volume: 0.06 },
   ],
 };
 

@@ -2,7 +2,7 @@ import type { LeagueStatus } from "@vca2/contracts";
 import { Duration, Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, test } from "vite-plus/test";
-import { type Client, choose, playSession, runScenario, signInAs } from "./harness.ts";
+import { type Client, choose, playSession, runScenario, signInAs, type Turn } from "./harness.ts";
 
 test("an anonymous Learner has no League, even after earning XP", async () => {
   const league = await runScenario((client) =>
@@ -20,10 +20,48 @@ const playAs = (client: Client, accountId: string, wrongAt?: number) =>
   Effect.gen(function* () {
     let answers = 0;
     yield* signInAs(accountId);
-    yield* playSession(client, `${accountId}-phone`, (exercise) =>
+    return yield* playSession(client, `${accountId}-phone`, (exercise) =>
       choose(exercise, ++answers !== wrongAt),
     );
   });
+
+/** The League part of the summary of the Session just played. */
+const leagueOfSummary = (turns: ReadonlyArray<Turn>) => {
+  const last = turns[turns.length - 1]!.answered.next;
+  if (last._tag !== "Finished") throw new Error("The Session did not finish");
+  return last.summary.league;
+};
+
+test("an anonymous Learner's summary has no League", async () => {
+  const turns = await runScenario((client) => playSession(client, "phone"));
+
+  expect(leagueOfSummary(turns)).toBeNull();
+});
+
+test("the summary gives the League place and zone before and after the Session, with no place before on the Session that joins the week", async () => {
+  const { joined, climbed } = await runScenario((client) =>
+    Effect.gen(function* () {
+      const joined = leagueOfSummary(yield* playAs(client, "ada"));
+      yield* playAs(client, "bob");
+      yield* playAs(client, "cy", 3);
+      // cy is last, out of the top third, the promotion zone.
+      const climbed = leagueOfSummary(yield* playAs(client, "cy"));
+      return { joined, climbed };
+    }),
+  );
+
+  expect(joined).toEqual({
+    division: "Bronze",
+    before: null,
+    // Alone in the League: a third of one promotes nobody.
+    after: { place: 1, zone: "stay" },
+  });
+  expect(climbed).toEqual({
+    division: "Bronze",
+    before: { place: 3, zone: "stay" },
+    after: { place: 1, zone: "promotion" },
+  });
+});
 
 const rankingOf = (league: LeagueStatus) => {
   if (league._tag !== "Ranked") throw new Error(`Expected a ranking, got ${league._tag}`);

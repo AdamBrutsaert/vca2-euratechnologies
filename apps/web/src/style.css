@@ -3282,3 +3282,115 @@ button.lesson-badge {
     box-shadow: 0 6px 20px color-mix(in oklch, var(--gray-900) 10%, transparent);
   }
 }
+
+/* ==========================================================================
+   Count-up: a number drawn by a CSS counter, counting to its value
+   ========================================================================== */
+
+@property --count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* "1er", then "2ᵉ", "3ᵉ"…: a cyclic style with one symbol repeats it for any number. */
+@counter-style place-suffix {
+  system: fixed 1;
+  symbols: "er";
+  fallback: place-suffix-other;
+}
+
+@counter-style place-suffix-other {
+  system: cyclic;
+  symbols: "ᵉ";
+}
+
+.count-up-value {
+  counter-reset: count var(--count);
+  font-variant-numeric: tabular-nums;
+}
+
+.count-up-value::after {
+  content: counter(count);
+}
+
+.count-up-value[data-ordinal]::after {
+  content: counter(count) counter(count, place-suffix);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .count-up-value[data-animated] {
+    animation: count-up 1s 0.3s var(--ease-out) backwards;
+  }
+
+  @keyframes count-up {
+    from {
+      --count: var(--count-from);
+    }
+  }
+}
+
+/* ==========================================================================
+   League climb, in the Session summary
+   ========================================================================== */
+
+.league-climb-place {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font: var(--text-heading);
+  color: var(--color-accent-text);
+}
+
+.league-climb-place .icon {
+  align-self: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: var(--color-accent-subtle);
+}
+
+.league-climb-place .count-up-value[data-animated] {
+  animation-duration: 1.2s;
+  animation-delay: 0.6s;
+}
+
+.league-climb-label {
+  font: var(--text-label);
+  color: var(--color-text-secondary);
+}
+
+.league-climb-detail {
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.league-climb-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-full);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font: var(--text-label);
+}
+
+.league-climb-badge .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .league-climb-badge {
+    animation: league-badge-in 0.4s 1.8s var(--ease-overshoot) backwards;
+  }
+
+  @keyframes league-badge-in {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+}

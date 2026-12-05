@@ -95,6 +95,17 @@ export class Leagues extends Context.Service<
      * the Account joins a League this week, unless it is in one already.
      */
     readonly earned: (learnerId: string) => Effect.Effect<void>;
+    /**
+     * The Division, place and zone of the Learner ID's Account in its League
+     * this week; none when anonymous or not joined yet.
+     */
+    readonly placeOf: (learnerId: string) => Effect.Effect<
+      Option.Option<{
+        readonly division: Division;
+        readonly place: number;
+        readonly zone: LeagueZone;
+      }>
+    >;
     /** The signed-in Account's League this week, ranked by XP earned this week. */
     readonly current: (accountId: Option.Option<string>) => Effect.Effect<LeagueStatus>;
   }
@@ -172,6 +183,16 @@ export class Leagues extends Context.Service<
             division: yield* divisionOf(accountId.value, week),
             size: leagueSize,
           });
+        }),
+        placeOf: Effect.fn("Leagues.placeOf")(function* (learnerId: string) {
+          const accountId = yield* accounts.accountOf(learnerId);
+          if (Option.isNone(accountId)) return Option.none();
+          const week = yield* currentWeek;
+          const league = yield* store.leagueOf(accountId.value, week.key);
+          if (Option.isNone(league)) return Option.none();
+          const ranked = yield* ranking(league.value);
+          const { place, zone } = ranked.find((member) => member.accountId === accountId.value)!;
+          return Option.some({ division: league.value.division, place, zone });
         }),
         current: Effect.fn("Leagues.current")(function* (accountId: Option.Option<string>) {
           if (Option.isNone(accountId)) return { _tag: "NoAccount" } as const;

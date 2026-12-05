@@ -29,6 +29,7 @@ import { LessonsView, SaveLessonsView } from "./progress/lessonsView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
+import { enteredPromotion } from "./summary/LeagueClimbView.ts";
 import { TipOverlay } from "./tips/TipOverlay.ts";
 import {
   initialTips,
@@ -601,6 +602,7 @@ export const AppNoDeps = Html.component({
       }).run(
         focusTitle,
         ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
+        ...(enteredPromotion(summary) ? playSound($.model.muted, "promotion") : []),
         PickLoloLines.make({ cues: summaryCues(summary) }),
       ),
     // The answers given so far moved Mastery, so the progress shown is stale.
