@@ -23,6 +23,7 @@ import { IntroductionCard } from "./IntroductionCard.ts";
 import { MuteToggle, PlaySound, playSound } from "../sound.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
+import { Timeline } from "./Timeline.ts";
 import { AnswerInput, TypeAnswer } from "./TypeAnswer.ts";
 
 const Playing = {
@@ -33,7 +34,8 @@ const Playing = {
   introductionsSeen: Schema.Int,
   /**
    * The answer sent and waiting for its feedback: the option picked, the
-   * text typed, or the ISO code of the country picked on the map.
+   * text typed, the ISO code of the country picked on the map, or the place
+   * picked on the timeline.
    */
   picked: Schema.NullOr(Schema.String),
   /** In match pairs, the pairing log sent and waiting for its feedback, or to send again. */
@@ -67,6 +69,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   PickedOption: { optionId: Schema.String },
   SubmittedTypedAnswer: { text: Schema.String },
   PickedCountry: { countryCode: Schema.String },
+  PlacedOnTimeline: { position: Schema.Int },
   CompletedPairs: { attempts: Schema.Array(PairingAttempt) },
   ClickedResendPairs: {},
   SucceededSubmitAnswer: { answered: AnsweredExercise },
@@ -239,6 +242,17 @@ export const SessionNoDeps = Html.component({
         }),
       );
     },
+    PlacedOnTimeline: ($, { position }) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || !canPick(model)) return $.model;
+      return $.set({ ...model, picked: String(position), failedToSubmit: false }).run(
+        SubmitAnswer.make({
+          sessionId: model.sessionId,
+          exerciseId: model.exercise.id,
+          answer: { _tag: "PlaceOnTimeline", position },
+        }),
+      );
+    },
     CompletedPairs: ($, { attempts }) => {
       const model = $.model;
       if (model._tag !== "Playing" || !canPick(model)) return $.model;
@@ -400,7 +414,9 @@ export const SessionNoDeps = Html.component({
                 ? MatchPairsStep(h, model, model.exercise.game)
                 : model.exercise.game._tag === "PickOnMap"
                   ? PickOnMapStep(h, model, model.exercise.game)
-                  : MultipleChoice(h, model),
+                  : model.exercise.game._tag === "PlaceOnTimeline"
+                    ? TimelineStep(h, model, model.exercise.game)
+                    : MultipleChoice(h, model),
         );
       }
     }
@@ -561,6 +577,27 @@ const PickOnMapStep = (
   );
 };
 
+const TimelineStep = (
+  h: Html.H<typeof SessionMessage.Type>,
+  model: PlayingModel,
+  game: Extract<Exercise["game"], { _tag: "PlaceOnTimeline" }>,
+) => {
+  const feedback = model.answered?.feedback;
+  return Timeline(h, {
+    exerciseId: model.exercise.id,
+    game,
+    heading: StepTitle(h, model),
+    locked: !canPick(model),
+    picked: model.picked === null ? null : Number(model.picked),
+    result:
+      feedback?.solution._tag === "PlaceOnTimeline"
+        ? { position: feedback.solution.position, date: feedback.correctAnswer }
+        : null,
+    onSubmit: (position) => SessionMessage.PlacedOnTimeline({ position }),
+    footer: FeedbackFooter(h, model, (face) => (face._tag === "Text" ? face.text : "")),
+  });
+};
+
 /**
  * The feedback under an Exercise, and the button to go on. `answerText` names
  * the correct answer in words.
@@ -626,7 +663,8 @@ const FeedbackFooter = (
                 .class("feedback-detail")
                 .children(
                   model.exercise.game._tag === "TypeAnswer" ||
-                    model.exercise.game._tag === "PickOnMap"
+                    model.exercise.game._tag === "PickOnMap" ||
+                    model.exercise.game._tag === "PlaceOnTimeline"
                     ? "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et valide à nouveau."
                     : pairs
                       ? "Tes paires n’ont pas pu être envoyées. Vérifie ta connexion, puis renvoie-les."
