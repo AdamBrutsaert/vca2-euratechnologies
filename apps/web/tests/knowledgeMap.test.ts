@@ -26,7 +26,7 @@ const U = "Unseen";
 const P = "InProgress";
 const M = "Mastered";
 
-test("each country is shaded by its Facts: grey, warm, deeper with each Mastered, gold when all are; grey when Locked", () => {
+test("each country is shaded by its Facts: grey, warm, deeper with each Mastered, gold when all are; grey when Locked, yet Mastered once all its Facts are", () => {
   const map = knowledgeMapOf([
     lesson(false, {
       FR: [U, U, U, U],
@@ -36,7 +36,7 @@ test("each country is shaded by its Facts: grey, warm, deeper with each Mastered
       ES: [M, M, M, P],
       IT: [M, M, M, M],
     }),
-    lesson(true, { US: [M, M, M, P], BO: [P, U, U, U] }),
+    lesson(true, { US: [M, M, M, M], BO: [P, U, U, U] }),
   ]);
 
   expect(map.countries).toEqual([
@@ -49,5 +49,5 @@ test("each country is shaded by its Facts: grey, warm, deeper with each Mastered
     { countryCode: "US", shade: "unseen" },
     { countryCode: "BO", shade: "unseen" },
   ]);
-  expect({ mastered: map.mastered, total: map.total }).toEqual({ mastered: 1, total: 8 });
+  expect({ mastered: map.mastered, total: map.total }).toEqual({ mastered: 2, total: 8 });
 });

@@ -28,6 +28,12 @@ export type CountryCode = string;
 /** The kinds of Fact a country has. */
 export type FactKind = "flag" | "capital" | "location" | "language";
 
+/** The Facts of each country, in the order they are introduced. */
+export const factKinds: ReadonlyArray<FactKind> = ["flag", "capital", "location", "language"];
+
+/** The Concept ID of a country's Fact, such as `"FR/capital"`. */
+export const factConceptId = (code: CountryCode, kind: FactKind): string => `${code}/${kind}`;
+
 export interface Capital {
   /** French name, as shown to the Learner. */
   readonly name: string;
@@ -110,3 +116,15 @@ export const flagsAndCapitals: FlagsAndCapitals = {
     withLanguages,
   ),
 };
+
+const countryByFact: ReadonlyMap<string, CountryCode> = new Map(
+  flagsAndCapitals.lessons.flatMap((lesson) =>
+    lesson.countries.flatMap((country) =>
+      factKinds.map((kind) => [factConceptId(country.code, kind), country.code] as const),
+    ),
+  ),
+);
+
+/** The country a Fact Concept is about; undefined for a Concept of another Course. */
+export const countryOfFact = (conceptId: string): CountryCode | undefined =>
+  countryByFact.get(conceptId);

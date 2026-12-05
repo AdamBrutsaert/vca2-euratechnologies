@@ -1,16 +1,19 @@
 import type { Introduction } from "@vca2/contracts";
-import type { Capital, Country, FactKind, FlagsAndCapitals, Language } from "@vca2/course";
+import {
+  type Capital,
+  type Country,
+  type FactKind,
+  type FlagsAndCapitals,
+  type Language,
+  factConceptId,
+  factKinds,
+} from "@vca2/course";
 import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
  * The Flags & capitals adapter: turns countries into Fact Concepts and knows
  * how each Fact kind is introduced and asked.
  */
-
-const conceptId = (country: Country, kind: FactKind): string => `${country.code}/${kind}`;
-
-/** The Facts of each country, in the order they are introduced. */
-const factKinds: ReadonlyArray<FactKind> = ["flag", "capital", "location", "language"];
 
 /** What a Fact kind may know about the rest of the Course. */
 interface Content {
@@ -242,7 +245,7 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
     prerequisites: lesson.prerequisites ?? [],
     conceptIds: lesson.countries.flatMap((country) =>
       factKinds.map((kind) => {
-        const id = conceptId(country, kind);
+        const id = factConceptId(country.code, kind);
         facts.set(id, { country, kind });
         return id;
       }),

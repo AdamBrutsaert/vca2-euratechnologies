@@ -1,5 +1,5 @@
 import type { LessonProgress } from "@vca2/contracts";
-import type { CountryCode } from "@vca2/course";
+import { type CountryCode, countryOfFact } from "@vca2/course";
 
 /**
  * How a country is coloured on the Knowledge map: grey while its Facts are
@@ -30,13 +30,16 @@ export interface KnowledgeMap {
     readonly countryCode: CountryCode;
     readonly shade: CountryShade;
   }>;
-  /** How many countries are gold. */
+  /** How many countries have all their Facts Mastered, Locked or not. */
   readonly mastered: number;
   readonly total: number;
 }
 
-/** A Fact Concept ID names its country first, e.g. "FR/capital". */
-const countryOf = (conceptId: string): CountryCode => conceptId.split("/")[0]!;
+/** Whether the Lessons' Concepts are about countries, so a Knowledge map means something. */
+export const hasKnowledgeMap = (lessons: ReadonlyArray<LessonProgress>): boolean =>
+  lessons.some((lesson) =>
+    lesson.concepts.some(({ conceptId }) => countryOfFact(conceptId) !== undefined),
+  );
 
 const shadeOf = (mastered: number, seen: number, facts: number): CountryShade => {
   if (mastered === facts) return "gold";
@@ -51,7 +54,8 @@ export const knowledgeMapOf = (lessons: ReadonlyArray<LessonProgress>): Knowledg
   const countries = lessons.flatMap((lesson) => {
     const byCountry = new Map<CountryCode, { facts: number; seen: number; mastered: number }>();
     for (const { conceptId, status } of lesson.concepts) {
-      const code = countryOf(conceptId);
+      const code = countryOfFact(conceptId);
+      if (code === undefined) continue;
       const counts = byCountry.get(code) ?? { facts: 0, seen: 0, mastered: 0 };
       counts.facts++;
       if (status !== "Unseen") counts.seen++;
@@ -61,11 +65,12 @@ export const knowledgeMapOf = (lessons: ReadonlyArray<LessonProgress>): Knowledg
     return [...byCountry].map(([countryCode, { facts, seen, mastered }]) => ({
       countryCode,
       shade: lesson.locked ? ("unseen" as const) : shadeOf(mastered, seen, facts),
+      allMastered: mastered === facts,
     }));
   });
   return {
-    countries,
-    mastered: countries.filter(({ shade }) => shade === "gold").length,
+    countries: countries.map(({ countryCode, shade }) => ({ countryCode, shade })),
+    mastered: countries.filter(({ allMastered }) => allMastered).length,
     total: countries.length,
   };
 };
