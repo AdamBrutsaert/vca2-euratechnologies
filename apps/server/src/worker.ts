@@ -37,6 +37,10 @@ const makeApp = (origin: string, waitUntil: (task: Promise<unknown>) => void) =>
           baseURL: origin,
           sendEmail: emailSender({ resendApiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM }),
           waitUntil,
+          google: {
+            clientId: env.GOOGLE_CLIENT_ID ?? "",
+            clientSecret: env.GOOGLE_CLIENT_SECRET ?? "",
+          },
         }),
         HttpServer.layerServices,
       ]),

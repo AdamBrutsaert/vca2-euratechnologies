@@ -30,6 +30,10 @@ const AuthLive = Layer.unwrap(
         resendApiKey: process.env.RESEND_API_KEY,
         from: process.env.EMAIL_FROM,
       }),
+      google: {
+        clientId: yield* Config.String("GOOGLE_CLIENT_ID").pipe(Config.withDefault("")),
+        clientSecret: yield* Config.String("GOOGLE_CLIENT_SECRET").pipe(Config.withDefault("")),
+      },
     };
     return Option.isSome(url)
       ? Auth.layerPostgres({ ...options, connectionString: Redacted.value(url.value) })

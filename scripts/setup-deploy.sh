@@ -200,7 +200,7 @@ finish() {
 
 run_wizard() {
 
-TOTAL_STAGES=9
+TOTAL_STAGES=10
 ENV_FILE="apps/server/.env"
 
 banner "Deploy on Supabase + Cloudflare (free tiers)"
@@ -319,6 +319,29 @@ set_secret BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET"   # the deploy uploads it to
 pause
 
 # ── 8 ─────────────────────────────────────────────────────────────────────
+stage "Accounts: Google sign-in (optional)"
+say "Lets Learners sign in with Google. Skip it and Google sign-in stays off; e-mail still works."
+GOOGLE_CLIENT_ID=$(_existing GOOGLE_CLIENT_ID || true)
+GOOGLE_CLIENT_SECRET=$(_existing GOOGLE_CLIENT_SECRET || true)
+if confirm "Set up Google sign-in now?"; then
+  open_url "https://console.cloud.google.com/auth/clients"
+  step "Pick or create a project. If asked, configure the consent screen (External, app name 'Curio')."
+  step "Click 'Create client' → Application type 'Web application'."
+  step "Under 'Authorized redirect URIs', add https://<your worker>.workers.dev/api/auth/callback/google"
+  note "Also add http://localhost:5173/api/auth/callback/google to try it in local development."
+  step "Create, then copy the Client ID and the Client secret."
+  ask GOOGLE_CLIENT_ID "Paste the Client ID:"
+  ask_secret GOOGLE_CLIENT_SECRET "Paste the Client secret:"
+  write_env GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID"
+  write_env GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET"
+  set_secret GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID"           # the deploy uploads both to the Worker
+  set_secret GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET"
+else
+  note "Skipped: run this wizard again, or set the GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET repo secrets."
+fi
+pause
+
+# ── 9 ─────────────────────────────────────────────────────────────────────
 stage "Accounts: password reset emails (Resend)"
 say "Learners who forget their password get a reset link by email, sent through Resend."
 say "Optional: without it the app works, but reset emails only show up in the Worker's logs."
@@ -344,7 +367,7 @@ else
 fi
 pause
 
-# ── 9 ─────────────────────────────────────────────────────────────────────
+# ── 10 ────────────────────────────────────────────────────────────────────
 stage "First deploy"
 say "Pushing to main deploys from GitHub Actions. You can also deploy once from here."
 if confirm "Build the web app and deploy the Worker now?"; then
@@ -352,6 +375,8 @@ if confirm "Build the web app and deploy the Worker now?"; then
   secrets_file=$(mktemp)
   {
     printf '{"BETTER_AUTH_SECRET":"%s"' "$BETTER_AUTH_SECRET"
+    [[ -n "${GOOGLE_CLIENT_ID:-}" ]] && printf ',"GOOGLE_CLIENT_ID":"%s"' "$GOOGLE_CLIENT_ID"
+    [[ -n "${GOOGLE_CLIENT_SECRET:-}" ]] && printf ',"GOOGLE_CLIENT_SECRET":"%s"' "$GOOGLE_CLIENT_SECRET"
     [[ -n "${RESEND_API_KEY:-}" ]] && printf ',"RESEND_API_KEY":"%s"' "$RESEND_API_KEY"
     [[ -n "${EMAIL_FROM:-}" ]] && printf ',"EMAIL_FROM":"%s"' "${EMAIL_FROM//\"/\\\"}"
     printf '}\n'

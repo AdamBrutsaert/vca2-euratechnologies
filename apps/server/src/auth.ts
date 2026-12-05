@@ -52,6 +52,11 @@ export interface AuthOptions {
    * answers as fast whether or not the email has an Account. Awaited when absent.
    */
   readonly waitUntil?: ((task: Promise<unknown>) => void) | undefined;
+  /**
+   * Google's OAuth client, for "Continuer avec Google". Google sign-in is off
+   * unless both are set. Google calls back `<baseURL>/api/auth/callback/google`.
+   */
+  readonly google?: { readonly clientId: string; readonly clientSecret: string } | undefined;
 }
 
 const make = (database: BetterAuthOptions["database"], options: AuthOptions) => {
@@ -67,6 +72,8 @@ const make = (database: BetterAuthOptions["database"], options: AuthOptions) => 
       sendResetPassword: ({ user, url }) => sendEmail(passwordResetEmail(user.email, url)),
     },
     ...(options.waitUntil && { advanced: { backgroundTasks: { handler: options.waitUntil } } }),
+    socialProviders:
+      options.google?.clientId && options.google.clientSecret ? { google: options.google } : {},
     telemetry: { enabled: false },
   });
   return Auth.of({
