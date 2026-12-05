@@ -42,13 +42,13 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
   );
 
   expect(progress).toEqual({
-    // Two Concepts per country: its flag and its capital.
+    // Three Concepts per country: its flag, its capital and its location.
     mastered: 4,
     inProgress: 3,
-    unseen: 7,
+    unseen: 14,
     lessons: [
-      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 5 },
-      { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 2 },
+      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 9 },
+      { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 5 },
     ],
   });
 });
@@ -86,8 +86,8 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
   const summary = summaryOf(turns);
   expect(summary.introduced).toEqual([
     { conceptId: "FR/capital", name: "France (capitale)" },
+    { conceptId: "FR/location", name: "France (carte)" },
     { conceptId: "DE/capital", name: "Allemagne (capitale)" },
-    { conceptId: "BE/flag", name: "Belgique (drapeau)" },
   ]);
   expect(summary.newlyMastered).toEqual([{ conceptId: "FR/flag", name: "France (drapeau)" }]);
   expect(summary.courseProgress).toEqual(progress);
