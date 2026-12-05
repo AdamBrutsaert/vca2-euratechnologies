@@ -28,7 +28,8 @@ import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { LessonGraph } from "./progress/LessonGraph.ts";
 import { LessonOpening, lessonOpeningSequence } from "./progress/lessonOpening.ts";
-import { plural } from "./progress/lessons.ts";
+import { LessonPage } from "./progress/LessonPage.ts";
+import { plural, playLabel, stateOf } from "./progress/lessons.ts";
 import { LessonsView, SaveLessonsView } from "./progress/lessonsView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
@@ -110,7 +111,8 @@ export const AppModel = Schema.Struct({
   /**
    * `courses` lists the Courses; `home` is the chosen Course's page; `account`
    * signs in and out; `achievements` lists every Achievement; `league` ranks
-   * the Account's League this week.
+   * the Account's League this week; `lesson` is a Lesson page, which lists
+   * one Lesson's Concepts.
    */
   screen: Schema.Literals([
     "courses",
@@ -120,6 +122,7 @@ export const AppModel = Schema.Struct({
     "account",
     "achievements",
     "league",
+    "lesson",
   ]),
   account: AccountState,
   /** Until the Learner leaves the Account screen it opened. */
@@ -136,6 +139,8 @@ export const AppModel = Schema.Struct({
   sessionKind: SessionKind,
   /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
   lessonId: Schema.NullOr(Schema.String),
+  /** The Lesson whose page shows, or showed last; a Lesson of `course`. */
+  lessonPageId: Schema.NullOr(Schema.String),
   courseProgress: CourseProgressState,
   /**
    * The Learner's Daily goal and Streak, across Courses, shown on the Courses
@@ -187,6 +192,10 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedPlayLesson: { lessonId: Schema.String },
   RequestedPlayLessonGraph: { lessonId: Schema.String },
   PickedLessonsView: { view: LessonsView },
+  /** Opens the page of a Lesson of any Course: its Concepts, without starting a Session. */
+  RequestedLessonPage: { course: CourseListing, lessonId: Schema.String },
+  /** The Lesson page goes back to its Course's Lessons. */
+  ClickedBackFromLessonPage: {},
   ClickedWeakSpots: {},
   /** A Locked Lesson can't be played: touching it only explains why. */
   TouchedLockedLesson: { lessonId: Schema.String },
@@ -506,6 +515,7 @@ const PageButtons = (h: Html.H<typeof AppMessage.Type>, muted: boolean) => [
 /** The Course progress on the Course page: each Lesson playable, as a graph or a list. */
 const HomeCourseProgress = (
   h: Html.H<typeof AppMessage.Type>,
+  course: CourseListing,
   progress: CourseProgress,
   model: typeof AppModel.Type,
 ) => {
@@ -513,6 +523,7 @@ const HomeCourseProgress = (
   const playingOpening = lessonOpening?.playing === true ? lessonOpening.lessons : null;
   return CourseProgressView(h, progress, {
     onPlay: (lessonId) => AppMessage.ClickedPlayLesson({ lessonId }),
+    onOpen: (lessonId) => AppMessage.RequestedLessonPage({ course, lessonId }),
     view: model.lessonsView,
     onPickView: (view) => AppMessage.PickedLessonsView({ view }),
     locked: {
@@ -525,6 +536,8 @@ const HomeCourseProgress = (
         props: { progress, opening: playingOpening },
         onEmit: {
           RequestedPlay: ({ lessonId }) => AppMessage.RequestedPlayLessonGraph({ lessonId }),
+          RequestedLessonPage: ({ lessonId }) =>
+            AppMessage.RequestedLessonPage({ course, lessonId }),
           TouchedLocked: ({ lessonId }) => AppMessage.TouchedLockedLesson({ lessonId }),
         },
       }),
@@ -579,6 +592,7 @@ export const AppNoDeps = Html.component({
       sessions: 0,
       sessionKind: "Regular" as const,
       lessonId: null,
+      lessonPageId: null,
       courseProgress: loading,
       dailyGoal: null,
       lessonOpening: null,
@@ -651,6 +665,38 @@ export const AppNoDeps = Html.component({
       $.evolve(playLesson(lessonId)).viewTransition(sessionIn),
     RequestedPlayLessonGraph: ($, { lessonId }) =>
       $.evolve(playLesson(lessonId)).viewTransition(sessionIn),
+    // From the Course page, its progress is loaded already; from elsewhere, it may be another Course's.
+    RequestedLessonPage: ($, { course, lessonId }) => {
+      const loaded =
+        $.model.course?.courseId === course.courseId &&
+        $.model.courseProgress._tag !== "FailedToLoad";
+      return $.evolve({
+        screen: () => "lesson" as const,
+        course: () => course,
+        lessonPageId: () => lessonId,
+        ...leaveCoursePage,
+        courseProgress: (progress) => (loaded ? progress : loading),
+      })
+        .run(
+          focusTitle,
+          ...(loaded
+            ? []
+            : [
+                LoadCourseProgress.make({
+                  learnerId: $.props.learnerId,
+                  courseId: course.courseId,
+                }),
+              ]),
+        )
+        .viewTransition(forward);
+    },
+    ClickedBackFromLessonPage: ($) =>
+      $.evolve({
+        screen: () => "home" as const,
+        tips: (tips) => requestTips(tips, screenTips("home", $.model.courseProgress)),
+      })
+        .run(focusTitle)
+        .viewTransition(back),
     // The other view shows the Lessons as they are now; the news still comes.
     PickedLessonsView: ($, { view }) =>
       $.evolve({
@@ -979,7 +1025,7 @@ export const AppNoDeps = Html.component({
             model.courseProgress._tag === "Loaded" &&
               XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
-              HomeCourseProgress(h, model.courseProgress.progress, model),
+              HomeCourseProgress(h, model.course, model.courseProgress.progress, model),
           ),
           // Each Lesson has its own play button; Weak spots spans the whole Course, so it sits here,
           // offered only when there is something In progress to drill.
@@ -1119,6 +1165,7 @@ export const AppNoDeps = Html.component({
                   .children("Recharger ma ligue"),
               ),
         ),
+      model.screen === "lesson" && model.course !== null && LessonScreen(h, model, model.course),
       model.screen === "summary" &&
         model.summary !== null &&
         model.achievementCards.length > 0 &&
@@ -1149,6 +1196,77 @@ export const AppNoDeps = Html.component({
       TipView(h, model.tips),
     ),
 });
+
+/**
+ * The Lesson page: the Lesson's Concepts and where the Learner stands on each,
+ * with the button that plays it while it isn't Locked, and the way back to
+ * the Course's Lessons.
+ */
+function LessonScreen(
+  h: Html.H<typeof AppMessage.Type>,
+  model: typeof AppModel.Type,
+  course: CourseListing,
+) {
+  const progress = model.courseProgress;
+  const lessons = progress._tag === "Loaded" ? progress.progress.lessons : [];
+  const lesson = lessons.find(({ lessonId }) => lessonId === model.lessonPageId);
+  const playable = lesson !== undefined && stateOf(lesson) !== "locked";
+  return h.div.class("screen screen-page screen-narrow").children(
+    h.div.class("page-body").children(
+      h.div
+        .class("page-toolbar")
+        .children(
+          h.button
+            .class("back-link")
+            .attr("type", "button")
+            .on("click", AppMessage.ClickedBackFromLessonPage())
+            .children(Icon(h, "arrow-left"), course.title),
+          MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+        ),
+      h.div.class("page-intro").children(
+        h.h1
+          .ref(ScreenTitle)
+          .class("title")
+          .attr("tabindex", "-1")
+          .children(lesson?.title ?? "Leçon"),
+        h.div
+          .class("course-progress-status")
+          .attrs({ role: "status" })
+          .children(
+            progress._tag === "Loading" &&
+              h.p.class("summary-empty").children("Chargement de la leçon…"),
+            progress._tag === "FailedToLoad" &&
+              h.p
+                .class("summary-empty")
+                .children("La leçon n’a pas pu être chargée. Vérifie ta connexion."),
+            progress._tag === "Loaded" &&
+              lesson === undefined &&
+              h.p.class("summary-empty").children("Cette leçon n’existe plus."),
+          ),
+      ),
+      ...(lesson === undefined ? [] : LessonPage(h, lesson, lessons)),
+    ),
+    playable &&
+      h.div.class("page-footer").children(
+        h.button
+          .class("button button-primary")
+          .attr("type", "button")
+          .attr("aria-label", `${playLabel(lesson)} : ${lesson.title}`)
+          .on("click", AppMessage.ClickedPlayLesson({ lessonId: lesson.lessonId }))
+          .children(playLabel(lesson)),
+      ),
+    progress._tag === "FailedToLoad" &&
+      h.div
+        .class("page-footer")
+        .children(
+          h.button
+            .class("button button-secondary")
+            .attr("type", "button")
+            .on("click", AppMessage.ClickedRetryLoadCourseProgress())
+            .children("Recharger la leçon"),
+        ),
+  );
+}
 
 /** The card of the first Achievement still to show, numbered among those the Session unlocked. */
 function AchievementCardView(
