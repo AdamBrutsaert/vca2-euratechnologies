@@ -5,10 +5,10 @@ import { flagsAndCapitals } from "../src/index.ts";
 const countries = flagsAndCapitals.lessons.flatMap((lesson) => lesson.countries);
 
 describe("the Flags & capitals Course", () => {
-  it("has each country once, in at most 195 countries", () => {
+  it("has each of the 195 countries once", () => {
     const codes = countries.map((country) => country.code);
     expect(new Set(codes).size).toBe(codes.length);
-    expect(codes.length).toBeLessThanOrEqual(195);
+    expect(codes.length).toBe(195);
   });
 
   it("has unique Lesson IDs, each with countries", () => {
