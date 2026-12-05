@@ -118,11 +118,9 @@
   --color-danger-bg: var(--red-100);
   --color-danger-border: var(--red-600);
   --color-danger-text: var(--red-800);
-  /* The feedback banner's button: white on success solid 7.0:1, on danger
-     solid 6.6:1; its edge on the banner's background 7.7:1 and 7.5:1. */
-  --color-success-solid: var(--green-700);
+  /* The 3D edge under the feedback banner's button: on the banner's
+     background 7.7:1 (success) and 7.5:1 (danger). */
   --color-success-edge: var(--green-800);
-  --color-danger-solid: var(--red-700);
   --color-danger-edge: var(--red-800);
   --color-streak: var(--orange-600);
   --color-streak-bg: var(--orange-100);
@@ -1373,15 +1371,17 @@ button:disabled {
   cursor: default;
 }
 
-/* The feedback banner: once answered, the footer becomes a green or red
-   panel with a rounded top, Lolo peeking over its rim. It slides up from the
-   bottom when motion is allowed and simply appears otherwise. Green and red
-   only say right and wrong, so its button leaves the coral too. */
+/* The feedback banner: once answered, the footer becomes Lolo's pond, green
+   or red. Its top edge is a ripple of water with a rim line, Lolo peeks out
+   of it with a few bubbles beside, and it slides up from the bottom when
+   motion is allowed (it simply appears otherwise). Green and red only say
+   right and wrong; the button to go on stays a white tile, written and edged
+   in the verdict's colour, so the banner never reads as one big green or red
+   button. */
 .feedback[data-verdict="correct"] {
   --banner-bg: var(--color-success-bg);
   --banner-rim: var(--color-success-border);
   --banner-ink: var(--color-success-text);
-  --banner-solid: var(--color-success-solid);
   --banner-edge: var(--color-success-edge);
 }
 
@@ -1389,49 +1389,86 @@ button:disabled {
   --banner-bg: var(--color-danger-bg);
   --banner-rim: var(--color-danger-border);
   --banner-ink: var(--color-danger-text);
-  --banner-solid: var(--color-danger-solid);
   --banner-edge: var(--color-danger-edge);
 }
 
 .feedback[data-verdict] {
-  /* How far Lolo rises above the rim. */
-  --banner-peek: 1.25rem;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-3);
-  border-start-start-radius: var(--radius-lg);
-  border-start-end-radius: var(--radius-lg);
+  /* How tall the ripple stands above the banner, and its rim line. */
+  --ripple: 12px;
+  --ripple-rim: 3px;
+  isolation: isolate;
   background: var(--banner-bg);
-  box-shadow:
-    inset 0 3px 0 var(--banner-rim),
-    0 -8px 24px oklch(0 0 0 / 0.08);
+  box-shadow: 0 -8px 24px oklch(0 0 0 / 0.08);
   color: var(--banner-ink);
 }
 
-.feedback[data-verdict] > .feedback-lolo {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: start;
-  margin-block-start: calc(-1 * (var(--space-4) + var(--banner-peek)));
+/* The ripple: the rim's wave, then the water's wave over it, lower by the
+   rim's width. Both sit in front of Lolo, so it looks half in the water. */
+.feedback[data-verdict]::before,
+.feedback[data-verdict]::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  height: var(--ripple);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 12'%3E%3Cpath d='M0 6Q10 0 20 6T40 6V12H0Z'/%3E%3C/svg%3E")
+    0 100% / 40px var(--ripple) repeat-x;
+  pointer-events: none;
 }
 
-.feedback[data-verdict] > .feedback-message {
-  grid-column: 2;
+.feedback[data-verdict]::before {
+  bottom: 100%;
+  background: var(--banner-rim);
 }
 
-.feedback[data-verdict] > .button,
-.feedback[data-verdict] > .mastered-burst {
-  grid-column: 1 / -1;
+.feedback[data-verdict]::after {
+  bottom: calc(100% - var(--ripple-rim));
+  background: var(--banner-bg);
 }
 
+/* Lolo in the pond: cut at the waterline (just under the ripple), so only
+   its head and paws are out of the water. */
+.feedback-lolo {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  bottom: calc(100% - var(--ripple-rim) - 0.875rem);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  clip-path: inset(-2rem -4rem 0.875rem -2rem);
+  pointer-events: none;
+}
+
+.feedback-lolo > .lolo {
+  width: 4rem;
+  height: 4rem;
+}
+
+/* Bubbles beside Lolo, small to large as they rise: drawn on the surface
+   colour and outlined in the rim colour (3.7:1 and 4.7:1 on white). */
+.feedback-bubble {
+  width: calc(0.375rem + var(--i) * 0.125rem);
+  height: calc(0.375rem + var(--i) * 0.125rem);
+  margin-block-end: calc(1.75rem + var(--i) * 0.5rem);
+  border: 1.5px solid var(--banner-rim);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+}
+
+/* The button to go on: a white 3D tile, its text and edge in the verdict's
+   colour. Text on white 8.8:1 (both), its border on white 3.7:1 and 4.7:1,
+   its edge on the banner 7.7:1 and 7.5:1. */
 .feedback[data-verdict] > .button-primary {
   --button-edge: var(--banner-edge);
-  background: var(--banner-solid);
-  color: var(--color-on-accent);
+  border: 2px solid var(--banner-rim);
+  background: var(--color-bg-surface);
+  color: var(--banner-ink);
 }
 
 @media (hover: hover) {
+  /* Hover tints it with the banner's own colour: text on it 7.7:1 and 7.5:1. */
   .feedback[data-verdict] > .button-primary:hover {
-    background: color-mix(in oklch, var(--banner-solid), var(--banner-edge));
+    background: var(--banner-bg);
   }
 }
 
@@ -1521,13 +1558,23 @@ button:disabled {
     }
   }
 
-  /* The banner rises from below the window, then Lolo pops over its rim. */
+  /* The banner rises from below the window, its water ripples once as it
+     settles, then Lolo pops out of it and its bubbles rise. */
   .feedback[data-verdict] {
     animation: banner-up 300ms var(--ease-out) both;
   }
 
-  .feedback-lolo {
+  .feedback[data-verdict]::before,
+  .feedback[data-verdict]::after {
+    animation: ripple 900ms var(--ease-out) both;
+  }
+
+  .feedback-lolo > .lolo {
     animation: lolo-peek 450ms var(--ease-overshoot) 150ms both;
+  }
+
+  .feedback-bubble {
+    animation: bubble-rise 700ms var(--ease-out) calc(350ms + var(--i) * 120ms) both;
   }
 
   /* The verdict mark lands with a bounce when right, a wobble when wrong. */
@@ -1541,15 +1588,28 @@ button:disabled {
 }
 
 @keyframes banner-up {
+  /* Its height and then some, so the ripple and Lolo start out of sight too. */
   from {
-    translate: 0 100%;
+    translate: 0 calc(100% + 3rem);
   }
 }
 
 @keyframes lolo-peek {
   from {
+    translate: 0 2.25rem;
+  }
+}
+
+@keyframes ripple {
+  from {
+    mask-position: -40px 100%;
+  }
+}
+
+@keyframes bubble-rise {
+  from {
     opacity: 0;
-    translate: 0 1.5rem;
+    translate: 0 1rem;
   }
 }
 
@@ -4676,16 +4736,13 @@ button.lesson-badge {
   }
 
   .feedback[data-verdict] {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     border-block-start-color: transparent;
   }
 
-  .feedback[data-verdict] > .feedback-lolo {
-    margin-block-start: calc(-1 * (var(--space-6) + var(--banner-peek)));
-  }
-
-  .feedback[data-verdict] > .button {
-    grid-column: 3;
+  /* Placed in the footer's first column (its containing block here), so it
+     lines up with the verdict. */
+  .feedback-lolo {
+    inset-inline-start: 0;
   }
 
   /* Before an answer, the feedback bar is empty: no line, no room taken. */

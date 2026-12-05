@@ -285,8 +285,9 @@
   stroke-width: 8;
 }
 
+/* The swim ring is in the Course's colour: the scene sits in a Course's Weak spots. */
 .lolo-ring {
-  stroke: var(--color-accent-solid);
+  stroke: var(--course-solid);
   stroke-linecap: round;
 }
 

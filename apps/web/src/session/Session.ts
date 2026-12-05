@@ -536,6 +536,7 @@ export const SessionNoDeps = Html.component({
       case "NothingToPractise":
         return h.div
           .class("screen screen-centered")
+          .attrs(courseTheme(h.props.color))
           .children(
             LoloScene(h, { scene: "nothing-to-practise" }),
             h.h1
@@ -882,9 +883,10 @@ const bannerLolo = (feedback: Feedback) =>
       : "happy";
 
 /**
- * The feedback banner under an Exercise: once answered, a green or red panel
- * rises from the bottom with Lolo peeking over its rim, a short verdict, the
- * right answer when wrong, and the button to go on. `answerText` names the
+ * The feedback banner under an Exercise: once answered, a green or red pond
+ * rises from the bottom, its top a ripple of water with Lolo peeking out of it
+ * among bubbles, then a short verdict, the right answer and what it means when
+ * wrong, and the button to go on. `answerText` names the
  * correct answer in words.
  */
 const FeedbackFooter = (
@@ -905,7 +907,12 @@ const FeedbackFooter = (
         h.div
           .key(`lolo-${answerKey(model)}`)
           .class("feedback-lolo")
-          .children(Lolo(h, { expression: bannerLolo(feedback), size: "small" })),
+          .attr("aria-hidden", "true")
+          .children(
+            Lolo(h, { expression: bannerLolo(feedback), size: "small" }),
+            // A few bubbles from Lolo's pond, rising beside it.
+            ...[0, 1, 2].map((i) => h.span.class("feedback-bubble").attr("style", `--i: ${i}`)),
+          ),
       // Rendered before it has text, so screen readers announce what lands in it.
       h.div
         .attrs({ role: "status" })
