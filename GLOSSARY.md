@@ -10,6 +10,10 @@ An app where a **Learner** picks up **Concepts** from several **Courses** (geogr
 The smallest unit of knowledge a **Learner** can be introduced to, practice, and master.
 _Avoid_: Notion, item, card
 
+**Description**:
+A sentence or two written for one **Concept** that gives it meaning: what it is, or a story behind it, such as why a flag looks the way it does or what the Code de Hammurabi was. Every Concept has its own. Its **Introduction** shows it first, then the feedback after the **Learner** answers it wrong, and the Learner can read it again whenever they look the Concept up. A Concept that is still **Unseen** keeps its Description hidden.
+_Avoid_: Explanation, anecdote, blurb, definition
+
 **Fact**:
 The kind of **Concept** the Pays du monde **Course** uses: one attribute of one country: its flag, its capital or its location. Two attributes of the same country are two separate **Concepts**.
 _Avoid_: Country (as a Concept)
