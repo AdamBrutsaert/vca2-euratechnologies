@@ -11,7 +11,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { flagsAndCapitals } from "../src/index.ts";
+import { countriesOfTheWorld } from "../src/index.ts";
 
 type Position = readonly [number, number];
 type Ring = ReadonlyArray<Position>;
@@ -51,7 +51,7 @@ if (input === undefined) throw new Error("Usage: node scripts/build-world-map.ts
 const features: ReadonlyArray<Feature> = JSON.parse(readFileSync(input, "utf8")).features;
 
 const courseCodes = new Set(
-  flagsAndCapitals.lessons.flatMap((lesson) => lesson.countries.map((country) => country.code)),
+  countriesOfTheWorld.lessons.flatMap((lesson) => lesson.countries.map((country) => country.code)),
 );
 
 const polygonsByCode = new Map<string, Array<Polygon>>();

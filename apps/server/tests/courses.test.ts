@@ -1,11 +1,11 @@
-import type { FlagsAndCapitals } from "@vca2/course";
+import type { CountriesOfTheWorld } from "@vca2/course";
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
+import { countriesOfTheWorldCourse } from "../src/countriesOfTheWorld.ts";
 import { fixtureCatalogueCourse, fixtureCourseId, runScenario } from "./harness.ts";
 
 /** A second, tiny Course, with Concepts no other Course has. */
-const islands: FlagsAndCapitals = {
+const islands: CountriesOfTheWorld = {
   lessons: [
     {
       id: "islands",
@@ -16,14 +16,12 @@ const islands: FlagsAndCapitals = {
           name: "Islande",
           alternativeNames: [],
           capitals: [{ name: "Reykjavik", alternativeNames: [] }],
-          languages: [{ name: "islandais", alternativeNames: [] }],
         },
         {
           code: "MT",
           name: "Malte",
           alternativeNames: [],
           capitals: [{ name: "La Valette", alternativeNames: [] }],
-          languages: [{ name: "maltais", alternativeNames: [] }],
         },
       ],
     },
@@ -32,14 +30,14 @@ const islands: FlagsAndCapitals = {
 
 const catalogue = [
   fixtureCatalogueCourse,
-  { id: "islands", title: "Îles", ...flagsAndCapitalsCourse(islands) },
+  { id: "islands", title: "Îles", ...countriesOfTheWorldCourse(islands) },
 ];
 
 test("the Course list gives each Course's ID and title, in catalogue order", async () => {
   const courses = await runScenario((client) => client.courses.list(), { courses: catalogue });
 
   expect(courses).toEqual([
-    { courseId: fixtureCourseId, title: "Drapeaux et capitales" },
+    { courseId: fixtureCourseId, title: "Pays du monde" },
     { courseId: "islands", title: "Îles" },
   ]);
 });

@@ -22,7 +22,7 @@ const countsOn = (client: Client, learnerId: string) =>
     ({ mastered, inProgress, unseen }) => ({ mastered, inProgress, unseen }),
   );
 
-const nothingSeen = { mastered: 0, inProgress: 0, unseen: 36 };
+const nothingSeen = { mastered: 0, inProgress: 0, unseen: 27 };
 
 test("signing up keeps the device's progress, and signing in on another device shows it", async () => {
   const { anonymous, signedUp, otherDevice } = await runScenario((client) =>
@@ -116,7 +116,7 @@ test("signing in on a device with anonymous progress keeps the higher Mastery of
     },
   );
 
-  expect(merged).toEqual({ mastered: 2, inProgress: 1, unseen: 33 });
+  expect(merged).toEqual({ mastered: 2, inProgress: 1, unseen: 24 });
   expect(again).toEqual(merged);
 });
 
@@ -148,7 +148,7 @@ test("after a merge XP is the sum and Achievements the union of both devices, an
   // The laptop has the whole south Lesson Mastered, so its next Session unlocks "lesson-mastered".
   const south = fixtureCourse.lessons.find(({ id }) => id === "south")!;
   const southMastered = south.countries.flatMap(({ code }) =>
-    ["flag", "capital", "location", "language"].map((kind) => ({
+    ["flag", "capital", "location"].map((kind) => ({
       conceptId: `${code}/${kind}`,
       mastery: defaultTuning.masteryThreshold,
     })),

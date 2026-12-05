@@ -1,6 +1,6 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import type { Face, Introduction } from "@vca2/contracts";
+import type { Introduction } from "@vca2/contracts";
 import { FaceView } from "../components/FaceView.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
@@ -30,7 +30,7 @@ export const IntroductionCard = <M>(
         .attrs(tipAnchor("introduction"))
         .children(
           // The caption names the subject, so the pictures add nothing to read out.
-          h.div.class("intro-card-fact").children(FactView(h, introduction.fact)),
+          h.div.class("intro-card-fact").children(FaceView(h, introduction.fact, { alt: "" })),
           h.figcaption
             .class("intro-card-subject")
             .children(
@@ -53,11 +53,3 @@ export const IntroductionCard = <M>(
       ),
   );
 };
-
-/** The Fact, large: several languages read best as one chip each. */
-const FactView = <M>(h: Html.H<M>, fact: Face) =>
-  fact._tag === "Languages"
-    ? h.ul
-        .class("intro-card-languages")
-        .children(...fact.names.map((name) => h.li.class("intro-card-language").children(name)))
-    : FaceView(h, fact, { alt: "" });

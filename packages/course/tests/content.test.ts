@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { americas, asia, oceania } from "../src/content/americasAsiaOceania.ts";
-import { flagsAndCapitals } from "../src/index.ts";
+import { countriesOfTheWorld } from "../src/index.ts";
 import { worldMap } from "../src/map.ts";
 
-const countries = flagsAndCapitals.lessons.flatMap((lesson) => lesson.countries);
+const countries = countriesOfTheWorld.lessons.flatMap((lesson) => lesson.countries);
 const byCode = new Map(countries.map((country) => [country.code, country]));
 
-describe("the Flags & capitals Course", () => {
+describe("the Pays du monde Course", () => {
   it("has each of the 195 countries once", () => {
     const codes = countries.map((country) => country.code);
     expect(new Set(codes).size).toBe(codes.length);
@@ -15,9 +15,9 @@ describe("the Flags & capitals Course", () => {
   });
 
   it("has unique Lesson IDs, each with countries", () => {
-    const ids = flagsAndCapitals.lessons.map((lesson) => lesson.id);
+    const ids = countriesOfTheWorld.lessons.map((lesson) => lesson.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const lesson of flagsAndCapitals.lessons) {
+    for (const lesson of countriesOfTheWorld.lessons) {
       expect(lesson.title, lesson.id).not.toBe("");
       expect(lesson.countries.length, lesson.id).toBeGreaterThan(0);
     }
@@ -55,33 +55,6 @@ describe("the Flags & capitals Course", () => {
       const inMap = 0 <= x0 && x0 <= x1 && x1 <= worldMap.width && 0 <= y0 && y0 <= y1;
       expect(inMap && y1 <= worldMap.height, `box of ${country.code}`).toBe(true);
     }
-  });
-});
-
-describe("official languages", () => {
-  it("gives every country its official languages, each with a French name", () => {
-    for (const { code, languages } of countries) {
-      expect(languages.length, code).toBeGreaterThan(0);
-      for (const language of languages) {
-        expect(language.name, code).toMatch(/^\p{Ll}[\p{L} -]*$/u);
-      }
-    }
-  });
-
-  it("makes the Course 780 Concepts: a flag, a capital, a location and languages per country", () => {
-    const withAllFourFacts = countries.filter((country) => country.languages.length > 0);
-    expect(withAllFourFacts.length * 4).toBe(780);
-  });
-
-  it("lists every language official at national level, and only those", () => {
-    const languages = (code: string) => byCode.get(code)?.languages.map(({ name }) => name);
-    expect(languages("CH")).toEqual(["allemand", "français", "italien", "romanche"]);
-    expect(languages("BE")).toEqual(["néerlandais", "français", "allemand"]);
-    expect(languages("IN")).toEqual(["hindi", "anglais"]);
-    // De facto national language, no regional co-official ones.
-    expect(languages("GB")).toEqual(["anglais"]);
-    expect(languages("US")).toEqual(["anglais"]);
-    expect(languages("ES")).toEqual(["espagnol"]);
   });
 });
 

@@ -14,8 +14,8 @@ test("location Concepts are introduced in Course order with a map Introduction, 
   const introductions = turns.flatMap(({ exercise }) => exercise.introductions);
   expect(introductions.map(({ conceptId }) => conceptId)).toEqual([
     "FR/location",
-    "FR/language",
     "DE/flag",
+    "DE/capital",
   ]);
   expect(introductions[0]).toEqual({
     conceptId: "FR/location",

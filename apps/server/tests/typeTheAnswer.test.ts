@@ -77,23 +77,3 @@ test("one typo on a long name is accepted with the right spelling to watch; two 
     { text: "La Pas", verdict: "wrong", watchSpelling: undefined },
   ]);
 });
-
-test("any official language of a country, or one of its alternative names, is accepted when typed, and a wrong one is corrected with them all", async () => {
-  const texts = ["Romanche", "l’italien", "francais", "alemand", "anglais"];
-
-  expect(await verdicts("CH/language", "country-to-language", texts)).toEqual([
-    { text: "Romanche", verdict: "correct", watchSpelling: undefined },
-    { text: "l’italien", verdict: "correct", watchSpelling: undefined },
-    { text: "francais", verdict: "correct", watchSpelling: undefined },
-    { text: "alemand", verdict: "correct", watchSpelling: "allemand" },
-    { text: "anglais", verdict: "wrong", watchSpelling: undefined },
-  ]);
-  expect(await verdicts("BE/language", "country-to-language", ["flamand"])).toEqual([
-    { text: "flamand", verdict: "correct", watchSpelling: undefined },
-  ]);
-  const wrong = await typeIn("CH/language", "country-to-language", "anglais");
-  expect(wrong.correctAnswer).toEqual({
-    _tag: "Languages",
-    names: ["allemand", "français", "italien", "romanche"],
-  });
-});

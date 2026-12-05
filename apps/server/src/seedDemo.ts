@@ -4,7 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { Array as Arr, Clock, Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { achievements } from "./Achievements.ts";
-import { type Course, type CourseLesson, flagsAndCapitalsInCatalogue } from "./Course.ts";
+import { type Course, type CourseLesson, countriesOfTheWorldInCatalogue } from "./Course.ts";
 import { dayBefore, today } from "./DailyGoal.ts";
 import { PgLive } from "./database.ts";
 import { type Week, weekOf, zonesOf } from "./League.ts";
@@ -393,7 +393,7 @@ const writeDemo = (state: DemoState) =>
   });
 
 const seed = Effect.gen(function* () {
-  const course = flagsAndCapitalsInCatalogue;
+  const course = countriesOfTheWorldInCatalogue;
   const tuning = yield* Tuning;
   const { dailyGoal, masteryThreshold } = tuning;
   const now = yield* Clock.currentTimeMillis;

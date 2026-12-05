@@ -13,15 +13,13 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 
 /**
  * Something the web app shows the Learner: a piece of text, a flag, a country
- * highlighted on a map, every official language of a country, or an
- * element's cell highlighted in the periodic table.
+ * highlighted on a map, or an element's cell highlighted in the periodic
+ * table.
  */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Flag: { countryCode: Schema.String },
   Map: { countryCode: Schema.String },
-  /** A country's official languages, as French names in lower case, the main one first. */
-  Languages: { names: Schema.Array(Schema.String) },
   /** The periodic table, which comes from the Course package, with one element's cell highlighted: its atomic number. */
   PeriodicTable: { number: Schema.Int },
 });
@@ -545,7 +543,7 @@ export const ProgressGroup = HttpApiGroup.make("progress")
 export const CourseListing = Schema.Struct({
   /** Stable, e.g. "flags-and-capitals": what starting a Session and reading progress take. */
   courseId: Schema.String,
-  /** As the Learner reads it, e.g. "Drapeaux et capitales". */
+  /** As the Learner reads it, e.g. "Pays du monde". */
   title: Schema.String,
 });
 export type CourseListing = typeof CourseListing.Type;

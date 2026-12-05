@@ -39,13 +39,13 @@ test("flag and capital Concepts are introduced in the Lesson's order, each with 
     {
       mastery: {
         // Mastered, so they don't take In-progress slots.
-        learner: [...inProgress(["ES"], 5, "location"), ...inProgress(["ES"], 5, "language")],
+        learner: inProgress(["ES"], 5, "location"),
       },
       completed: { learner: ["west"] },
     },
   );
 
-  // Spain's location and language are seen already; Italy comes next in the Lesson.
+  // Spain's location is seen already; Italy comes next in the Lesson.
   expect(introducedIn(turns)).toEqual(["ES/flag", "ES/capital", "IT/flag"]);
 
   const introductions = turns.flatMap(({ exercise }) => exercise.introductions);

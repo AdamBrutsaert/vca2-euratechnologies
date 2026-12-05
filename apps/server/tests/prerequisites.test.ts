@@ -1,7 +1,7 @@
 import type { LessonProgress } from "@vca2/contracts";
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { flagsAndCapitalsInCatalogue } from "../src/Course.ts";
+import { countriesOfTheWorldInCatalogue } from "../src/Course.ts";
 import { elementsInCatalogue } from "../src/elements.ts";
 import { historyInCatalogue } from "../src/history.ts";
 import {
@@ -281,7 +281,7 @@ test("Courses whose Prerequisites form a cycle or name an unknown Lesson are ref
 });
 
 test("a new Learner finds only the starting Lessons of the real Courses open, and Éléments chimiques and Histoire are chains", async () => {
-  const real = [flagsAndCapitalsInCatalogue, elementsInCatalogue, historyInCatalogue];
+  const real = [countriesOfTheWorldInCatalogue, elementsInCatalogue, historyInCatalogue];
   const [flags, elements, history] = await runScenario(
     (client) =>
       Effect.forEach(real, ({ id }) =>
@@ -319,6 +319,5 @@ test("Course progress reports each Concept's status in a Locked Lesson too", asy
     { conceptId: "ES/flag", status: "Mastered" },
     { conceptId: "ES/capital", status: "InProgress" },
     { conceptId: "ES/location", status: "Unseen" },
-    { conceptId: "ES/language", status: "Unseen" },
   ]);
 });

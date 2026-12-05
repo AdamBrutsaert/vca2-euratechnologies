@@ -1,34 +1,24 @@
 import type { Introduction } from "@vca2/contracts";
 import {
   type Capital,
+  type CountriesOfTheWorld,
   type Country,
   type FactKind,
-  type FlagsAndCapitals,
-  type Language,
   factConceptId,
   factKinds,
 } from "@vca2/course";
 import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
- * The Flags & capitals adapter: turns countries into Fact Concepts and knows
+ * The Pays du monde adapter: turns countries into Fact Concepts and knows
  * how each Fact kind is introduced and asked.
  */
-
-/** What a Fact kind may know about the rest of the Course. */
-interface Content {
-  /** The countries where a language is official. */
-  readonly officialIn: (language: Language) => ReadonlyArray<Country>;
-}
 
 interface FactKindAdapter {
   /** How the Fact kind is named after the country, as in "France (drapeau)". */
   readonly name: (country: Country) => string;
   readonly introduction: (country: Country) => Omit<Introduction, "conceptId">;
-  readonly exerciseTemplates: (
-    country: Country,
-    content: Content,
-  ) => ReadonlyArray<ExerciseTemplate>;
+  readonly exerciseTemplates: (country: Country) => ReadonlyArray<ExerciseTemplate>;
 }
 
 const flag = (country: Country) => ({ _tag: "Flag", countryCode: country.code }) as const;
@@ -40,24 +30,15 @@ const capitalName = (country: Country) =>
 
 /** Every name the Learner may type for the country. */
 const countryNames = (country: Country) => [country.name, ...country.alternativeNames] as const;
-/** Every name the Learner may type for one of `named`: the first's name and alternatives lead. */
-const typedNames = (named: readonly [Capital | Language, ...Array<Capital | Language>]) => {
-  const [first, ...others] = named;
+/** Every name the Learner may type for one of the capitals: the first's name and alternatives lead. */
+const capitalNames = (capitals: readonly [Capital, ...Array<Capital>]) => {
+  const [first, ...others] = capitals;
   return [
     first.name,
     ...first.alternativeNames,
     ...others.flatMap((other) => [other.name, ...other.alternativeNames]),
   ] as const;
 };
-
-const languageName = (language: Language) => ({ _tag: "Text", text: language.name }) as const;
-const languageNames = (country: Country) =>
-  ({ _tag: "Languages", names: country.languages.map((language) => language.name) }) as const;
-/** How the language Fact is worded: plural when the country has several. */
-const languagesWording = (country: Country) =>
-  country.languages.length > 1
-    ? { name: "langues officielles", heading: "Nouvelles langues officielles" }
-    : { name: "langue officielle", heading: "Nouvelle langue officielle" };
 
 const adapters: Record<FactKind, FactKindAdapter> = {
   flag: {
@@ -136,7 +117,7 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         prompt: countryName(country),
         answer: capitalName(country),
         // Any official capital counts.
-        accepted: typedNames(country.capitals),
+        accepted: capitalNames(country.capitals),
       },
       {
         game: "TypeAnswer",
@@ -180,65 +161,10 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       },
     ],
   },
-  language: {
-    name: (country) => languagesWording(country).name,
-    introduction: (country) => ({
-      heading: languagesWording(country).heading,
-      fact: languageNames(country),
-      subject: countryName(country),
-      context: flag(country),
-    }),
-    // Pick on a map is never used: a language may be official in many countries.
-    exerciseTemplates: (country, content) => {
-      const languages = country.languages;
-      const ownLanguages = languages.map(languageName);
-      return [
-        // One variant per language: any of them may be the right option.
-        ...languages.map((language): ExerciseTemplate => ({
-          game: "MultipleChoice",
-          key: "country-to-language",
-          instruction: "Quelle est une langue officielle de ce pays\u202f?",
-          prompt: countryName(country),
-          answer: languageName(language),
-          rightAnswers: ownLanguages,
-        })),
-        ...languages.map((language): ExerciseTemplate => ({
-          game: "MultipleChoice",
-          key: "language-to-country",
-          instruction: "Dans quel pays cette langue est-elle officielle\u202f?",
-          prompt: languageName(language),
-          answer: countryName(country),
-          rightAnswers: content.officialIn(language).map(countryName),
-        })),
-        {
-          game: "MatchPairs",
-          key: "language-pairs",
-          instruction: "Associe chaque pays à une de ses langues officielles",
-          prompt: countryName(country),
-          answer: languageName(languages[0]),
-          rightAnswers: ownLanguages,
-        },
-        {
-          game: "TypeAnswer",
-          key: "country-to-typed-language",
-          instruction: "Cite une langue officielle de ce pays",
-          prompt: countryName(country),
-          answer: languageNames(country),
-          // Any official language counts.
-          accepted: typedNames(country.languages),
-        },
-      ];
-    },
-  },
 };
 
-export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape => {
+export const countriesOfTheWorldCourse = (content: CountriesOfTheWorld): CourseShape => {
   const facts = new Map<string, { readonly country: Country; readonly kind: FactKind }>();
-  const countries = content.lessons.flatMap((lesson) => lesson.countries);
-  const officialIn = (language: Language) =>
-    countries.filter((country) =>
-      country.languages.some((official) => official.name === language.name),
-    );
   const lessons = content.lessons.map((lesson) => ({
     id: lesson.id,
     title: lesson.title,
@@ -271,7 +197,7 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
     },
     exerciseTemplates: (id) => {
       const { country, kind } = factOf(id);
-      return adapters[kind].exerciseTemplates(country, { officialIn });
+      return adapters[kind].exerciseTemplates(country);
     },
   };
 };
