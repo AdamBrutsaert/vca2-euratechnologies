@@ -3,7 +3,13 @@ import type { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 
 /** The moments the app plays a sound for. */
-export const SoundName = Schema.Literals(["right", "wrong", "finished", "dailyGoal"]);
+export const SoundName = Schema.Literals([
+  "right",
+  "wrong",
+  "finished",
+  "dailyGoal",
+  "lessonOpened",
+]);
 export type SoundName = typeof SoundName.Type;
 
 const storageKey = "vca2.muted";
@@ -56,6 +62,13 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: C6, at: 0.56, duration: 0.7, wave: "triangle" },
     { frequency: E6, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
     { frequency: G5, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
+  ],
+  // A lock clicking open, then a shimmer rising out of it.
+  lessonOpened: [
+    { frequency: 1800, to: 900, at: 0, duration: 0.04, wave: "square", volume: 0.05 },
+    { frequency: 1400, to: 700, at: 0.06, duration: 0.04, wave: "square", volume: 0.05 },
+    { frequency: G5, to: C6, at: 0.12, duration: 0.3, wave: "sine" },
+    { frequency: E6, at: 0.3, duration: 0.45, wave: "triangle", volume: 0.07 },
   ],
 };
 
