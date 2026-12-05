@@ -207,6 +207,88 @@ button:disabled {
   text-align: center;
 }
 
+/* --- Screen changes, through View Transitions --------------------------------
+   The app tags each screen change (see screenTransitions.ts): `forward` slides
+   the new screen in from the right, `back` from the left, `session-in` slides
+   the Session in and grows the Lesson card picked into its header. Without the
+   API, or under reduced motion, the screens swap at once. */
+
+:root:active-view-transition-type(session-in) :is(.lesson-card, .lesson-dialog, .session-header) {
+  view-transition-name: var(--lesson-transition, none);
+  view-transition-class: lesson-card;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*) {
+    animation-duration: 320ms;
+    animation-timing-function: var(--ease-out);
+  }
+
+  :root:active-view-transition-type(forward)::view-transition-old(root) {
+    animation: 320ms var(--ease-out) both screen-out-left;
+  }
+  :root:active-view-transition-type(forward)::view-transition-new(root) {
+    animation: 320ms var(--ease-out) both screen-in-right;
+  }
+  :root:active-view-transition-type(back)::view-transition-old(root) {
+    animation: 320ms var(--ease-out) both screen-out-right;
+  }
+  :root:active-view-transition-type(back)::view-transition-new(root) {
+    animation: 320ms var(--ease-out) both screen-in-left;
+  }
+  :root:active-view-transition-type(session-in)::view-transition-old(root) {
+    animation: 400ms var(--ease-out) both screen-fade-out;
+  }
+  :root:active-view-transition-type(session-in)::view-transition-new(root) {
+    animation: 400ms var(--ease-out) both session-slide-in;
+  }
+  :root:active-view-transition-type(session-in)::view-transition-group(*.lesson-card) {
+    animation-duration: 400ms;
+  }
+  /* The card and the header differ in shape: each keeps its own, cross-faded. */
+  ::view-transition-old(*.lesson-card),
+  ::view-transition-new(*.lesson-card) {
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+@keyframes screen-out-left {
+  to {
+    opacity: 0;
+    translate: -12% 0;
+  }
+}
+@keyframes screen-out-right {
+  to {
+    opacity: 0;
+    translate: 12% 0;
+  }
+}
+@keyframes screen-in-right {
+  from {
+    opacity: 0;
+    translate: 12% 0;
+  }
+}
+@keyframes screen-in-left {
+  from {
+    opacity: 0;
+    translate: -12% 0;
+  }
+}
+@keyframes screen-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes session-slide-in {
+  from {
+    translate: 100% 0;
+  }
+}
+
 .title {
   font: var(--text-title);
   letter-spacing: -0.01em;
@@ -2333,6 +2415,128 @@ button.lesson-badge {
   }
 }
 
+/* One Achievement just unlocked, full screen, before the Session summary. */
+.achievement-card {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-6);
+  border: 0;
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.achievement-card::backdrop {
+  background: var(--color-bg-surface);
+}
+
+.achievement-card-body {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 28rem;
+  text-align: center;
+}
+
+.achievement-card-kicker {
+  color: var(--color-streak);
+  font: var(--text-label);
+}
+
+.achievement-card-emblem {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  border-radius: var(--radius-full);
+  background: var(--color-streak-bg);
+  color: var(--color-streak);
+}
+
+.achievement-card-emblem .icon {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.achievement-card-title {
+  font: var(--text-title);
+  text-wrap: balance;
+}
+
+.achievement-card-description {
+  color: var(--color-text-secondary);
+  font: var(--text-body);
+  text-wrap: pretty;
+}
+
+.achievement-card-body .button {
+  margin-block-start: var(--space-4);
+  min-width: 12rem;
+}
+
+/* Confetti falls only for Learners who did not ask for reduced motion. */
+.achievement-confetti {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .achievement-confetti {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+
+  .achievement-confetti-piece {
+    position: absolute;
+    top: -1rem;
+    left: var(--x);
+    width: 0.5rem;
+    height: 0.875rem;
+    border-radius: 2px;
+    background: oklch(0.75 0.17 var(--hue));
+    animation: achievement-confetti-fall 2400ms var(--ease-out) var(--delay) both;
+  }
+
+  .achievement-card-emblem {
+    animation: achievement-unlocked 600ms var(--ease-overshoot) 150ms both;
+  }
+
+  .achievement-card-title,
+  .achievement-card-description {
+    animation: achievement-card-rise 400ms var(--ease-out) 300ms both;
+  }
+}
+
+@keyframes achievement-confetti-fall {
+  from {
+    translate: 0 0;
+    rotate: 0deg;
+    opacity: 1;
+  }
+  to {
+    translate: var(--drift) 105vh;
+    rotate: var(--spin);
+    opacity: 0.6;
+  }
+}
+
+@keyframes achievement-card-rise {
+  from {
+    translate: 0 0.75rem;
+    opacity: 0;
+  }
+}
+
 /* ==========================================================================
    Summary
    ========================================================================== */
@@ -3441,5 +3645,117 @@ button.lesson-badge {
     border-color: var(--color-border-control);
     background: var(--color-bg-surface);
     box-shadow: 0 6px 20px color-mix(in oklch, var(--gray-900) 10%, transparent);
+  }
+}
+
+/* ==========================================================================
+   Count-up: a number drawn by a CSS counter, counting to its value
+   ========================================================================== */
+
+@property --count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* "1er", then "2ᵉ", "3ᵉ"…: a cyclic style with one symbol repeats it for any number. */
+@counter-style place-suffix {
+  system: fixed 1;
+  symbols: "er";
+  fallback: place-suffix-other;
+}
+
+@counter-style place-suffix-other {
+  system: cyclic;
+  symbols: "ᵉ";
+}
+
+.count-up-value {
+  counter-reset: count var(--count);
+  font-variant-numeric: tabular-nums;
+}
+
+.count-up-value::after {
+  content: counter(count);
+}
+
+.count-up-value[data-ordinal]::after {
+  content: counter(count) counter(count, place-suffix);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .count-up-value[data-animated] {
+    animation: count-up 1s 0.3s var(--ease-out) backwards;
+  }
+
+  @keyframes count-up {
+    from {
+      --count: var(--count-from);
+    }
+  }
+}
+
+/* ==========================================================================
+   League climb, in the Session summary
+   ========================================================================== */
+
+.league-climb-place {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font: var(--text-heading);
+  color: var(--color-accent-text);
+}
+
+.league-climb-place .icon {
+  align-self: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: var(--color-accent-subtle);
+}
+
+.league-climb-place .count-up-value[data-animated] {
+  animation-duration: 1.2s;
+  animation-delay: 0.6s;
+}
+
+.league-climb-label {
+  font: var(--text-label);
+  color: var(--color-text-secondary);
+}
+
+.league-climb-detail {
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.league-climb-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-full);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font: var(--text-label);
+}
+
+.league-climb-badge .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .league-climb-badge {
+    animation: league-badge-in 0.4s 1.8s var(--ease-overshoot) backwards;
+  }
+
+  @keyframes league-badge-in {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
   }
 }

@@ -8,6 +8,8 @@ export const SoundName = Schema.Literals([
   "wrong",
   "finished",
   "dailyGoal",
+  "achievement",
+  "promotion",
   "lessonOpened",
 ]);
 export type SoundName = typeof SoundName.Type;
@@ -33,6 +35,7 @@ const E5 = 659.25;
 const G5 = 783.99;
 const C6 = 1046.5;
 const E6 = 1318.51;
+const G6 = 1567.98;
 const G4 = 392;
 
 const sounds: Record<SoundName, ReadonlyArray<Note>> = {
@@ -62,6 +65,23 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: C6, at: 0.56, duration: 0.7, wave: "triangle" },
     { frequency: E6, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
     { frequency: G5, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
+  ],
+  // A sparkle running up to a bright held chord, an octave above the fanfare.
+  achievement: [
+    { frequency: G5, at: 0, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: C6, at: 0.07, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: E6, at: 0.14, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: G6, at: 0.21, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: C6, at: 0.3, duration: 0.8, wave: "sine" },
+    { frequency: E6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.08 },
+    { frequency: G6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.06 },
+  ],
+  // Two rising glides and a high ring, timed to the League badge after the end-of-Session sound.
+  promotion: [
+    { frequency: G5, to: C6, at: 1.8, duration: 0.16, wave: "triangle" },
+    { frequency: C6, to: E6, at: 1.96, duration: 0.16, wave: "triangle" },
+    { frequency: E6, at: 2.14, duration: 0.5, wave: "sine", volume: 0.1 },
+    { frequency: G5, at: 2.14, duration: 0.5, wave: "triangle", volume: 0.06 },
   ],
   // A lock clicking open, then a shimmer rising out of it.
   lessonOpened: [

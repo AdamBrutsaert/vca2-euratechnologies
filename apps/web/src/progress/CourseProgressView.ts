@@ -10,6 +10,7 @@ import {
   lessonOpeningSequence,
   ScrollOpenedLessonIntoView,
 } from "./lessonOpening.ts";
+import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
 /** What the Course page adds to the Lessons: a way to play them, and to see them as a graph. */
@@ -153,7 +154,10 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                       "data-opening",
                       fillAt !== undefined ? "fill" : unlockAt !== undefined ? "unlock" : undefined,
                     )
-                    .style({ "--opening-at": openingAt !== undefined && `${openingAt}ms` })
+                    .style({
+                      ...lessonTransition(lesson.lessonId),
+                      "--opening-at": openingAt !== undefined && `${openingAt}ms`,
+                    })
                     .attrs({
                       ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
                       ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),

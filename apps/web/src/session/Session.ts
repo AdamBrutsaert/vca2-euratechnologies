@@ -24,6 +24,7 @@ import { Icon } from "../components/Icon.ts";
 import { IntroductionCard } from "./IntroductionCard.ts";
 import { isRightRunMilestone, isWrongRunMilestone, LoloCue } from "../lolo/lines.ts";
 import { MuteToggle, PlaySound, playSound } from "../sound.ts";
+import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
@@ -434,10 +435,16 @@ export const SessionNoDeps = Html.component({
   ],
   view: (h, model) => {
     switch (model._tag) {
+      // The header shows at once, so the Lesson card picked grows into it.
       case "Starting":
         return h.div
-          .class("screen screen-centered")
-          .children(h.p.attrs({ role: "status" }).children("Préparation de la session…"));
+          .class("screen session")
+          .children(
+            SessionHeader(h, h.props, null),
+            h.div
+              .class("screen screen-centered")
+              .children(h.p.attrs({ role: "status" }).children("Préparation de la session…")),
+          );
       case "FailedToStart":
         return h.div
           .class("screen screen-centered")
@@ -485,17 +492,7 @@ export const SessionNoDeps = Html.component({
       case "Playing": {
         const introduction = currentIntroduction(model);
         return h.div.class("screen session").children(
-          h.header
-            .class("session-header")
-            .children(
-              h.button
-                .class("icon-button")
-                .attrs({ type: "button", "aria-label": "Quitter la session" })
-                .on("click", SessionMessage.ClickedLeave())
-                .children(Icon(h, "cross")),
-              ProgressBar(h, model.progress),
-              MuteToggle(h, h.props.muted, SessionMessage.ClickedMute()),
-            ),
+          SessionHeader(h, h.props, model.progress),
           // Rendered before it has text, so screen readers announce what lands in it.
           h.div
             .class("session-notice")
@@ -524,6 +521,33 @@ export const SessionNoDeps = Html.component({
 export const Session = SessionNoDeps.pipe(
   Component.provide([StartSession.layer, SubmitAnswer.layer, PlaySound.layer]),
 );
+
+/**
+ * The way out, the Session's progress (an empty track while it starts) and
+ * the sound toggle. It takes the place of the Lesson's card as the Session slides in.
+ */
+const SessionHeader = (
+  h: Html.H<typeof SessionMessage.Type>,
+  props: typeof SessionProps.Type,
+  progress: typeof SessionProgress.Type | null,
+) =>
+  h.header
+    .class("session-header")
+    .style(props.lessonId === null ? {} : lessonTransition(props.lessonId))
+    .children(
+      h.button
+        .class("icon-button")
+        .attrs({ type: "button", "aria-label": "Quitter la session" })
+        .on("click", SessionMessage.ClickedLeave())
+        .children(Icon(h, "cross")),
+      progress === null
+        ? h.div
+            .class("progress")
+            .attr("aria-hidden", "true")
+            .children(h.div.class("progress-track"))
+        : ProgressBar(h, progress),
+      MuteToggle(h, props.muted, SessionMessage.ClickedMute()),
+    );
 
 const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => {
   const total = progress.answered + progress.remaining;

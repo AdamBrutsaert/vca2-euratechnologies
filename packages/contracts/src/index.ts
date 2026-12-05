@@ -297,6 +297,33 @@ export const LessonName = Schema.Struct({
 export type LessonName = typeof LessonName.Type;
 
 // ---------------------------------------------------------------------------
+// Leagues
+// ---------------------------------------------------------------------------
+
+/** The Divisions of Leagues, lowest first: every Account starts in Bronze. */
+export const divisions = [
+  "Bronze",
+  "Silver",
+  "Gold",
+  "Sapphire",
+  "Ruby",
+  "Emerald",
+  "Amethyst",
+  "Pearl",
+  "Obsidian",
+  "Diamond",
+] as const;
+export const Division = Schema.Literals(divisions);
+export type Division = typeof Division.Type;
+
+/**
+ * Where a place in the League leads at the end of the week: up a Division,
+ * down one, or staying.
+ */
+export const LeagueZone = Schema.Literals(["promotion", "stay", "demotion"]);
+export type LeagueZone = typeof LeagueZone.Type;
+
+// ---------------------------------------------------------------------------
 // Achievements
 // ---------------------------------------------------------------------------
 
@@ -318,6 +345,23 @@ export const AchievementState = Schema.Struct({
   unlocked: Schema.Boolean,
 });
 export type AchievementState = typeof AchievementState.Type;
+
+/** A place in this week's League and where it leads. */
+export const LeaguePlace = Schema.Struct({
+  /** From 1, for the most XP this week. */
+  place: Schema.Int,
+  zone: LeagueZone,
+});
+export type LeaguePlace = typeof LeaguePlace.Type;
+
+/** The Account's League place before and after a Session's XP is credited. */
+export const SessionLeagueChange = Schema.Struct({
+  division: Division,
+  /** Null when this Session is what made the Account join this week's League. */
+  before: Schema.NullOr(LeaguePlace),
+  after: LeaguePlace,
+});
+export type SessionLeagueChange = typeof SessionLeagueChange.Type;
 
 /** How the Session went, shown when it ends. */
 export const SessionSummary = Schema.Struct({
@@ -344,6 +388,8 @@ export const SessionSummary = Schema.Struct({
   xpEarned: Schema.Int,
   /** The Achievements this Session unlocked, in catalogue order; each unlocks only once. */
   achievementsUnlocked: Schema.Array(AchievementListing),
+  /** Where the Session moved the Account in this week's League; null when anonymous. */
+  league: Schema.NullOr(SessionLeagueChange),
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
@@ -493,33 +539,6 @@ export const AchievementsGroup = HttpApiGroup.make("achievements").add(
     error: LearnerBelongsToAccount,
   }),
 );
-
-// ---------------------------------------------------------------------------
-// Leagues
-// ---------------------------------------------------------------------------
-
-/** The Divisions of Leagues, lowest first: every Account starts in Bronze. */
-export const divisions = [
-  "Bronze",
-  "Silver",
-  "Gold",
-  "Sapphire",
-  "Ruby",
-  "Emerald",
-  "Amethyst",
-  "Pearl",
-  "Obsidian",
-  "Diamond",
-] as const;
-export const Division = Schema.Literals(divisions);
-export type Division = typeof Division.Type;
-
-/**
- * Where a place in the League leads at the end of the week: up a Division,
- * down one, or staying.
- */
-export const LeagueZone = Schema.Literals(["promotion", "stay", "demotion"]);
-export type LeagueZone = typeof LeagueZone.Type;
 
 /** One Account in its League's ranking. */
 export const LeagueStanding = Schema.Struct({
