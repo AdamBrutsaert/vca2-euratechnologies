@@ -113,10 +113,58 @@ export const AnswerRequest = Schema.Struct({
 });
 export type AnswerRequest = typeof AnswerRequest.Type;
 
+/** How many Concepts of a group are Mastered, In progress and Unseen. */
+export const ConceptCounts = Schema.Struct({
+  mastered: Schema.Int,
+  inProgress: Schema.Int,
+  unseen: Schema.Int,
+});
+export type ConceptCounts = typeof ConceptCounts.Type;
+
+export const LessonProgress = Schema.Struct({
+  ...ConceptCounts.fields,
+  lessonId: Schema.String,
+  title: Schema.String,
+});
+export type LessonProgress = typeof LessonProgress.Type;
+
+/** Where a Learner stands in the whole Course, and in each Lesson. */
+export const CourseProgress = Schema.Struct({
+  ...ConceptCounts.fields,
+  /** In Course order. */
+  lessons: Schema.Array(LessonProgress),
+});
+export type CourseProgress = typeof CourseProgress.Type;
+
+/** A Concept as the Learner reads it. */
+export const ConceptName = Schema.Struct({
+  conceptId: Schema.String,
+  /** E.g. "France (drapeau)". */
+  name: Schema.String,
+});
+export type ConceptName = typeof ConceptName.Type;
+
+/** How the Session went, shown when it ends. */
+export const SessionSummary = Schema.Struct({
+  /** Exercises answered right the first time they were asked; Retries don't count. */
+  firstTry: Schema.Struct({
+    correct: Schema.Int,
+    total: Schema.Int,
+    /** `correct` out of `total`, as a whole percentage. */
+    accuracy: Schema.Int,
+  }),
+  /** The Concepts given an Introduction in this Session, in the order they were shown. */
+  introduced: Schema.Array(ConceptName),
+  /** The Concepts that were not Mastered when the Session started and are now. */
+  newlyMastered: Schema.Array(ConceptName),
+  courseProgress: CourseProgress,
+});
+export type SessionSummary = typeof SessionSummary.Type;
+
 /** What comes after an answer: another Exercise, or the end of the Session. */
 export const Next = Schema.TaggedUnion({
   NextExercise: { exercise: Exercise, progress: Progress },
-  Finished: { progress: Progress },
+  Finished: { progress: Progress, summary: SessionSummary },
 });
 export type Next = typeof Next.Type;
 
@@ -155,5 +203,16 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   )
   .prefix("/sessions");
 
+export const ProgressGroup = HttpApiGroup.make("progress").add(
+  HttpApiEndpoint.get("course", "/learners/:learnerId/progress", {
+    params: { learnerId: Schema.String },
+    success: CourseProgress,
+  }),
+);
+
 // Single source of truth: the server implements it, the web app derives a client from it.
-export const Api = HttpApi.make("api").add(HealthGroup).add(SessionsGroup).prefix("/api");
+export const Api = HttpApi.make("api")
+  .add(HealthGroup)
+  .add(SessionsGroup)
+  .add(ProgressGroup)
+  .prefix("/api");

@@ -8,6 +8,7 @@ import {
   type Face,
   type Introduction,
   Progress as SessionProgress,
+  SessionSummary,
   StartedSession,
 } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
@@ -53,7 +54,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
 });
 
 export const SessionEvents = UiSchema.TaggedEnum({
-  Finished: {},
+  Finished: { summary: SessionSummary },
   RequestedLeave: {},
 });
 
@@ -177,7 +178,9 @@ export const SessionNoDeps = Html.component({
       const model = $.model;
       if (model._tag !== "Playing" || model.answered === null) return $.model;
       const { next } = model.answered;
-      if (next._tag === "Finished") return $.emit(SessionEvents.Finished());
+      if (next._tag === "Finished") {
+        return $.emit(SessionEvents.Finished({ summary: next.summary }));
+      }
       return $.set({
         ...model,
         exercise: next.exercise,
