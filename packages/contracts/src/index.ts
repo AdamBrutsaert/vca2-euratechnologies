@@ -214,12 +214,17 @@ export const DailyGoal = Schema.Struct({
 });
 export type DailyGoal = typeof DailyGoal.Type;
 
-/** Where a Learner stands in the whole Course, and in each Lesson, and on their Daily goal. */
+/**
+ * Where a Learner stands in the whole Course, and in each Lesson; and, across
+ * Courses, on their Daily goal and XP.
+ */
 export const CourseProgress = Schema.Struct({
   ...ConceptCounts.fields,
   /** In Course order. */
   lessons: Schema.Array(LessonProgress),
   dailyGoal: DailyGoal,
+  /** Every XP the Learner has earned, in every Course; never decreases. */
+  xp: Schema.Int,
 });
 export type CourseProgress = typeof CourseProgress.Type;
 
@@ -244,10 +249,12 @@ export const SessionSummary = Schema.Struct({
   introduced: Schema.Array(ConceptName),
   /** The Concepts that were not Mastered when the Session started and are now. */
   newlyMastered: Schema.Array(ConceptName),
-  /** Course progress and the Daily goal, this Session included. */
+  /** Course progress, the Daily goal and the XP total, this Session included. */
   courseProgress: CourseProgress,
   /** Whether finishing this Session is what met today's Daily goal. */
   dailyGoalJustMet: Schema.Boolean,
+  /** XP this Session earned: per Exercise right the first time, plus the finishing and perfect bonuses. */
+  xpEarned: Schema.Int,
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
