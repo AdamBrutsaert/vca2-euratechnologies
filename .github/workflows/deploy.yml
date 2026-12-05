@@ -1,0 +1,40 @@
+# Migrates the Supabase database and deploys the Cloudflare Worker on every
+# push to main (ADR 0003). Checks and tests run locally, not here.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+# One deploy at a time, in push order, so migrations never race.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: "24"
+          cache: true
+      - run: vp install
+
+      - name: Build the web app
+        working-directory: apps/web
+        run: vp run build
+
+      - name: Migrate the database
+        working-directory: apps/server
+        run: vp run migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Deploy the Worker
+        working-directory: apps/server
+        run: vp exec wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
