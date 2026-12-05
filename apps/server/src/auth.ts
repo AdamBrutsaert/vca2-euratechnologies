@@ -44,6 +44,11 @@ export interface AuthOptions {
   readonly secret: string;
   /** Where the Learner opens the app, e.g. "https://curio.example". */
   readonly baseURL: string;
+  /**
+   * Google's OAuth client, for "Continuer avec Google". Google sign-in is off
+   * unless both are set. Google calls back `<baseURL>/api/auth/callback/google`.
+   */
+  readonly google?: { readonly clientId: string; readonly clientSecret: string } | undefined;
 }
 
 const make = (database: BetterAuthOptions["database"], options: AuthOptions) => {
@@ -53,6 +58,8 @@ const make = (database: BetterAuthOptions["database"], options: AuthOptions) => 
     baseURL: options.baseURL,
     basePath: "/api/auth",
     emailAndPassword: { enabled: true },
+    socialProviders:
+      options.google?.clientId && options.google.clientSecret ? { google: options.google } : {},
     telemetry: { enabled: false },
   });
   return Auth.of({

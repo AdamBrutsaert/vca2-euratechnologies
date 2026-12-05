@@ -46,6 +46,8 @@ const messages: Record<string, string> = {
     "Un compte existe déjà avec cet e‑mail. Connecte‑toi plutôt !",
   PASSWORD_TOO_SHORT: "Le mot de passe doit faire au moins 8 caractères.",
   PASSWORD_TOO_LONG: "Ce mot de passe est trop long.",
+  PROVIDER_NOT_FOUND:
+    "La connexion avec Google n’est pas encore branchée ici. Passe par ton e‑mail !",
 };
 const fallbackMessage = "Ça n’a pas marché. Réessaie dans un instant.";
 
@@ -76,6 +78,28 @@ const post = (path: string, body: object) =>
     ),
   );
 
+/**
+ * Leaves for Google's consent page; Better Auth brings the Learner back to the
+ * app signed in, and the server then takes over or merges the device's
+ * progress as for e‑mail sign-in.
+ */
+const signInWithGoogle = Effect.tryPromise({
+  try: () =>
+    fetch("/api/auth/sign-in/social", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "google", callbackURL: "/", errorCallbackURL: "/" }),
+    }).then((response) => response.json() as Promise<{ url?: string; code?: string }>),
+  catch: () => fallbackMessage,
+}).pipe(
+  Effect.flatMap(({ url, code }) =>
+    url === undefined
+      ? Effect.fail(messages[code ?? ""] ?? fallbackMessage)
+      : Effect.sync(() => location.assign(url)),
+  ),
+);
+
 /** Starts the app over, as whoever the cookies now say. */
 const reload = Effect.sync(() => location.reload());
 
@@ -94,6 +118,7 @@ export const AccountMessage = UiSchema.TaggedEnum({
   ClickedMode: { mode: Mode },
   SubmittedSignIn: { email: Schema.String, password: Schema.String },
   SubmittedSignUp: { name: Schema.String, email: Schema.String, password: Schema.String },
+  ClickedGoogle: {},
   ClickedSignOut: {},
   Failed: { message: Schema.String },
   ClickedBack: {},
@@ -124,6 +149,18 @@ export class SignUp extends Command.Service<SignUp>()("account/SignUp", {
   static readonly layer = this.toLayer(({ name, email, password }) =>
     post("sign-up/email", { name, email, password }).pipe(
       Effect.andThen(reload),
+      Effect.as(AccountMessage.Failed({ message: "" })),
+      Effect.catch((message) => Effect.succeed(AccountMessage.Failed({ message }))),
+    ),
+  );
+}
+
+export class GoogleSignIn extends Command.Service<GoogleSignIn>()("account/GoogleSignIn", {
+  args: {},
+  success: AccountMessage,
+}) {
+  static readonly layer = this.toLayer(() =>
+    signInWithGoogle.pipe(
       Effect.as(AccountMessage.Failed({ message: "" })),
       Effect.catch((message) => Effect.succeed(AccountMessage.Failed({ message }))),
     ),
@@ -186,6 +223,10 @@ export const AccountNoDeps = Html.component({
       $.evolve({ submitting: () => true, error: () => null }).run(
         SignUp.make({ name, email, password }),
       ),
+    ClickedGoogle: ($) =>
+      $.model.submitting
+        ? $.model
+        : $.evolve({ submitting: () => true, error: () => null }).run(GoogleSignIn.make({})),
     ClickedSignOut: ($) =>
       $.model.submitting ? $.model : $.evolve({ submitting: () => true }).run(SignOut.make({})),
     // An empty message means it worked and the page is reloading.
@@ -279,6 +320,15 @@ export const AccountNoDeps = Html.component({
                 .children(signingUp ? "Créer mon compte" : "Me connecter"),
             ),
         account._tag === "SignedOut" &&
+          h.div.class("account-alternative").children(
+            h.p.class("account-or").children("ou"),
+            h.button
+              .class("button button-secondary")
+              .attrs({ type: "button", "aria-disabled": model.submitting ? "true" : undefined })
+              .on("click", AccountMessage.ClickedGoogle())
+              .children("Continuer avec Google"),
+          ),
+        account._tag === "SignedOut" &&
           h.p.class("account-switch").children(
             signingUp ? "Déjà un compte ? " : "Pas encore de compte ? ",
             h.button
@@ -303,5 +353,5 @@ export const AccountNoDeps = Html.component({
 });
 
 export const Account = AccountNoDeps.pipe(
-  Component.provide([SignIn.layer, SignUp.layer, SignOut.layer]),
+  Component.provide([SignIn.layer, SignUp.layer, GoogleSignIn.layer, SignOut.layer]),
 );

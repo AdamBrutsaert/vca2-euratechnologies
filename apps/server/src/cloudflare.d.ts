@@ -5,5 +5,8 @@ declare module "cloudflare:workers" {
     readonly HYPERDRIVE: { readonly connectionString: string };
     /** Signs Better Auth's session cookies. */
     readonly BETTER_AUTH_SECRET: string;
+    /** Google's OAuth client; Google sign-in is off without them. */
+    readonly GOOGLE_CLIENT_ID?: string;
+    readonly GOOGLE_CLIENT_SECRET?: string;
   };
 }
