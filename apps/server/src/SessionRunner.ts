@@ -279,6 +279,7 @@ export class SessionRunner extends Context.Service<
           retries: 0,
           planned,
           firstTriesCorrect: 0,
+          run: 0,
           masteredAtStart: rows
             .filter((row) => row.mastery >= tuning.masteryThreshold)
             .map((row) => row.conceptId),
@@ -316,6 +317,7 @@ export class SessionRunner extends Context.Service<
             ...session,
             timeZone: DateTime.zoneToString(timeZone),
             firstTriesCorrect: session.firstTriesCorrect + (firstTry && !wrong ? 1 : 0),
+            run: wrong ? 0 : (session.run ?? 0) + 1,
             queue: [...rest, ...comebacks],
             answered: session.answered + 1,
             retries: session.retries + comebacks.length,
@@ -345,7 +347,7 @@ export class SessionRunner extends Context.Service<
           learnerId,
           rows: yield* store.read(learnerId),
         });
-        const feedback: Feedback = { ...graded.feedback, masteryChanges };
+        const feedback: Feedback = { ...graded.feedback, masteryChanges, run: session.run ?? 0 };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
         if (upcoming === undefined) {
