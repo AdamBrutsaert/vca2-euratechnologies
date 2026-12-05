@@ -175,15 +175,18 @@ export class SessionRunner extends Context.Service<
       ) {
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
-        const planned =
-          kind === "WeakSpots"
-            ? yield* buildWeakSpotsSession(course, rows, tuning, yield* Clock.currentTimeMillis)
-            : yield* buildSession(course, rows, tuning);
+        const now = yield* Clock.currentTimeMillis;
+        const planned = yield* kind === "WeakSpots"
+          ? // A Weak spots Session needs something In progress.
+            buildWeakSpotsSession(course, rows, tuning, now).pipe(
+              Effect.filterOrFail(
+                (planned) => planned.length > 0,
+                () => new NothingInProgress({ learnerId }),
+              ),
+            )
+          : buildSession(course, rows, tuning);
         const first = planned[0];
-        if (first === undefined) {
-          if (kind === "WeakSpots") return yield* new NothingInProgress({ learnerId });
-          return yield* Effect.die("The Course has no Concepts");
-        }
+        if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
         const session: LiveSession = {
           learnerId,
