@@ -1433,7 +1433,7 @@ button:disabled {
   height: 0.375rem;
 }
 
-.lesson-suggested {
+.lesson-badge {
   display: inline-block;
   margin-inline-start: var(--space-2);
   padding: 0 var(--space-2);
@@ -1444,8 +1444,6 @@ button:disabled {
   line-height: 1.5;
   vertical-align: middle;
 }
-
-/* A fully Mastered Lesson: only Reviews left, so its button steps back. */
 
 .lesson-title {
   margin: 0;
@@ -1471,7 +1469,45 @@ button:disabled {
   color: var(--color-on-accent);
 }
 
-.lesson-card[data-state="mastered"] .button-lesson {
+/* Completed stays Completed: a quiet, positive mark next to the title. */
+.lesson-badge-completed {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+/* A Locked Lesson can't be played: it steps back, and says what it waits for. */
+.lesson-card[data-state="locked"] .lesson-title,
+.lesson-card[data-state="locked"] .meter-value {
+  color: var(--color-text-secondary);
+}
+
+.lesson-card[data-state="locked"] .lesson-badge {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+.lesson-lock {
+  display: inline-flex;
+  margin-inline-end: var(--space-1);
+  color: var(--color-text-secondary);
+  vertical-align: middle;
+}
+
+.lesson-lock .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.lesson-waiting {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+  text-wrap: pretty;
+}
+
+/* A fully Mastered Lesson: only Reviews left, so its button steps back. */
+.button-lesson[data-review] {
   background: var(--color-bg-surface);
   border-color: var(--color-border-control);
   color: var(--color-text);
@@ -1482,7 +1518,7 @@ button:disabled {
     background: var(--color-accent-solid-hover);
   }
 
-  .lesson-card[data-state="mastered"] .button-lesson:hover {
+  .button-lesson[data-review]:hover {
     background: var(--color-bg-subtle);
   }
 }

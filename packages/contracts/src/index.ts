@@ -235,6 +235,12 @@ export const LessonProgress = Schema.Struct({
   ...ConceptCounts.fields,
   lessonId: Schema.String,
   title: Schema.String,
+  /** The Lesson IDs of its Prerequisites, Lessons of the same Course; none means open from the start. */
+  prerequisites: Schema.Array(Schema.String),
+  /** Whether a Prerequisite isn't Completed yet: it can't be played. */
+  locked: Schema.Boolean,
+  /** Whether its Concepts have all been Mastered at once; it stays so when Mastery drops. */
+  completed: Schema.Boolean,
 });
 export type LessonProgress = typeof LessonProgress.Type;
 
@@ -367,6 +373,13 @@ export class LessonNotFound extends Schema.TaggedError<LessonNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+/** The Lesson is Locked for this Learner: a Prerequisite isn't Completed yet. */
+export class LessonLocked extends Schema.TaggedError<LessonLocked>()(
+  "LessonLocked",
+  { courseId: Schema.String, lessonId: Schema.String },
+  { httpApiStatus: 403 },
+) {}
+
 /**
  * This Learner ID's progress belongs to an Account: it can only be reached by
  * signing in to that Account. The device should make itself a new Learner ID.
@@ -382,7 +395,13 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
-      error: [CourseNotFound, LessonNotFound, NothingInProgress, LearnerBelongsToAccount],
+      error: [
+        CourseNotFound,
+        LessonNotFound,
+        LessonLocked,
+        NothingInProgress,
+        LearnerBelongsToAccount,
+      ],
     }),
   )
   .add(

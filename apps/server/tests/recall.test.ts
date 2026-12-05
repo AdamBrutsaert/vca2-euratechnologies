@@ -22,6 +22,7 @@ test("Recall Games never appear for a Concept below Mastery 2, and do appear fro
         ),
       {
         seed: String(seed),
+        completed: { learner: ["west"] },
         mastery: {
           learner: [
             ...low.map((conceptId) => ({ conceptId, mastery: 1 })),

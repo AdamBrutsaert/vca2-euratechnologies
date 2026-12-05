@@ -239,6 +239,7 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
   const lessons = content.lessons.map((lesson) => ({
     id: lesson.id,
     title: lesson.title,
+    prerequisites: lesson.prerequisites ?? [],
     conceptIds: lesson.countries.flatMap((country) =>
       factKinds.map((kind) => {
         const id = conceptId(country, kind);

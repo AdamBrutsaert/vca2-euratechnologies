@@ -1,21 +1,25 @@
 import type { ConceptCounts, CourseProgress } from "@vca2/contracts";
 import { Effect } from "effect";
-import type { CourseShape } from "./Course.ts";
+import type { CompletedStore } from "./CompletedStore.ts";
+import type { Course, CourseShape } from "./Course.ts";
 import { dailyGoalOn } from "./DailyGoal.ts";
+import { lockedLessons } from "./LessonPath.ts";
 import type { MasteryRow, ProgressStore } from "./ProgressStore.ts";
 import { Tuning } from "./Tuning.ts";
 import type { XpStore } from "./XpStore.ts";
 
 /**
  * Where a Learner stands in the Course: each Concept of each Lesson is
- * Mastered, In progress or Unseen. Works on whatever Concepts the Course's
- * Lessons hold, whatever their kind; rows for Concepts outside the Course are
- * ignored.
+ * Mastered, In progress or Unseen, and each Lesson is Completed or not, Locked
+ * or not. Works on whatever Concepts the Course's Lessons hold, whatever their
+ * kind; rows for Concepts outside the Course are ignored.
  */
-const conceptsProgress = (
+const lessonsProgress = (
   course: CourseShape,
   rows: ReadonlyArray<MasteryRow>,
   masteryThreshold: number,
+  completed: ReadonlySet<string>,
+  locked: ReadonlySet<string>,
 ): Omit<CourseProgress, "dailyGoal" | "xp"> => {
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
   const count = (conceptIds: ReadonlyArray<string>): ConceptCounts => {
@@ -32,6 +36,9 @@ const conceptsProgress = (
     lessonId: lesson.id,
     title: lesson.title,
     ...count(lesson.conceptIds),
+    prerequisites: lesson.prerequisites,
+    locked: locked.has(lesson.id),
+    completed: completed.has(lesson.id),
   }));
   return {
     mastered: lessons.reduce((sum, lesson) => sum + lesson.mastered, 0),
@@ -43,17 +50,20 @@ const conceptsProgress = (
 
 /** The Learner's Course progress, with their Daily goal on the local date `date` and their XP total. */
 export const progressOn = Effect.fn("progressOn")(function* (
-  course: CourseShape,
+  course: Course,
   store: ProgressStore["Service"],
   xpStore: XpStore["Service"],
+  completedStore: CompletedStore["Service"],
   learnerId: string,
   date: string,
 ) {
   const { masteryThreshold } = yield* Tuning;
   const rows = yield* store.read(learnerId);
   const dailyGoal = yield* dailyGoalOn(store, learnerId, date);
+  const completed = yield* completedStore.completed(learnerId, course.id);
+  const locked = yield* lockedLessons(completedStore, course, learnerId);
   return {
-    ...conceptsProgress(course, rows, masteryThreshold),
+    ...lessonsProgress(course, rows, masteryThreshold, completed, locked),
     dailyGoal,
     xp: yield* xpStore.total(learnerId),
   } satisfies CourseProgress;
