@@ -391,6 +391,8 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       if (!correct) attempts.unshift({ first: items[0]!.prompt, second: items[1]!.answer });
       return { _tag: "MatchPairs", attempts };
     }
+    case "PlaceOnTimeline":
+      throw new Error("Flags & capitals has no timeline");
   }
 };
 
