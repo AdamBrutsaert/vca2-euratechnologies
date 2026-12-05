@@ -8,16 +8,19 @@ import {
   type SessionKind,
 } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
-import { Duration, Effect, Layer, Random } from "effect";
+import { Context, Duration, Effect, Layer, Option, Random, Ref } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
+import { AccountStore } from "../src/AccountStore.ts";
 import { CoursesLive, ProgressLive, SessionsLive } from "../src/app.ts";
 import { type Course, Courses } from "../src/Course.ts";
+import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
 import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
+import { XpStore } from "../src/XpStore.ts";
 
 /**
  * A small Course: three Lessons, nine countries, each with a flag, a capital,
@@ -166,6 +169,32 @@ export interface Scenario {
   readonly courses?: ReadonlyArray<Course>;
 }
 
+/** The Account the fake {@link CurrentAccount} says every request is signed in to; none at first. */
+class SignedIn extends Context.Service<SignedIn, Ref.Ref<Option.Option<string>>>()(
+  "tests/SignedIn",
+) {
+  static readonly layer = Layer.effect(SignedIn, Ref.make(Option.none<string>()));
+}
+
+/** The fake current Account: whatever the scenario last signed in to, whatever the request. */
+const CurrentAccountFake = Layer.effect(
+  CurrentAccount,
+  Effect.gen(function* () {
+    const signedIn = yield* SignedIn;
+    return CurrentAccount.of({ accountId: Ref.get(signedIn) });
+  }),
+);
+
+/** From now on, every request of the scenario is signed in to this Account (Better Auth's user ID). */
+export const signInAs = Effect.fn("signInAs")(function* (accountId: string) {
+  yield* Ref.set(yield* SignedIn, Option.some(accountId));
+});
+
+/** From now on, every request of the scenario is anonymous. */
+export const signOut = Effect.gen(function* () {
+  yield* Ref.set(yield* SignedIn, Option.none());
+});
+
 /**
  * Match pairs is off unless a scenario turns it on, so Sessions stay made of
  * Exercises about one Concept for the tests that read them one at a time.
@@ -174,22 +203,27 @@ const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
 /**
  * Runs a test program against the sessions, progress and courses API, with a
- * catalogue holding the fixture Course, an
- * in-memory Progress store, a seeded Random and a `TestClock` set to
+ * catalogue holding the fixture Course, in-memory Progress, Session and XP
+ * stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
+ * Requests are anonymous until the program calls {@link signInAs}.
  */
 export const runScenario = <A, E>(
-  program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
+  program: (client: Client) => Effect.Effect<A, E, ProgressStore | SignedIn>,
   scenario: Scenario = {},
 ): Promise<A> =>
   Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
     Effect.provide(
       Layer.mergeAll(SessionsLive, ProgressLive, CoursesLive, HttpServer.layerServices).pipe(
+        Layer.provide(CurrentLearner.layer),
+        Layer.provide(Layer.merge(CurrentAccountFake, AccountStore.layerMemory)),
         Layer.provideMerge(
           Layer.mergeAll(
             Courses.layer(scenario.courses ?? [fixtureCatalogueCourse]),
             ProgressStore.layerMemory(scenario.mastery ?? {}),
             SessionStore.layerMemory,
+            XpStore.layerMemory,
+            SignedIn.layer,
           ),
         ),
       ),
@@ -404,19 +438,26 @@ export interface Turn {
 /**
  * Starts a Session of `options.kind` (Regular by default) and answers every
  * Exercise until it finishes, picking with what `pick` returns (the right
- * answer by default), in the fixture Course. Sends `options.timeZone` when given.
+ * answer by default), in the fixture Course. A Regular Session is played in
+ * `options.lessonId`, the first Lesson ("west") by default. Sends
+ * `options.timeZone` when given.
  */
 export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
-  options: { readonly kind?: SessionKind; readonly timeZone?: string | undefined } = {},
+  options: {
+    readonly kind?: SessionKind;
+    readonly lessonId?: string;
+    readonly timeZone?: string | undefined;
+  } = {},
 ) =>
   Effect.gen(function* () {
-    const { kind = "Regular", timeZone } = options;
+    const { kind = "Regular", lessonId = "west", timeZone } = options;
     const zone = timeZone === undefined ? {} : { timeZone };
+    const lesson = kind === "Regular" ? { lessonId } : {};
     const started = yield* client.sessions.start({
-      payload: { learnerId, courseId: fixtureCourseId, kind, ...zone },
+      payload: { learnerId, courseId: fixtureCourseId, kind, ...lesson, ...zone },
     });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;

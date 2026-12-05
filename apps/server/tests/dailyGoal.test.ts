@@ -59,7 +59,7 @@ test("a Session quit before its summary doesn't count toward the Daily goal", as
   const dailyGoal = await runScenario((client) =>
     Effect.gen(function* () {
       const started = yield* client.sessions.start({
-        payload: { learnerId: "learner", courseId: fixtureCourseId },
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
       });
       yield* answerExercise(client, started.sessionId, started.exercise, true);
       return yield* dailyGoalOf(client, "learner");

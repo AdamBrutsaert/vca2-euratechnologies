@@ -11,7 +11,10 @@ catalog:
   "@effect/ui": https://pkg.pr.new/Effect-TS/ui/@effect/ui@main
   "@effect/ui-kit": https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@main
   "@types/node": ^26
+  "@types/pg": ^8.15.6
+  better-auth: ^1.7.29
   effect: ^4.2.0
+  pg: ^8.23.1
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@0.3.3
   vite-plus: 0.3.3

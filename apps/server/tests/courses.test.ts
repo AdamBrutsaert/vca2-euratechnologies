@@ -72,7 +72,7 @@ test("a Session in the chosen Course asks only about that Course, and its progre
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: "islands" },
+          payload: { learnerId: "learner", courseId: "islands", lessonId: "islands" },
         });
         const { game } = started.exercise;
         if (game._tag !== "MultipleChoice") throw new Error("Expected multiple choice");

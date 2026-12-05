@@ -11,7 +11,7 @@ const pickUnitedStates = (countryCode: string) =>
     (client) =>
       Effect.gen(function* () {
         const { sessionId, exercise: first } = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: fixtureCourseId },
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "americas" },
         });
         let exercise = first;
         for (;;) {

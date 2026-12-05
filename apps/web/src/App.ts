@@ -1,17 +1,21 @@
-import { Command, Component, UiSchema } from "@effect/ui";
-import { Html, HtmlCommand } from "@effect/ui/html";
+import { Command, Component, Subscription, UiSchema } from "@effect/ui";
+import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Api, CourseListing, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { Account, AccountState, loadAccount } from "./account/Account.ts";
 import { CourseListView } from "./courses/CourseListView.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
+import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloPopup.ts";
+import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
-import { browserTimeZone } from "./learner.ts";
+import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
+import { XpTotalView } from "./xp/XpView.ts";
 
 export const AppProps = Schema.Struct({
   learnerId: Schema.String,
@@ -34,8 +38,9 @@ const CourseProgressState = Schema.TaggedUnion({
 });
 
 export const AppModel = Schema.Struct({
-  /** `courses` lists the Courses; `home` is the chosen Course's page. */
-  screen: Schema.Literals(["courses", "home", "session", "summary"]),
+  /** `courses` lists the Courses; `home` is the chosen Course's page; `account` signs in and out. */
+  screen: Schema.Literals(["courses", "home", "session", "summary", "account"]),
+  account: AccountState,
   courses: CoursesState,
   /** The Course picked last; set on every screen but `courses` at first. */
   course: Schema.NullOr(CourseListing),
@@ -43,6 +48,8 @@ export const AppModel = Schema.Struct({
   sessions: Schema.Int,
   /** The kind of the Session started last. */
   sessionKind: SessionKind,
+  /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
+  lessonId: Schema.NullOr(Schema.String),
   courseProgress: CourseProgressState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
@@ -52,6 +59,10 @@ export const AppModel = Schema.Struct({
    */
   streakWentUp: Schema.Boolean,
   muted: Schema.Boolean,
+  /** Lolo's popups: the first is on screen, the rest wait their turn. */
+  loloPopups: Schema.Array(LoloPopupState),
+  /** Popups made so far: gives each one its ID. */
+  loloPopupsMade: Schema.Int,
 });
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -63,12 +74,21 @@ export const AppMessage = UiSchema.TaggedEnum({
   SucceededLoadCourseProgress: { progress: CourseProgress },
   FailedLoadCourseProgress: {},
   ClickedRetryLoadCourseProgress: {},
-  ClickedStart: {},
+  ClickedPlayLesson: { lessonId: Schema.String },
   ClickedWeakSpots: {},
+  ClickedPlayAgain: {},
   FinishedSession: { summary: SessionSummary },
   RequestedLeaveSession: {},
   ClickedBackHome: {},
   ToggledMute: {},
+  LoadedAccount: { account: AccountState },
+  ClickedAccount: {},
+  LeftAccount: {},
+  /** The device's Learner ID belongs to an Account the app is no longer signed in to. */
+  LostDeviceToAccount: {},
+  ReachedLoloMoments: { cues: Schema.Array(LoloCue) },
+  PickedLoloLines: { lines: Schema.Array(LoloLine) },
+  DismissedLoloPopup: { id: Schema.Int },
 });
 
 export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
@@ -89,6 +109,27 @@ export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses
   );
 }
 
+export class LoadAccount extends Command.Service<LoadAccount>()("app/LoadAccount", {
+  args: {},
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(() =>
+    Effect.map(loadAccount, (account) => AppMessage.LoadedAccount({ account })),
+  );
+}
+
+/** Starts the device over as a new anonymous Learner. */
+export class StartAsNewDevice extends Command.Service<StartAsNewDevice>()("app/StartAsNewDevice", {
+  args: {},
+}) {
+  static readonly layer = this.toLayer(() =>
+    Effect.sync(() => {
+      forgetLearnerId();
+      location.reload();
+    }),
+  );
+}
+
 export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
   "app/LoadCourseProgress",
   { args: { learnerId: Schema.String, courseId: Schema.String }, success: AppMessage },
@@ -105,18 +146,58 @@ export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
           .pipe(
             Effect.match({
               onSuccess: (progress) => AppMessage.SucceededLoadCourseProgress({ progress }),
-              onFailure: () => AppMessage.FailedLoadCourseProgress(),
+              onFailure: (error) =>
+                error._tag === "LearnerBelongsToAccount"
+                  ? AppMessage.LostDeviceToAccount()
+                  : AppMessage.FailedLoadCourseProgress(),
             }),
           );
     }),
   );
 }
 
+/** Picks what Lolo says at each moment, at random among its lines. */
+export class PickLoloLines extends Command.Service<PickLoloLines>()("app/PickLoloLines", {
+  args: { cues: Schema.Array(LoloCue) },
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(({ cues }) =>
+    pickLines(cues).pipe(Effect.map((lines) => AppMessage.PickedLoloLines({ lines }))),
+  );
+}
+
+/** The moments the end of a Session gives Lolo, in the order they pop up. */
+const summaryCues = (summary: typeof SessionSummary.Type): Array<LoloCue> => {
+  const { streak } = summary.courseProgress.dailyGoal;
+  return [
+    ...(summary.firstTry.total > 0 && summary.firstTry.accuracy === 100
+      ? [{ moment: "perfectSession" as const, count: 0 }]
+      : []),
+    // Meeting the Daily goal is what makes the Streak go up: past day one, the Streak is the news.
+    ...(summary.dailyGoalJustMet
+      ? [
+          streak > 1
+            ? { moment: "streakUp" as const, count: streak }
+            : { moment: "dailyGoalMet" as const, count: 0 },
+        ]
+      : []),
+  ];
+};
+
 const ScreenTitle = Html.ref("App.screenTitle", "h1");
 const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 
 const loading = CourseProgressState.cases.Loading.make({});
 const loadingCourses = CoursesState.cases.Loading.make({});
+
+/** The Account entry point: who is signed in, or an invitation to sign in. */
+const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
+  account._tag !== "Loading" &&
+  h.button
+    .class("account-button")
+    .attr("type", "button")
+    .on("click", onClick)
+    .children(Icon(h, "user"), account._tag === "SignedIn" ? account.name : "Se connecter");
 
 export const AppNoDeps = Html.component({
   name: "App",
@@ -127,15 +208,19 @@ export const AppNoDeps = Html.component({
   init: ($) =>
     $.set({
       screen: "courses" as const,
+      account: AccountState.cases.Loading.make({}),
       courses: loadingCourses,
       course: null,
       sessions: 0,
       sessionKind: "Regular" as const,
+      lessonId: null,
       courseProgress: loading,
       summary: null,
       streakWentUp: false,
       muted: $.props.muted,
-    }).run(LoadCourses.make({})),
+      loloPopups: [],
+      loloPopupsMade: 0,
+    }).run(LoadCourses.make({}), LoadAccount.make({})),
   update: {
     SucceededLoadCourses: ($, { courses }) =>
       $.evolve({ courses: () => CoursesState.cases.Loaded.make({ courses }) }),
@@ -163,11 +248,12 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       );
     },
-    ClickedStart: ($) =>
+    ClickedPlayLesson: ($, { lessonId }) =>
       $.evolve({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "Regular" as const,
+        lessonId: () => lessonId,
         streakWentUp: () => false,
       }),
     ClickedWeakSpots: ($) =>
@@ -175,6 +261,14 @@ export const AppNoDeps = Html.component({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "WeakSpots" as const,
+        lessonId: () => null,
+        streakWentUp: () => false,
+      }),
+    // Another Session of the same kind, in the same Lesson.
+    ClickedPlayAgain: ($) =>
+      $.evolve({
+        screen: () => "session" as const,
+        sessions: (n) => n + 1,
         streakWentUp: () => false,
       }),
     // The summary carries the Course progress as the Session left it.
@@ -188,6 +282,7 @@ export const AppNoDeps = Html.component({
       }).run(
         focusTitle,
         ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
+        PickLoloLines.make({ cues: summaryCues(summary) }),
       ),
     // The answers given so far moved Mastery, so the progress shown is stale.
     RequestedLeaveSession: ($) => {
@@ -199,10 +294,45 @@ export const AppNoDeps = Html.component({
       );
     },
     ClickedBackHome: ($) => $.evolve({ screen: () => "home" as const }).run(focusTitle),
+    LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
+    ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
+    LeftAccount: ($) => $.evolve({ screen: () => "courses" as const }).run(focusTitle),
+    LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ToggledMute: ($) => {
       const muted = !$.model.muted;
       return $.evolve({ muted: () => muted }).run(SaveMuted.make({ muted }));
     },
+    ReachedLoloMoments: ($, { cues }) => $.run(PickLoloLines.make({ cues })),
+    // The newest moments replace any popup still up, so popups never pile up.
+    PickedLoloLines: ($, { lines }) =>
+      lines.length === 0
+        ? $.model
+        : $.evolve({
+            loloPopups: () =>
+              lines.map((line, index) => ({ id: $.model.loloPopupsMade + index, ...line })),
+            loloPopupsMade: (made) => made + lines.length,
+          }),
+    DismissedLoloPopup: ($, { id }) =>
+      $.evolve({ loloPopups: (popups) => (popups[0]?.id === id ? popups.slice(1) : popups) }),
+  },
+  subscriptions: ({ model }) => {
+    const popup = model.loloPopups[0];
+    return [
+      popup !== undefined &&
+        Subscription.make("loloPopupTimeout", popup.id, (id) =>
+          Stream.fromEffect(
+            Effect.sleep(loloPopupDuration).pipe(Effect.as(AppMessage.DismissedLoloPopup({ id }))),
+          ),
+        ),
+      popup !== undefined &&
+        HtmlSubscription.shortcuts([
+          {
+            key: "Escape",
+            message: AppMessage.DismissedLoloPopup({ id: popup.id }),
+            whileTyping: true,
+          },
+        ]),
+    ];
   },
   view: (h, model) =>
     h.main.class("shell").children(
@@ -211,7 +341,10 @@ export const AppNoDeps = Html.component({
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
-              .children(MuteToggle(h, model.muted, AppMessage.ToggledMute())),
+              .children(
+                AccountButton(h, model.account, AppMessage.ClickedAccount()),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
             h.div.class("page-intro").children(
               Lolo(h, {
                 expression:
@@ -301,29 +434,35 @@ export const AppNoDeps = Html.component({
                 streakWentUp: model.streakWentUp,
               }),
             model.courseProgress._tag === "Loaded" &&
-              CourseProgressView(h, model.courseProgress.progress),
-          ),
-          h.div.class("page-footer").children(
-            h.button
-              .class("button button-primary")
-              .attr("type", "button")
-              .on("click", AppMessage.ClickedStart())
-              .children("Commencer"),
-            // Offered only when there is something In progress to drill.
+              XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
-              model.courseProgress.progress.inProgress > 0 &&
-              h.button
-                .class("button button-secondary")
-                .attr("type", "button")
-                .on("click", AppMessage.ClickedWeakSpots())
-                .children("Points faibles"),
-            model.courseProgress._tag === "FailedToLoad" &&
-              h.button
-                .class("button button-secondary")
-                .attr("type", "button")
-                .on("click", AppMessage.ClickedRetryLoadCourseProgress())
-                .children("Recharger ma progression"),
+              CourseProgressView(h, model.courseProgress.progress, (lessonId) =>
+                AppMessage.ClickedPlayLesson({ lessonId }),
+              ),
           ),
+          // Each Lesson has its own play button; Weak spots spans the whole Course, so it sits here,
+          // offered only when there is something In progress to drill.
+          model.courseProgress._tag === "Loaded" &&
+            model.courseProgress.progress.inProgress > 0 &&
+            h.div
+              .class("page-footer")
+              .children(
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedWeakSpots())
+                  .children("Points faibles"),
+              ),
+          model.courseProgress._tag === "FailedToLoad" &&
+            h.div
+              .class("page-footer")
+              .children(
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedRetryLoadCourseProgress())
+                  .children("Recharger ma progression"),
+              ),
         ),
       model.screen === "session" &&
         model.course !== null &&
@@ -332,14 +471,22 @@ export const AppNoDeps = Html.component({
           props: {
             learnerId: h.props.learnerId,
             courseId: model.course.courseId,
+            lessonId: model.lessonId,
             kind: model.sessionKind,
             muted: model.muted,
           },
           onEmit: {
             ToggledMute: () => AppMessage.ToggledMute(),
             Finished: ({ summary }) => AppMessage.FinishedSession({ summary }),
+            ReachedLoloMoment: ({ cue }) => AppMessage.ReachedLoloMoments({ cues: [cue] }),
             RequestedLeave: () => AppMessage.RequestedLeaveSession(),
           },
+        }),
+      model.screen === "account" &&
+        Account(h, {
+          key: model.account._tag,
+          props: { account: model.account },
+          onEmit: { RequestedBack: () => AppMessage.LeftAccount() },
         }),
       model.screen === "summary" &&
         model.summary !== null &&
@@ -353,7 +500,7 @@ export const AppNoDeps = Html.component({
                 h.button
                   .class("button button-primary")
                   .attr("type", "button")
-                  .on("click", AppMessage.ClickedStart())
+                  .on("click", AppMessage.ClickedPlayAgain())
                   .children("Nouvelle session"),
                 h.button
                   .class("button button-secondary")
@@ -362,6 +509,7 @@ export const AppNoDeps = Html.component({
                   .children("Revenir à l’accueil"),
               ),
           ),
+      LoloPopup(h, model.loloPopups[0], (id) => AppMessage.DismissedLoloPopup({ id })),
     ),
 });
 
@@ -369,6 +517,9 @@ export const App = AppNoDeps.pipe(
   Component.provide([
     LoadCourses.layer,
     LoadCourseProgress.layer,
+    LoadAccount.layer,
+    StartAsNewDevice.layer,
+    PickLoloLines.layer,
     PlaySound.layer,
     SaveMuted.layer,
   ]),
