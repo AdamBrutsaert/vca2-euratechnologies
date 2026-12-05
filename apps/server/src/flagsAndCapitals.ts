@@ -102,6 +102,7 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       heading: "Nouvelle capitale",
       fact: capitalName(country),
       subject: countryName(country),
+      context: flag(country),
     }),
     exerciseTemplates: (country) => [
       {
@@ -150,6 +151,7 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       heading: "Nouveau pays sur la carte",
       fact: map(country),
       subject: countryName(country),
+      context: flag(country),
     }),
     exerciseTemplates: (country) => [
       {
@@ -181,6 +183,7 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       heading: languagesWording(country).heading,
       fact: languageNames(country),
       subject: countryName(country),
+      context: flag(country),
     }),
     // Pick on a map is never used: a language may be official in many countries.
     exerciseTemplates: (country, content) => {
