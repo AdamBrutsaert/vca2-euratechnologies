@@ -36,7 +36,7 @@ const courses: ReadonlyArray<CourseWithProgress> = [
     course: {
       courseId: "countries",
       title: "Pays du monde",
-      subject: "Géographie",
+      tags: [{ title: "Géographie", color: "sky" }],
       color: "sky",
       icon: "globe",
     },
@@ -57,9 +57,9 @@ const courses: ReadonlyArray<CourseWithProgress> = [
     course: {
       courseId: "antiquity",
       title: "Antiquité",
-      subject: "Histoire",
+      tags: [{ title: "Histoire", color: "amber" }],
       color: "amber",
-      icon: "hourglass",
+      icon: "column",
     },
     progress: progress([
       lesson("antiquity", [
@@ -91,9 +91,9 @@ test("each result says its Course, Lesson, status and Description", () => {
       course: {
         courseId: "antiquity",
         title: "Antiquité",
-        subject: "Histoire",
+        tags: [{ title: "Histoire", color: "amber" }],
         color: "amber",
-        icon: "hourglass",
+        icon: "column",
       },
       lessonId: "antiquity",
       lessonTitle: "antiquity",

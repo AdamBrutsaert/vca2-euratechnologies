@@ -1,50 +1,60 @@
 /**
- * How each Course looks in the web app: a colour and an icon, each picked
- * from a fixed set so every Course stays within the accessible palette. Each
- * Course takes the look of its Subject, declared here.
+ * How Courses look in the web app and how the Learner filters them: each
+ * Course has its own icon and one or more Tags, each Tag a colour. Colours and
+ * icons are picked from fixed sets so every Course stays within the accessible
+ * palette. The Tags are declared here.
  */
 
 /**
- * The named Course colours. None is green, red or coral, so a Course never
+ * The named colours. None is green, red or coral, so a Course or a Tag never
  * reads as feedback or brand. The contract's `CourseColor` is built from this list.
  */
-export const courseColors = ["sky", "amber", "violet"] as const;
+export const courseColors = ["sky", "amber", "violet", "teal", "magenta", "brown"] as const;
 export type CourseColor = (typeof courseColors)[number];
 
 /** The Course icons. The contract's `CourseIcon` is built from this list. */
-export const courseIcons = ["globe", "hourglass", "flask"] as const;
+export const courseIcons = [
+  "globe",
+  "flask",
+  "heart",
+  "bulb",
+  "planet",
+  "mountain",
+  "leaf",
+  "column",
+  "castle",
+  "ship",
+  "factory",
+] as const;
 export type CourseIcon = (typeof courseIcons)[number];
 
-/** A Course's colour and icon. */
-export interface CourseLook {
+/**
+ * A label that groups Courses across the catalogue, so the Learner can filter
+ * them. Several Tags may share a colour, ideally ones rarely on the same Course.
+ */
+export interface Tag {
+  /** As the Learner reads it, e.g. "Histoire". Unique among Tags. */
+  readonly title: string;
   readonly color: CourseColor;
-  readonly icon: CourseIcon;
 }
+
+export const geographyTag: Tag = { title: "Géographie", color: "sky" };
+export const historyTag: Tag = { title: "Histoire", color: "amber" };
+export const sciencesTag: Tag = { title: "Sciences", color: "violet" };
+/** Courses played on a map. */
+export const mapsTag: Tag = { title: "Cartes", color: "teal" };
+/** Courses whose Concepts are dated, played on a timeline. */
+export const datesTag: Tag = { title: "Dates", color: "brown" };
+export const flagsTag: Tag = { title: "Drapeaux", color: "magenta" };
+export const chemistryTag: Tag = { title: "Chimie", color: "magenta" };
+export const biologyTag: Tag = { title: "Biologie", color: "teal" };
+export const spaceTag: Tag = { title: "Espace", color: "sky" };
 
 /**
- * A field of school knowledge that groups Courses under one heading on the Course
- * list, every one of its Courses with its look.
+ * A Course's look and Tags: its own icon, and its Tags, the first being its
+ * main Tag, which gives the Course its colour.
  */
-export interface Subject {
-  /** As the Learner reads it, e.g. "Histoire". */
-  readonly title: string;
-  readonly look: CourseLook;
+export interface CourseLook {
+  readonly icon: CourseIcon;
+  readonly tags: readonly [Tag, ...Array<Tag>];
 }
-
-/** Géographie, such as Pays du monde: sky blue, with a globe. */
-export const geographySubject: Subject = {
-  title: "Géographie",
-  look: { color: "sky", icon: "globe" },
-};
-
-/** Histoire, one Course per period: amber, with an hourglass. */
-export const historySubject: Subject = {
-  title: "Histoire",
-  look: { color: "amber", icon: "hourglass" },
-};
-
-/** Sciences, such as the chemical elements: violet, with a flask. */
-export const sciencesSubject: Subject = {
-  title: "Sciences",
-  look: { color: "violet", icon: "flask" },
-};

@@ -4,6 +4,7 @@ import type { HistoryCourse } from "../../history.ts";
 export const earlyModern: HistoryCourse = {
   id: "early-modern",
   title: "Temps modernes",
+  icon: "ship",
   lessons: [
     {
       id: "age-of-discovery",

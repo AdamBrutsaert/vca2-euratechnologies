@@ -17,7 +17,7 @@ export interface FoundConcept {
 }
 
 /** Lower case, without accents, and one kind of apostrophe: "États-Unis" reads "etats-unis". */
-const normalized = (text: string) =>
+export const normalized = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")

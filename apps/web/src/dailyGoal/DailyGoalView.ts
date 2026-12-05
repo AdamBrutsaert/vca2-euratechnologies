@@ -18,15 +18,8 @@ const StreakFlame = <M>(
     .attr("data-celebrate", flame.celebrate ? "" : undefined)
     .children(RewardIcon(h, "flame", { muted: !flame.lit }));
 
-/**
- * The Streak, with its flame, and today's Sessions out of the Daily goal ("1/2").
- * `streakWentUp` celebrates a Streak that went up with the Session just finished.
- */
-export const DailyGoalView = <M>(
-  h: Html.H<M>,
-  dailyGoal: DailyGoal,
-  options: { readonly streakWentUp?: boolean } = {},
-) =>
+/** The Streak, with its flame, and today's Sessions out of the Daily goal ("1/2"). */
+export const DailyGoalView = <M>(h: Html.H<M>, dailyGoal: DailyGoal) =>
   h.section
     .class("daily-goal")
     .attr("aria-label", "Objectif du jour et série")
@@ -36,10 +29,7 @@ export const DailyGoalView = <M>(
         .class("streak")
         .attr("data-active", dailyGoal.streak > 0 ? "" : undefined)
         .children(
-          StreakFlame(h, {
-            lit: dailyGoal.streak > 0,
-            celebrate: options.streakWentUp === true && dailyGoal.streak > 0,
-          }),
+          StreakFlame(h, { lit: dailyGoal.streak > 0, celebrate: false }),
           h.span.class("streak-count").children(String(dailyGoal.streak)),
           h.span.class("streak-label").children(streakDays(dailyGoal.streak)),
         ),

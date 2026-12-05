@@ -65,7 +65,7 @@ const catalogue: ReadonlyArray<Course> = [
   {
     id: courseId,
     title: "Histoire",
-    subject: { title: "Histoire", look: { color: "amber", icon: "hourglass" } },
+    look: { icon: "column", tags: [{ title: "Histoire", color: "amber" }] },
     ...historyCourse(fixtureHistory),
   },
 ];
@@ -173,16 +173,19 @@ test("History is four Courses, one per period, listed under Histoire, and the An
 
   expect(courses).toEqual(
     [
-      ["antiquity", "Antiquité"],
-      ["middle-ages", "Moyen Âge"],
-      ["early-modern", "Temps modernes"],
-      ["contemporary", "Époque contemporaine"],
-    ].map(([courseId, title]) => ({
+      ["antiquity", "Antiquité", "column"],
+      ["middle-ages", "Moyen Âge", "castle"],
+      ["early-modern", "Temps modernes", "ship"],
+      ["contemporary", "Époque contemporaine", "factory"],
+    ].map(([courseId, title, icon]) => ({
       courseId,
       title,
-      subject: "Histoire",
+      tags: [
+        { title: "Histoire", color: "amber" },
+        { title: "Dates", color: "brown" },
+      ],
       color: "amber",
-      icon: "hourglass",
+      icon,
     })),
   );
   expect(lessons).toEqual([

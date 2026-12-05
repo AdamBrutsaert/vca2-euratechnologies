@@ -90,12 +90,12 @@ export const CoursesLive = HttpApiBuilder.group(
     const courses = yield* Courses;
     return handlers.handle("list", () =>
       Effect.succeed(
-        courses.list.map(({ id, title, subject }) => ({
+        courses.list.map(({ id, title, look }) => ({
           courseId: id,
           title,
-          subject: subject.title,
-          color: subject.look.color,
-          icon: subject.look.icon,
+          tags: look.tags,
+          color: look.tags[0].color,
+          icon: look.icon,
         })),
       ),
     );

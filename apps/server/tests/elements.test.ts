@@ -17,7 +17,7 @@ const fixtureElements: ReadonlyArray<{ id: string; title: string; symbols: Array
 const science: Course = {
   id: "science",
   title: "Science",
-  subject: { title: "Sciences", look: { color: "violet", icon: "flask" } },
+  look: { icon: "flask", tags: [{ title: "Sciences", color: "violet" }] },
   ...elementsCourse({
     lessons: fixtureElements.map(({ id, title, symbols }) => ({
       id,
@@ -110,7 +110,10 @@ test("the Science Course is listed, its Lessons the rows of the periodic table",
   expect(courses).toContainEqual({
     courseId: "elements",
     title: "Éléments chimiques",
-    subject: "Sciences",
+    tags: [
+      { title: "Sciences", color: "violet" },
+      { title: "Chimie", color: "magenta" },
+    ],
     color: "violet",
     icon: "flask",
   });

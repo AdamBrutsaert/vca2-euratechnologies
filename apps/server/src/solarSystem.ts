@@ -1,4 +1,4 @@
-import { sciencesSubject } from "@vca2/course/look";
+import { sciencesTag, spaceTag } from "@vca2/course/look";
 import {
   type BodyKind,
   bodyKindNames,
@@ -108,6 +108,6 @@ export const solarSystemCourse = (content: SolarSystem): CourseShape => {
 export const solarSystemInCatalogue: Course = {
   id: "solar-system",
   title: "Système solaire",
-  subject: sciencesSubject,
+  look: { icon: "planet", tags: [sciencesTag, spaceTag] },
   ...solarSystemCourse(solarSystem),
 };

@@ -1,4 +1,4 @@
-import { sciencesSubject } from "@vca2/course/look";
+import { datesTag, historyTag, sciencesTag } from "@vca2/course/look";
 import {
   type Discovery,
   discoveryYearLabel,
@@ -86,6 +86,6 @@ export const scientistsCourse = (content: Scientists): CourseShape => {
 export const scientistsInCatalogue: Course = {
   id: "scientists",
   title: "Savants et découvertes",
-  subject: sciencesSubject,
+  look: { icon: "bulb", tags: [sciencesTag, historyTag, datesTag] },
   ...scientistsCourse(scientists),
 };
