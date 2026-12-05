@@ -2,7 +2,7 @@ import type { Answer, Feedback, Verdict } from "@vca2/contracts";
 import type { MatchedConcept, PlannedExercise } from "./SessionBuilder.ts";
 import type { TuningShape } from "./Tuning.ts";
 
-type GradedFeedback = Omit<Feedback, "masteryChanges" | "run">;
+type GradedFeedback = Omit<Feedback, "masteryChanges" | "run" | "xpEarned" | "runMilestone">;
 
 /** How the answer went for one Concept. */
 export interface Score {

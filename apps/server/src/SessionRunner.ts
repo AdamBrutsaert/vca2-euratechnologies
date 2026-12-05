@@ -32,7 +32,7 @@ import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
 import { type LiveSession, SessionStore, type Step } from "./SessionStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
-import { Tuning, xpOfSession } from "./Tuning.ts";
+import { runBonusAt, Tuning, xpOfSession } from "./Tuning.ts";
 import { XpStore } from "./XpStore.ts";
 
 const progressOf = (session: LiveSession): Progress => ({
@@ -159,7 +159,12 @@ export class SessionRunner extends Context.Service<
         const rows = yield* store.read(learnerId);
         const total = session.planned.length;
         const perfectSession = session.firstTriesCorrect === total;
-        const xpEarned = xpOfSession(session.firstTriesCorrect, total, tuning);
+        const xpEarned = xpOfSession(
+          session.firstTriesCorrect,
+          total,
+          session.runBonuses ?? 0,
+          tuning,
+        );
         yield* xpStore.credit(learnerId, xpEarned);
         const courseProgress = yield* progressOn(
           course,
@@ -191,6 +196,7 @@ export class SessionRunner extends Context.Service<
           masteryOf,
           masteryThreshold,
           perfectSession,
+          bestRun: session.bestRun ?? 0,
           streak: courseProgress.dailyGoal.streak,
           xp: courseProgress.xp,
         });
@@ -280,6 +286,8 @@ export class SessionRunner extends Context.Service<
           planned,
           firstTriesCorrect: 0,
           run: 0,
+          bestRun: 0,
+          runBonuses: 0,
           masteredAtStart: rows
             .filter((row) => row.mastery >= tuning.masteryThreshold)
             .map((row) => row.conceptId),
@@ -300,7 +308,13 @@ export class SessionRunner extends Context.Service<
         const tuning = yield* Tuning;
         // Grade and advance in one step, so an answer is never counted twice.
         const step: Step<
-          { readonly course: Course; readonly graded: Graded; readonly session: LiveSession },
+          {
+            readonly course: Course;
+            readonly graded: Graded;
+            readonly session: LiveSession;
+            readonly xpEarned: number;
+            readonly runMilestone: Feedback["runMilestone"];
+          },
           ExerciseNotCurrent | SessionNotFound
         > = (session) => {
           const [current, ...rest] = session.queue;
@@ -310,6 +324,8 @@ export class SessionRunner extends Context.Service<
           const graded = grade(current, answer, tuning);
           const wrong = graded.feedback.verdict === "wrong";
           const firstTry = session.answered < session.planned.length;
+          const run = wrong ? 0 : (session.run ?? 0) + 1;
+          const runBonus = wrong ? 0 : runBonusAt(run, tuning);
           const comebacks = comebacksOf(current, graded).map((planned, index) =>
             retryOf(planned, session.retries + index + 1),
           );
@@ -317,7 +333,9 @@ export class SessionRunner extends Context.Service<
             ...session,
             timeZone: DateTime.zoneToString(timeZone),
             firstTriesCorrect: session.firstTriesCorrect + (firstTry && !wrong ? 1 : 0),
-            run: wrong ? 0 : (session.run ?? 0) + 1,
+            run,
+            bestRun: Math.max(session.bestRun ?? 0, run),
+            runBonuses: (session.runBonuses ?? 0) + runBonus,
             queue: [...rest, ...comebacks],
             answered: session.answered + 1,
             retries: session.retries + comebacks.length,
@@ -328,13 +346,22 @@ export class SessionRunner extends Context.Service<
             Effect.map(
               (course) =>
                 [
-                  { course, graded, session: next },
+                  {
+                    course,
+                    graded,
+                    session: next,
+                    xpEarned: (firstTry && !wrong ? tuning.xpPerFirstTry : 0) + runBonus,
+                    runMilestone: runBonus > 0 ? { run, bonus: runBonus } : null,
+                  },
                   next.queue.length > 0 ? next : undefined,
                 ] as const,
             ),
           );
         };
-        const { course, graded, session } = yield* sessions.advance(sessionId, step);
+        const { course, graded, session, xpEarned, runMilestone } = yield* sessions.advance(
+          sessionId,
+          step,
+        );
         // Signed in since the Session started, its progress now counts for the Account.
         const learnerId = yield* currentLearner.keptUnder(session.learnerId);
         const masteryChanges = [];
@@ -347,7 +374,13 @@ export class SessionRunner extends Context.Service<
           learnerId,
           rows: yield* store.read(learnerId),
         });
-        const feedback: Feedback = { ...graded.feedback, masteryChanges, run: session.run ?? 0 };
+        const feedback: Feedback = {
+          ...graded.feedback,
+          masteryChanges,
+          run: session.run ?? 0,
+          xpEarned,
+          runMilestone,
+        };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
         if (upcoming === undefined) {

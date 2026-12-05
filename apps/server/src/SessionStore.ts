@@ -33,6 +33,10 @@ export interface LiveSession {
   readonly firstTriesCorrect: number;
   /** The Run: Exercises answered right in a row, Retries included; missing from older Sessions. */
   readonly run?: number;
+  /** The longest Run so far in this Session; missing from older Sessions. */
+  readonly bestRun?: number;
+  /** The XP earned so far by Run milestones; missing from older Sessions. */
+  readonly runBonuses?: number;
   /** The Concepts already Mastered when the Session started. */
   readonly masteredAtStart: ReadonlyArray<string>;
   /** The Lessons of the Course Completed when the Session started; missing from older Sessions. */

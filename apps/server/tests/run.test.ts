@@ -42,3 +42,44 @@ test("a match pairs Exercise with one wrong pairing resets the Run", async () =>
   ]);
   expect(turns.slice(0, 2).map(({ answered }) => answered.feedback.run)).toEqual([1, 0]);
 });
+
+test("Run milestones earn bonus XP in the feedback, and the summary adds them up", async () => {
+  let answers = 0;
+  const turns = await runScenario(
+    (client) => playSession(client, "learner", (exercise) => choose(exercise, ++answers !== 1)),
+    { tuning: { sessionLength: 16, newConceptsPerSession: 4 } },
+  );
+
+  // The first answer is wrong; its Retry, answered right, comes last, at a Run of 16.
+  expect(turns.map(({ answered }) => answered.feedback.run)).toEqual([
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+  ]);
+  const milestone = (run: number, bonus: number) => ({ run, bonus });
+  expect(turns.map(({ answered }) => answered.feedback.runMilestone)).toEqual([
+    null,
+    null,
+    null,
+    milestone(3, 2),
+    null,
+    milestone(5, 5),
+    null,
+    null,
+    null,
+    null,
+    milestone(10, 10),
+    null,
+    null,
+    null,
+    null,
+    milestone(15, 10),
+    null,
+  ]);
+  // 1 XP per first try answered right, plus +2, +5, +10 and +10; the Retry earns nothing.
+  expect(turns.map(({ answered }) => answered.feedback.xpEarned)).toEqual([
+    0, 1, 1, 3, 1, 6, 1, 1, 1, 1, 11, 1, 1, 1, 1, 11, 0,
+  ]);
+  const last = turns[turns.length - 1]!.answered.next;
+  if (last._tag !== "Finished") throw new Error("The Session did not finish");
+  // 15 first tries + 5 for finishing + 27 in Run bonuses.
+  expect(last.summary.xpEarned).toBe(15 + 5 + 27);
+});

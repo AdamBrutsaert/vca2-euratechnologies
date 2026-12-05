@@ -181,6 +181,10 @@ export const Feedback = Schema.Struct({
   masteryChanges: Schema.Array(MasteryChange),
   /** The Run after this answer: Exercises answered right in a row in this Session, Retries included. */
   run: Schema.Int,
+  /** The XP this answer earned: first-try XP, plus the bonus of a Run milestone it reached. */
+  xpEarned: Schema.Int,
+  /** The Run milestone this answer reached, e.g. 5, with the bonus XP it earned; null when it reached none. */
+  runMilestone: Schema.NullOr(Schema.Struct({ run: Schema.Int, bonus: Schema.Int })),
 });
 export type Feedback = typeof Feedback.Type;
 
