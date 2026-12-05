@@ -29,6 +29,12 @@ export class CompletedStore extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<string>>;
     /** The IDs of every Lesson of a Course the Learner has Completed. */
     readonly completed: (learnerId: string, courseId: string) => Effect.Effect<ReadonlySet<string>>;
+    /**
+     * Adds every Lesson `fromLearnerId` Completed to `intoLearnerId`'s (a
+     * device merged into an Account), keeping when each was first Completed
+     * on the Account's side. Merging again changes nothing.
+     */
+    readonly merge: (fromLearnerId: string, intoLearnerId: string) => Effect.Effect<void>;
   }
 >()("server/CompletedStore") {
   /** Keeps Completed Lessons in memory, starting from `seed`'s, per Learner ID. */
@@ -62,6 +68,14 @@ export class CompletedStore extends Context.Service<
             Ref.get(records).pipe(
               Effect.map((all) => new Set(all.get(learnerId)?.get(courseId)?.keys() ?? [])),
             ),
+          merge: (fromLearnerId, intoLearnerId) =>
+            Ref.update(records, (all) => {
+              const byCourse = new Map(all.get(intoLearnerId));
+              for (const [courseId, theirs] of all.get(fromLearnerId) ?? []) {
+                byCourse.set(courseId, new Map([...theirs, ...(byCourse.get(courseId) ?? [])]));
+              }
+              return new Map(all).set(intoLearnerId, byCourse);
+            }),
         });
       }),
     );
@@ -107,6 +121,14 @@ export class CompletedStore extends Context.Service<
             Effect.map((rows) => new Set(rows.map((row) => row.lesson_id))),
             Effect.orDie,
           ),
+        merge: (fromLearnerId, intoLearnerId) =>
+          sql`
+            INSERT INTO lesson_completed (learner_id, course_id, lesson_id, completed_at)
+            SELECT ${intoLearnerId}, course_id, lesson_id, completed_at
+            FROM lesson_completed
+            WHERE learner_id = ${fromLearnerId}
+            ON CONFLICT (learner_id, course_id, lesson_id) DO NOTHING
+          `.pipe(Effect.asVoid, Effect.orDie),
       });
     }),
   );

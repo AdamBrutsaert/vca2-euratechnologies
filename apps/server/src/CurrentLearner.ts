@@ -3,7 +3,11 @@ import { Context, Effect, Layer, Option } from "effect";
 import type { HttpServerRequest } from "effect/http";
 import { AccountStore } from "./AccountStore.ts";
 import { AchievementStore } from "./AchievementStore.ts";
+import { CompletedStore } from "./CompletedStore.ts";
+import { Courses } from "./Course.ts";
+import { recordCompleted } from "./LessonPath.ts";
 import { ProgressStore } from "./ProgressStore.ts";
+import { Tuning } from "./Tuning.ts";
 import { XpStore } from "./XpStore.ts";
 
 /**
@@ -35,7 +39,8 @@ export interface Learner {
  * the signed-in Account. Signed in, it is the Account's, whatever the device;
  * the first time, the Account takes over the device's progress, and a device
  * with progress of its own is merged into it once (keeping the best of both,
- * the sum of their XP and every Achievement either unlocked)
+ * the sum of their XP, every Achievement either unlocked and every Lesson
+ * either Completed, plus those the merged Mastery completes)
  * and belongs to the Account from then on. Anonymous, it
  * is the device's, unless that Learner ID belongs to an Account.
  */
@@ -53,7 +58,10 @@ export class CurrentLearner extends Context.Service<
     readonly keptUnder: (learnerId: string) => Effect.Effect<string>;
   }
 >()("server/CurrentLearner") {
-  /** Needs the current Account and the Account, Progress, XP and Achievement stores. */
+  /**
+   * Needs the current Account, the Courses and the Account, Progress, XP,
+   * Achievement and Completed stores.
+   */
   static readonly layer = Layer.effect(
     CurrentLearner,
     Effect.gen(function* () {
@@ -62,6 +70,8 @@ export class CurrentLearner extends Context.Service<
       const progress = yield* ProgressStore;
       const xp = yield* XpStore;
       const achievements = yield* AchievementStore;
+      const completed = yield* CompletedStore;
+      const courses = yield* Courses;
 
       /**
        * Merges a device's own progress into the Account's, once. A device with
@@ -82,6 +92,13 @@ export class CurrentLearner extends Context.Service<
           yield* progress.merge(deviceLearnerId, accountLearnerId);
           yield* xp.merge(deviceLearnerId, accountLearnerId);
           yield* achievements.merge(deviceLearnerId, accountLearnerId);
+          yield* completed.merge(deviceLearnerId, accountLearnerId);
+          // The higher Mastery of both sides may complete Lessons neither had.
+          const { masteryThreshold } = yield* Tuning;
+          const merged = yield* progress.read(accountLearnerId);
+          yield* Effect.forEach(courses.list, (course) =>
+            recordCompleted(completed, course, accountLearnerId, merged, masteryThreshold),
+          );
         }
       });
 
