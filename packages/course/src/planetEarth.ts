@@ -1,7 +1,7 @@
 /**
  * The La Terre Course as static, type-checked data: the layers inside the
  * Earth and above it, volcanoes and earthquakes, rocks and the water cycle,
- * one notion per Concept, in themed Lessons. Each has a definition and a
+ * one term per Concept, in themed Lessons. Each has a definition and a
  * Description. Drafted for human review.
  */
 
@@ -25,7 +25,7 @@ export const earthCategoryNames: Readonly<Record<EarthCategory, string>> = {
   waterCycle: "Cycle de l’eau",
 };
 
-export interface EarthNotion {
+export interface EarthTerm {
   /** Stable, unique in the Course, such as `"magma"`. */
   readonly id: string;
   /** French, as the Learner reads it. */
@@ -35,7 +35,7 @@ export interface EarthNotion {
   readonly category: EarthCategory;
   /** French, what it is, without naming it; unique in the Course. */
   readonly definition: string;
-  /** Where it is on a diagram. None for a notion the diagrams don't show. */
+  /** Where it is on a diagram. None for a term the diagrams don't show. */
   readonly place?: { readonly diagram: "earth-layers" | "atmosphere"; readonly part: string };
   /** French, one or two sentences of about 200 characters at most. */
   readonly description: string;
@@ -47,7 +47,7 @@ export interface PlanetEarthLesson {
   /** As `Lesson.prerequisites` in `index.ts`. */
   readonly prerequisites?: ReadonlyArray<string>;
   /** In the order their Concepts are introduced. */
-  readonly notions: ReadonlyArray<EarthNotion>;
+  readonly terms: ReadonlyArray<EarthTerm>;
 }
 
 export interface PlanetEarth {
@@ -63,7 +63,7 @@ export const planetEarth: PlanetEarth = {
     {
       id: "inside",
       title: "Sous nos pieds",
-      notions: [
+      terms: [
         {
           id: "crust",
           name: "Croûte terrestre",
@@ -119,7 +119,7 @@ export const planetEarth: PlanetEarth = {
     {
       id: "atmosphere",
       title: "L’air au-dessus de nous",
-      notions: [
+      terms: [
         {
           id: "troposphere",
           name: "Troposphère",
@@ -189,7 +189,7 @@ export const planetEarth: PlanetEarth = {
       id: "volcanoes-and-earthquakes",
       title: "Volcans et séismes",
       prerequisites: ["inside"],
-      notions: [
+      terms: [
         {
           id: "tectonic-plate",
           name: "Plaque tectonique",
@@ -251,7 +251,7 @@ export const planetEarth: PlanetEarth = {
           category: "geology",
           definition: "Le plongeon d’une plaque tectonique sous une autre",
           description:
-            "La plaque qui s’enfonce fond en profondeur et nourrit des volcans explosifs, comme ceux de la ceinture de feu du Pacifique.",
+            "En s’enfonçant, la plaque libère de l’eau qui fait fondre le manteau au-dessus : de là naissent les volcans explosifs de la ceinture de feu du Pacifique.",
         },
       ],
     },
@@ -259,7 +259,7 @@ export const planetEarth: PlanetEarth = {
       id: "rocks",
       title: "Les roches",
       prerequisites: ["volcanoes-and-earthquakes"],
-      notions: [
+      terms: [
         {
           id: "granite",
           name: "Granite",
@@ -331,7 +331,7 @@ export const planetEarth: PlanetEarth = {
       id: "water-cycle",
       title: "Le cycle de l’eau",
       prerequisites: ["atmosphere"],
-      notions: [
+      terms: [
         {
           id: "evaporation",
           name: "Évaporation",

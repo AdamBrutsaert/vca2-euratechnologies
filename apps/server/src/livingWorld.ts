@@ -68,17 +68,17 @@ const exerciseTemplates = (animal: Animal): ReadonlyArray<ExerciseTemplate> => [
 ];
 
 export const livingWorldCourse = (content: LivingWorld): CourseShape => {
-  const { lessons, itemOf } = indexLessons(
-    content.lessons.map((lesson) => ({ ...lesson, items: lesson.animals })),
+  const { lessons, conceptOf } = indexLessons(
+    content.lessons.map((lesson) => ({ ...lesson, concepts: lesson.animals })),
     conceptId,
   );
   return {
     lessons,
-    name: (id) => itemOf(id).name,
+    name: (id) => conceptOf(id).name,
     // Each animal is about itself.
     about: (id) => id,
     introduction: (id) => {
-      const animal = itemOf(id);
+      const animal = conceptOf(id);
       return {
         conceptId: id,
         heading: "Nouvel animal",
@@ -88,7 +88,7 @@ export const livingWorldCourse = (content: LivingWorld): CourseShape => {
         description: animal.description,
       };
     },
-    exerciseTemplates: (id) => exerciseTemplates(itemOf(id)),
+    exerciseTemplates: (id) => exerciseTemplates(conceptOf(id)),
   };
 };
 

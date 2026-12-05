@@ -371,7 +371,7 @@ export const livingWorld: LivingWorld = {
           diet: "carnivore",
           clue: "Elle tisse une toile de soie pour piéger ses proies",
           description:
-            "Sa soie est, à poids égal, plus résistante que l’acier. La plupart injectent un venin qui liquéfie leurs proies.",
+            "Sa soie est, à poids égal, plus résistante que l’acier. La plupart paralysent leurs proies d’une morsure venimeuse.",
         },
         {
           id: "scorpion",

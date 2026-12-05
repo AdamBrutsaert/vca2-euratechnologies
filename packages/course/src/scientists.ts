@@ -103,6 +103,15 @@ export const scientists: Scientists = {
           description:
             "Ce médecin anglais montre que le cœur pompe le sang, qui part par les artères et revient par les veines, en circuit fermé.",
         },
+        {
+          id: "cells",
+          name: "Les cellules, vues au microscope",
+          scientist: "Robert Hooke",
+          scientistAlternativeNames: ["Hooke"],
+          year: 1665,
+          description:
+            "En observant une fine tranche de liège, il voit de petites cases qu’il appelle « cellules », comme les chambres des moines.",
+        },
       ],
     },
     {
@@ -154,6 +163,15 @@ export const scientists: Scientists = {
           year: 1879,
           description:
             "D’autres avaient fait briller un filament, mais le sien, en carbone, tient des heures. Il bâtit ensuite tout un réseau pour éclairer les villes.",
+        },
+        {
+          id: "radio-waves",
+          name: "Les ondes radio",
+          scientist: "Heinrich Hertz",
+          scientistAlternativeNames: ["Hertz"],
+          year: 1887,
+          description:
+            "Il produit et détecte des ondes électromagnétiques invisibles, ouvrant la voie à la radio. L’unité de fréquence, le hertz, porte son nom.",
         },
         {
           id: "special-relativity",
@@ -285,6 +303,21 @@ export const scientists: Scientists = {
           year: 1929,
           description:
             "Les galaxies s’éloignent de nous, d’autant plus vite qu’elles sont loin. Un célèbre télescope spatial porte aujourd’hui son nom.",
+        },
+        {
+          id: "nuclear-fission",
+          name: "La fission nucléaire",
+          scientist: "Otto Hahn et Lise Meitner",
+          scientistAlternativeNames: [
+            "Hahn et Meitner",
+            "Otto Hahn",
+            "Lise Meitner",
+            "Hahn",
+            "Meitner",
+          ],
+          year: 1938,
+          description:
+            "Bombardé de neutrons, un noyau d’uranium se brise en deux et libère une énergie énorme. C’est le principe des centrales nucléaires.",
         },
         {
           id: "dna-double-helix",

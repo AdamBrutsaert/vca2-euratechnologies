@@ -56,11 +56,11 @@ const courses: Record<string, Shape> = {
   "La Terre": {
     lessons: planetEarth.lessons.map((lesson) => ({
       ...lesson,
-      concepts: lesson.notions.map((notion) => ({
-        id: notion.id,
-        names: [notion.name, ...notion.alternativeNames],
-        prompt: notion.definition,
-        ...(notion.place === undefined ? {} : { place: notion.place }),
+      concepts: lesson.terms.map((term) => ({
+        id: term.id,
+        names: [term.name, ...term.alternativeNames],
+        prompt: term.definition,
+        ...(term.place === undefined ? {} : { place: term.place }),
       })),
     })),
   },

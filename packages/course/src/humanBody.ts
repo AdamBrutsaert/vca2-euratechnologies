@@ -121,7 +121,7 @@ export const humanBody: HumanBody = {
           role: "Filtrent le sang et fabriquent l’urine",
           place: organ("kidneys"),
           description:
-            "Deux organes en forme de haricot, au bas du dos. Ils filtrent tout le sang du corps des dizaines de fois par jour. On peut vivre avec un seul.",
+            "Deux organes en forme de haricot, à l’arrière du ventre, sous les côtes. Ils filtrent tout le sang du corps des dizaines de fois par jour. On peut vivre avec un seul.",
         },
         {
           id: "bladder",
@@ -261,7 +261,7 @@ export const humanBody: HumanBody = {
           name: "Mandibule",
           alternativeNames: ["Mâchoire", "Mâchoire inférieure"],
           system: "skeleton",
-          role: "Le seul os mobile de la tête, qui permet de mâcher",
+          role: "L’os du bas du visage, qui porte les dents du bas et permet de mâcher",
           place: bone("jaw"),
           description:
             "Elle porte les dents du bas. C’est l’os le plus grand et le plus solide du visage.",
@@ -331,7 +331,7 @@ export const humanBody: HumanBody = {
           role: "L’os du bras, entre l’épaule et le coude",
           place: bone("humerus"),
           description:
-            "Long et solide, il porte les muscles qui plient et tendent le coude, comme le biceps et le triceps.",
+            "Long et solide, il s’articule à l’épaule et au coude. Le biceps et le triceps, qui plient et tendent le bras, glissent le long de lui.",
         },
         {
           id: "phalanges",

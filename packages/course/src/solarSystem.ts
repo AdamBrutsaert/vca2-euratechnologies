@@ -192,6 +192,16 @@ export const solarSystem: SolarSystem = {
             "Une petite lune en forme de patate, de 27 km de long. Elle se rapproche lentement de sa planète et finira par s’y écraser ou se briser en anneau.",
         },
         {
+          id: "deimos",
+          name: "Déimos",
+          alternativeNames: [],
+          kind: "moon",
+          clue: "La plus petite des deux lunes de la planète rouge",
+          part: "mars",
+          description:
+            "Un caillou de 12 km à peine, couvert de poussière. Depuis le sol martien, elle ressemble plus à une étoile brillante qu’à une lune.",
+        },
+        {
           id: "io",
           name: "Io",
           alternativeNames: [],
@@ -220,6 +230,16 @@ export const solarSystem: SolarSystem = {
           part: "jupiter",
           description:
             "Plus grande que la planète Mercure, c’est la seule lune connue à avoir son propre champ magnétique.",
+        },
+        {
+          id: "callisto",
+          name: "Callisto",
+          alternativeNames: [],
+          kind: "moon",
+          clue: "La lune la plus criblée de cratères du système solaire",
+          part: "jupiter",
+          description:
+            "Sa surface sombre et glacée, presque inchangée depuis des milliards d’années, est couverte d’impacts. C’est la plus éloignée des quatre lunes vues par Galilée.",
         },
         {
           id: "titan",
@@ -307,6 +327,25 @@ export const solarSystem: SolarSystem = {
           part: "kuiper-belt",
           description:
             "Découverte en 1930, elle a perdu son titre de planète en 2006. La sonde New Horizons y a photographié en 2015 un glacier en forme de cœur.",
+        },
+        {
+          id: "eris",
+          name: "Éris",
+          alternativeNames: [],
+          kind: "dwarfPlanet",
+          clue: "La planète naine dont la découverte a fait déclasser Pluton",
+          description:
+            "Découverte en 2005, presque aussi grande que Pluton, elle a obligé les astronomes à définir ce qu’est une planète. Elle porte le nom de la déesse de la discorde.",
+        },
+        {
+          id: "makemake",
+          name: "Makémaké",
+          alternativeNames: [],
+          kind: "dwarfPlanet",
+          clue: "La planète naine baptisée d’après un dieu de l’île de Pâques",
+          part: "kuiper-belt",
+          description:
+            "Découverte peu après Pâques 2005, elle est l’un des plus brillants objets au-delà de Neptune. Sa surface est couverte de glace de méthane.",
         },
         {
           id: "haumea",

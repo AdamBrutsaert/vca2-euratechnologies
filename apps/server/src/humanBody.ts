@@ -25,7 +25,7 @@ const exerciseTemplates = (part: BodyPart): ReadonlyArray<ExerciseTemplate> => [
   {
     game: "MultipleChoice",
     key: "name-to-system",
-    instruction: "De quel ensemble du corps fait-il partie ?",
+    instruction: "À quel ensemble du corps appartient cette partie ?",
     prompt: text(part.name),
     answer: text(bodySystemNames[part.system]),
   },
@@ -61,17 +61,17 @@ const exerciseTemplates = (part: BodyPart): ReadonlyArray<ExerciseTemplate> => [
 ];
 
 export const humanBodyCourse = (content: HumanBody): CourseShape => {
-  const { lessons, itemOf } = indexLessons(
-    content.lessons.map((lesson) => ({ ...lesson, items: lesson.parts })),
+  const { lessons, conceptOf } = indexLessons(
+    content.lessons.map((lesson) => ({ ...lesson, concepts: lesson.parts })),
     conceptId,
   );
   return {
     lessons,
-    name: (id) => itemOf(id).name,
+    name: (id) => conceptOf(id).name,
     // Each part is about itself.
     about: (id) => id,
     introduction: (id) => {
-      const part = itemOf(id);
+      const part = conceptOf(id);
       return {
         conceptId: id,
         heading: part.system === "skeleton" ? "Nouvel os" : "Nouvel organe",
@@ -81,7 +81,7 @@ export const humanBodyCourse = (content: HumanBody): CourseShape => {
         description: part.description,
       };
     },
-    exerciseTemplates: (id) => exerciseTemplates(itemOf(id)),
+    exerciseTemplates: (id) => exerciseTemplates(conceptOf(id)),
   };
 };
 

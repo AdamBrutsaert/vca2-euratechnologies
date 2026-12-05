@@ -62,12 +62,12 @@ const cases: ReadonlyArray<Case> = [
     course: planetEarthInCatalogue,
     lessons: planetEarth.lessons.map((lesson) => ({
       id: lesson.id,
-      known: lesson.notions.map((notion) => ({
-        conceptId: `earth/${notion.id}`,
-        texts: [notion.name, notion.definition, earthCategoryNames[notion.category]],
-        typed: notion.name,
-        description: notion.description,
-        ...(notion.place === undefined ? {} : { place: notion.place }),
+      known: lesson.terms.map((term) => ({
+        conceptId: `earth/${term.id}`,
+        texts: [term.name, term.definition, earthCategoryNames[term.category]],
+        typed: term.name,
+        description: term.description,
+        ...(term.place === undefined ? {} : { place: term.place }),
       })),
     })),
   },

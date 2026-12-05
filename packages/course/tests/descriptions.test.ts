@@ -38,7 +38,7 @@ const courses: Record<string, ReadonlyArray<readonly [string, string]>> = {
     lesson.parts.map((part) => [part.id, part.description] as const),
   ),
   "La Terre": planetEarth.lessons.flatMap((lesson) =>
-    lesson.notions.map((notion) => [notion.id, notion.description] as const),
+    lesson.terms.map((term) => [term.id, term.description] as const),
   ),
   "Le vivant": livingWorld.lessons.flatMap((lesson) =>
     lesson.animals.map((animal) => [animal.id, animal.description] as const),

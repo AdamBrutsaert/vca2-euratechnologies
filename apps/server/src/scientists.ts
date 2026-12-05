@@ -59,17 +59,17 @@ const exerciseTemplates = (discovery: Discovery): ReadonlyArray<ExerciseTemplate
 ];
 
 export const scientistsCourse = (content: Scientists): CourseShape => {
-  const { lessons, itemOf } = indexLessons(
-    content.lessons.map((lesson) => ({ ...lesson, items: lesson.discoveries })),
+  const { lessons, conceptOf } = indexLessons(
+    content.lessons.map((lesson) => ({ ...lesson, concepts: lesson.discoveries })),
     conceptId,
   );
   return {
     lessons,
-    name: (id) => itemOf(id).name,
+    name: (id) => conceptOf(id).name,
     // Each discovery is about itself.
     about: (id) => id,
     introduction: (id) => {
-      const discovery = itemOf(id);
+      const discovery = conceptOf(id);
       return {
         conceptId: id,
         heading: "Nouvelle découverte",
@@ -78,7 +78,7 @@ export const scientistsCourse = (content: Scientists): CourseShape => {
         description: discovery.description,
       };
     },
-    exerciseTemplates: (id) => exerciseTemplates(itemOf(id)),
+    exerciseTemplates: (id) => exerciseTemplates(conceptOf(id)),
   };
 };
 

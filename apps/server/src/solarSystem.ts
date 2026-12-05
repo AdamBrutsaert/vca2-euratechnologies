@@ -80,17 +80,17 @@ const exerciseTemplates = (body: CelestialBody): ReadonlyArray<ExerciseTemplate>
 ];
 
 export const solarSystemCourse = (content: SolarSystem): CourseShape => {
-  const { lessons, itemOf } = indexLessons(
-    content.lessons.map((lesson) => ({ ...lesson, items: lesson.bodies })),
+  const { lessons, conceptOf } = indexLessons(
+    content.lessons.map((lesson) => ({ ...lesson, concepts: lesson.bodies })),
     conceptId,
   );
   return {
     lessons,
-    name: (id) => itemOf(id).name,
+    name: (id) => conceptOf(id).name,
     // Each body is about itself.
     about: (id) => id,
     introduction: (id) => {
-      const body = itemOf(id);
+      const body = conceptOf(id);
       return {
         conceptId: id,
         heading: headings[body.kind],
@@ -100,7 +100,7 @@ export const solarSystemCourse = (content: SolarSystem): CourseShape => {
         description: body.description,
       };
     },
-    exerciseTemplates: (id) => exerciseTemplates(itemOf(id)),
+    exerciseTemplates: (id) => exerciseTemplates(conceptOf(id)),
   };
 };
 
