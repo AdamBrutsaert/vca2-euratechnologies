@@ -4,7 +4,7 @@ import type { ConceptName, LessonName, SessionSummary, TipId } from "@vca2/contr
 import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
-import { CourseProgressView } from "../progress/CourseProgressView.ts";
+import { CourseMeterView } from "../progress/CourseProgressView.ts";
 import { plural } from "../progress/lessons.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { XpEarnedView } from "../xp/XpView.ts";
@@ -87,7 +87,7 @@ const loloFor = (summary: SessionSummary): LoloExpression => {
  * The end of a Session: the Daily goal (celebrated when this Session met it),
  * first-try accuracy, the XP earned, the Achievements unlocked, the Lessons
  * Completed and opened, the Concepts introduced, the Concepts newly Mastered
- * and Course progress.
+ * and how far the Learner is in the Course.
  */
 export const SummaryView = <M>(
   h: Html.H<M>,
@@ -144,6 +144,6 @@ export const SummaryView = <M>(
       concepts: summary.introduced,
       empty: "Rien de nouveau : cette session a servi à t’entraîner sur ce que tu as déjà vu.",
     }),
-    CourseProgressView(h, summary.courseProgress),
+    CourseMeterView(h, summary.courseProgress),
   );
 };
