@@ -3,13 +3,14 @@ import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Api, CourseListing, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { Account, AccountState, loadAccount } from "./account/Account.ts";
 import { CourseListView } from "./courses/CourseListView.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
 import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloPopup.ts";
 import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
-import { browserTimeZone } from "./learner.ts";
+import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
@@ -37,8 +38,9 @@ const CourseProgressState = Schema.TaggedUnion({
 });
 
 export const AppModel = Schema.Struct({
-  /** `courses` lists the Courses; `home` is the chosen Course's page. */
-  screen: Schema.Literals(["courses", "home", "session", "summary"]),
+  /** `courses` lists the Courses; `home` is the chosen Course's page; `account` signs in and out. */
+  screen: Schema.Literals(["courses", "home", "session", "summary", "account"]),
+  account: AccountState,
   courses: CoursesState,
   /** The Course picked last; set on every screen but `courses` at first. */
   course: Schema.NullOr(CourseListing),
@@ -79,6 +81,11 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedLeaveSession: {},
   ClickedBackHome: {},
   ToggledMute: {},
+  LoadedAccount: { account: AccountState },
+  ClickedAccount: {},
+  LeftAccount: {},
+  /** The device's Learner ID belongs to an Account the app is no longer signed in to. */
+  LostDeviceToAccount: {},
   ReachedLoloMoments: { cues: Schema.Array(LoloCue) },
   PickedLoloLines: { lines: Schema.Array(LoloLine) },
   DismissedLoloPopup: { id: Schema.Int },
@@ -102,6 +109,27 @@ export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses
   );
 }
 
+export class LoadAccount extends Command.Service<LoadAccount>()("app/LoadAccount", {
+  args: {},
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(() =>
+    Effect.map(loadAccount, (account) => AppMessage.LoadedAccount({ account })),
+  );
+}
+
+/** Starts the device over as a new anonymous Learner. */
+export class StartAsNewDevice extends Command.Service<StartAsNewDevice>()("app/StartAsNewDevice", {
+  args: {},
+}) {
+  static readonly layer = this.toLayer(() =>
+    Effect.sync(() => {
+      forgetLearnerId();
+      location.reload();
+    }),
+  );
+}
+
 export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
   "app/LoadCourseProgress",
   { args: { learnerId: Schema.String, courseId: Schema.String }, success: AppMessage },
@@ -118,7 +146,10 @@ export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
           .pipe(
             Effect.match({
               onSuccess: (progress) => AppMessage.SucceededLoadCourseProgress({ progress }),
-              onFailure: () => AppMessage.FailedLoadCourseProgress(),
+              onFailure: (error) =>
+                error._tag === "LearnerBelongsToAccount"
+                  ? AppMessage.LostDeviceToAccount()
+                  : AppMessage.FailedLoadCourseProgress(),
             }),
           );
     }),
@@ -159,6 +190,15 @@ const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 const loading = CourseProgressState.cases.Loading.make({});
 const loadingCourses = CoursesState.cases.Loading.make({});
 
+/** The Account entry point: who is signed in, or an invitation to sign in. */
+const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
+  account._tag !== "Loading" &&
+  h.button
+    .class("account-button")
+    .attr("type", "button")
+    .on("click", onClick)
+    .children(Icon(h, "user"), account._tag === "SignedIn" ? account.name : "Se connecter");
+
 export const AppNoDeps = Html.component({
   name: "App",
   props: AppProps,
@@ -168,6 +208,7 @@ export const AppNoDeps = Html.component({
   init: ($) =>
     $.set({
       screen: "courses" as const,
+      account: AccountState.cases.Loading.make({}),
       courses: loadingCourses,
       course: null,
       sessions: 0,
@@ -179,7 +220,7 @@ export const AppNoDeps = Html.component({
       muted: $.props.muted,
       loloPopups: [],
       loloPopupsMade: 0,
-    }).run(LoadCourses.make({})),
+    }).run(LoadCourses.make({}), LoadAccount.make({})),
   update: {
     SucceededLoadCourses: ($, { courses }) =>
       $.evolve({ courses: () => CoursesState.cases.Loaded.make({ courses }) }),
@@ -253,6 +294,10 @@ export const AppNoDeps = Html.component({
       );
     },
     ClickedBackHome: ($) => $.evolve({ screen: () => "home" as const }).run(focusTitle),
+    LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
+    ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
+    LeftAccount: ($) => $.evolve({ screen: () => "courses" as const }).run(focusTitle),
+    LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ToggledMute: ($) => {
       const muted = !$.model.muted;
       return $.evolve({ muted: () => muted }).run(SaveMuted.make({ muted }));
@@ -296,7 +341,10 @@ export const AppNoDeps = Html.component({
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
-              .children(MuteToggle(h, model.muted, AppMessage.ToggledMute())),
+              .children(
+                AccountButton(h, model.account, AppMessage.ClickedAccount()),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
             h.div.class("page-intro").children(
               Lolo(h, {
                 expression:
@@ -434,6 +482,12 @@ export const AppNoDeps = Html.component({
             RequestedLeave: () => AppMessage.RequestedLeaveSession(),
           },
         }),
+      model.screen === "account" &&
+        Account(h, {
+          key: model.account._tag,
+          props: { account: model.account },
+          onEmit: { RequestedBack: () => AppMessage.LeftAccount() },
+        }),
       model.screen === "summary" &&
         model.summary !== null &&
         h.div
@@ -463,6 +517,8 @@ export const App = AppNoDeps.pipe(
   Component.provide([
     LoadCourses.layer,
     LoadCourseProgress.layer,
+    LoadAccount.layer,
+    StartAsNewDevice.layer,
     PickLoloLines.layer,
     PlaySound.layer,
     SaveMuted.layer,

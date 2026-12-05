@@ -4,6 +4,7 @@ import addAnswerTimes from "./migrations/0002_add_answer_times.ts";
 import createFinishedSessions from "./migrations/0003_create_finished_sessions.ts";
 import createLiveSession from "./migrations/0004_create_live_session.ts";
 import createXpEarned from "./migrations/0005_create_xp_earned.ts";
+import createAccounts from "./migrations/0006_create_accounts.ts";
 
 /**
  * Runs the pending schema migrations, in id order. Add a migration as a new
@@ -17,5 +18,6 @@ export const migrate = Migrator.make({})({
     "0003_create_finished_sessions": createFinishedSessions,
     "0004_create_live_session": createLiveSession,
     "0005_create_xp_earned": createXpEarned,
+    "0006_create_accounts": createAccounts,
   }),
 });

@@ -200,7 +200,7 @@ finish() {
 
 run_wizard() {
 
-TOTAL_STAGES=7
+TOTAL_STAGES=8
 ENV_FILE="apps/server/.env"
 
 banner "Deploy on Supabase + Cloudflare (free tiers)"
@@ -306,11 +306,27 @@ fi
 pause
 
 # ── 7 ─────────────────────────────────────────────────────────────────────
+stage "Accounts: session secret"
+say "Better Auth signs the Learners' session cookies with a secret. Nothing to copy: it is generated."
+BETTER_AUTH_SECRET=$(_existing BETTER_AUTH_SECRET || true)
+if [[ -n "$BETTER_AUTH_SECRET" ]]; then
+  note "Keeping the secret from your last run (changing it signs everyone out)."
+else
+  BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+fi
+write_env BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET"
+set_secret BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET"   # the deploy uploads it to the Worker
+pause
+
+# ── 8 ─────────────────────────────────────────────────────────────────────
 stage "First deploy"
 say "Pushing to main deploys from GitHub Actions. You can also deploy once from here."
 if confirm "Build the web app and deploy the Worker now?"; then
   (cd apps/web && vp run build)
-  (cd apps/server && vp exec wrangler deploy)
+  secrets_file=$(mktemp)
+  printf '{"BETTER_AUTH_SECRET":"%s"}\n' "$BETTER_AUTH_SECRET" > "$secrets_file"
+  (cd apps/server && vp exec wrangler deploy --secrets-file "$secrets_file")
+  rm -f "$secrets_file"
   note "The URL is printed above (https://vca2-euratechnologies.<subdomain>.workers.dev)."
 else
   note "Skipped: commit wrangler.jsonc and push to main to deploy."

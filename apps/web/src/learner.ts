@@ -12,5 +12,13 @@ export const loadLearnerId = (storage: Storage = localStorage): string => {
   return created;
 };
 
+/**
+ * Drops the device's Learner ID, so the next visit plays as a new anonymous
+ * Learner: the old ID now belongs to an Account.
+ */
+export const forgetLearnerId = (storage: Storage = localStorage): void => {
+  storage.removeItem(storageKey);
+};
+
 /** The browser's IANA time zone, e.g. "Europe/Paris": the server counts the Learner's days in it. */
 export const browserTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
