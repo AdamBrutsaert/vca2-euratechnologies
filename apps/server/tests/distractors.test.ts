@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { countryOf, lessonOf, playSession, read, runScenario } from "./harness.ts";
+import { countryOf, lessonOf, multipleChoice, playSession, read, runScenario } from "./harness.ts";
 
 test("wrong options are introduced Concepts first, then countries from the same Lesson; the right one is never Unseen", async () => {
   // France and Germany open the first Lesson, Spain the second.
@@ -12,8 +12,8 @@ test("wrong options are introduced Concepts first, then countries from the same 
   for (const { exercise } of turns) {
     const { country } = read(exercise);
     expect(known).toContain(country);
-    const wrong = exercise.game.options
-      .map((option) => countryOf(option.face))
+    const wrong = multipleChoice(exercise)
+      .options.map((option) => countryOf(option.face))
       .filter((code) => code !== country);
     // The two other introduced flags, plus one Unseen flag from the same Lesson.
     const unseen = wrong.filter((code) => !known.includes(code));

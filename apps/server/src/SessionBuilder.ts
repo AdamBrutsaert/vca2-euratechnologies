@@ -1,6 +1,6 @@
-import type { Answer, Exercise, Face } from "@vca2/contracts";
+import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
 import { Effect, Random } from "effect";
-import type { CourseShape } from "./Course.ts";
+import type { CourseShape, Question } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 import type { TuningShape } from "./Tuning.ts";
 
@@ -11,7 +11,15 @@ export interface PlannedExercise {
   readonly conceptId: string;
   readonly correctAnswer: Face;
   readonly solution: Answer;
+  /** For Games where the Learner types: every name accepted. */
+  readonly accepted?: ReadonlyArray<string>;
 }
+
+/**
+ * Recall Games: the Learner produces the answer with no options shown. Every
+ * other Game is a Recognition Game.
+ */
+const recallGames: ReadonlySet<Game["_tag"]> = new Set(["TypeAnswer"]);
 
 const pick = <A>(items: ReadonlyArray<A>) =>
   Random.nextIntBetween(0, items.length, { halfOpen: true }).pipe(
@@ -36,6 +44,8 @@ interface Slot {
   readonly conceptId: string;
   readonly introduce: boolean;
   readonly review: boolean;
+  /** Whether Recall Games may be used: the Concept's Mastery has reached the unlock level. */
+  readonly recall: boolean;
 }
 
 /**
@@ -43,6 +53,7 @@ interface Slot {
  * Concepts are introduced in Course order, one every other Exercise, while
  * fewer than the cap are In progress; the other Exercises practice In-progress
  * Concepts, weighted toward the lowest Mastery; and a few Reviews of Mastered Concepts are mixed in.
+ * Recall Games are used only for Concepts whose Mastery has reached the unlock level.
  * Wrong options are drawn from introduced Concepts first, then from the same Lesson.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
@@ -66,6 +77,12 @@ export const buildSession = Effect.fn("buildSession")(function* (
       : yield* Random.nextIntBetween(tuning.reviewsPerSession.min, tuning.reviewsPerSession.max);
   // The lower a Concept's Mastery, the more often it is practiced.
   const weight = (id: string) => Math.max(1, tuning.masteryThreshold - (masteryOf.get(id) ?? 0));
+  const slot = (conceptId: string, introduce: boolean, review: boolean): Slot => ({
+    conceptId,
+    introduce,
+    review,
+    recall: (masteryOf.get(conceptId) ?? 0) >= tuning.recallUnlockMastery,
+  });
   const slots: Array<Slot> = [];
   const practiced = [...inProgress];
   let previous: string | undefined;
@@ -80,7 +97,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
       const others = practiced.filter((id) => id !== previous);
       conceptId = yield* pickWeighted(others.length > 0 ? others : practiced, weight);
     }
-    slots.push({ conceptId, introduce, review: false });
+    slots.push(slot(conceptId, introduce, false));
     previous = conceptId;
   }
 
@@ -94,7 +111,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
       : (yield* Random.shuffle(mastered)).slice(0, reviewCount);
   for (const conceptId of yield* Random.shuffle(reviews)) {
     const at = yield* Random.nextIntBetween(0, slots.length);
-    slots.splice(at, 0, { conceptId, introduce: false, review: true });
+    slots.splice(at, 0, slot(conceptId, false, true));
   }
 
   const lessonOf = new Map(
@@ -127,12 +144,37 @@ const planExercise = Effect.fn("planExercise")(function* (
   course: CourseShape,
   /** Concepts whose answers may be wrong options, most wanted first. */
   candidates: ReadonlyArray<string>,
-  { conceptId, introduce, review }: Slot,
+  slot: Slot,
   exerciseId: string,
 ) {
   const question = yield* pick(
-    course.questions(conceptId).filter((candidate) => candidate.game === "MultipleChoice"),
+    course
+      .questions(slot.conceptId)
+      .filter((candidate) => slot.recall || !recallGames.has(candidate.game)),
   );
+  const exercise = {
+    id: exerciseId,
+    review: slot.review,
+    introductions: slot.introduce ? [course.introduction(slot.conceptId)] : [],
+  };
+  switch (question.game) {
+    case "MultipleChoice":
+      return yield* planMultipleChoice(course, candidates, slot, question, exercise);
+    case "TypeAnswer":
+      return planTypeAnswer(slot, question, exercise);
+  }
+});
+
+/** What every Exercise carries, whatever its Game. */
+type ExerciseBase = Omit<Exercise, "game">;
+
+const planMultipleChoice = Effect.fn("planMultipleChoice")(function* (
+  course: CourseShape,
+  candidates: ReadonlyArray<string>,
+  { conceptId }: Slot,
+  question: Question,
+  exercise: ExerciseBase,
+) {
   const wrongAnswers: Array<Face> = [];
   for (const otherId of candidates) {
     if (wrongAnswers.length === optionCount - 1) break;
@@ -148,9 +190,7 @@ const planExercise = Effect.fn("planExercise")(function* (
 
   return {
     exercise: {
-      id: exerciseId,
-      review,
-      introductions: introduce ? [course.introduction(conceptId)] : [],
+      ...exercise,
       game: { _tag: "MultipleChoice", question: question.text, prompt: question.prompt, options },
     },
     conceptId,
@@ -158,3 +198,21 @@ const planExercise = Effect.fn("planExercise")(function* (
     solution: { _tag: "MultipleChoice", optionId: correct.id },
   } satisfies PlannedExercise;
 });
+
+const planTypeAnswer = (
+  { conceptId }: Slot,
+  question: Question,
+  exercise: ExerciseBase,
+): PlannedExercise => {
+  const shown = question.answer._tag === "Text" ? question.answer.text : "";
+  return {
+    exercise: {
+      ...exercise,
+      game: { _tag: "TypeAnswer", question: question.text, prompt: question.prompt },
+    },
+    conceptId,
+    correctAnswer: question.answer,
+    solution: { _tag: "TypeAnswer", text: shown },
+    accepted: question.accepted ?? [shown],
+  };
+};

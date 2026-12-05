@@ -45,10 +45,11 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
     // Two Concepts per country: its flag and its capital.
     mastered: 4,
     inProgress: 3,
-    unseen: 7,
+    unseen: 11,
     lessons: [
       { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 5 },
       { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 2 },
+      { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 4 },
     ],
   });
 });
