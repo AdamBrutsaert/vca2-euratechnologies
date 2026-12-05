@@ -1,4 +1,4 @@
-import { Command, Component, Subscription, UiSchema } from "@effect/ui";
+import { Command, Component, Subscription, UiSchema, UiStruct } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import {
   AchievementState,
@@ -22,6 +22,8 @@ import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { LeagueView } from "./league/LeagueView.ts";
 import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
+import { LessonGraph } from "./progress/LessonGraph.ts";
+import { LessonsView, SaveLessonsView } from "./progress/lessonsView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
@@ -31,6 +33,8 @@ export const AppProps = Schema.Struct({
   learnerId: Schema.String,
   /** Whether sounds were muted on this device when the app opened. */
   muted: Schema.Boolean,
+  /** How Lessons were last shown on this device. */
+  lessonsView: LessonsView,
   /** The password reset link the page was opened from: it opens the Account screen. */
   resetLink: Schema.NullOr(ResetLink),
 });
@@ -103,6 +107,7 @@ export const AppModel = Schema.Struct({
    */
   streakWentUp: Schema.Boolean,
   muted: Schema.Boolean,
+  lessonsView: LessonsView,
   /** Lolo's popups: the first is on screen, the rest wait their turn. */
   loloPopups: Schema.Array(LoloPopupState),
   /** Popups made so far: gives each one its ID. */
@@ -119,6 +124,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   FailedLoadCourseProgress: {},
   ClickedRetryLoadCourseProgress: {},
   ClickedPlayLesson: { lessonId: Schema.String },
+  RequestedPlayLessonGraph: { lessonId: Schema.String },
+  PickedLessonsView: { view: LessonsView },
   ClickedWeakSpots: {},
   ClickedPlayAgain: {},
   FinishedSession: { summary: SessionSummary },
@@ -312,6 +319,35 @@ const PageButtons = (h: Html.H<typeof AppMessage.Type>, muted: boolean) => [
   MuteToggle(h, muted, AppMessage.ToggledMute()),
 ];
 
+/** The Course progress on the Course page: each Lesson playable, as a graph or a list. */
+const HomeCourseProgress = (
+  h: Html.H<typeof AppMessage.Type>,
+  progress: CourseProgress,
+  view: LessonsView,
+) =>
+  CourseProgressView(h, progress, {
+    onPlay: (lessonId) => AppMessage.ClickedPlayLesson({ lessonId }),
+    view,
+    onPickView: (view) => AppMessage.PickedLessonsView({ view }),
+    graph: () =>
+      LessonGraph(h, {
+        props: { progress },
+        onEmit: {
+          RequestedPlay: ({ lessonId }) => AppMessage.RequestedPlayLessonGraph({ lessonId }),
+        },
+      }),
+  });
+
+/** The fields that start a regular Session in a Lesson. */
+const playLesson = (lessonId: string) =>
+  ({
+    screen: () => "session" as const,
+    sessions: (n: number) => n + 1,
+    sessionKind: () => "Regular" as const,
+    lessonId: () => lessonId,
+    streakWentUp: () => false,
+  }) satisfies UiStruct.EvolveFields<typeof AppModel.Type>;
+
 /** The screen a page opened from the toolbar goes back to: the one it was opened from. */
 const backFrom =
   (model: typeof AppModel.Type) =>
@@ -354,6 +390,7 @@ export const AppNoDeps = Html.component({
       summary: null,
       streakWentUp: false,
       muted: $.props.muted,
+      lessonsView: $.props.lessonsView,
       loloPopups: [],
       loloPopupsMade: 0,
     }).run(LoadCourses.make({}), LoadAccount.make({})),
@@ -384,14 +421,10 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       );
     },
-    ClickedPlayLesson: ($, { lessonId }) =>
-      $.evolve({
-        screen: () => "session" as const,
-        sessions: (n) => n + 1,
-        sessionKind: () => "Regular" as const,
-        lessonId: () => lessonId,
-        streakWentUp: () => false,
-      }),
+    ClickedPlayLesson: ($, { lessonId }) => $.evolve(playLesson(lessonId)),
+    RequestedPlayLessonGraph: ($, { lessonId }) => $.evolve(playLesson(lessonId)),
+    PickedLessonsView: ($, { view }) =>
+      $.evolve({ lessonsView: () => view }).run(SaveLessonsView.make({ view })),
     ClickedWeakSpots: ($) =>
       $.evolve({
         screen: () => "session" as const,
@@ -600,9 +633,7 @@ export const AppNoDeps = Html.component({
             model.courseProgress._tag === "Loaded" &&
               XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
-              CourseProgressView(h, model.courseProgress.progress, (lessonId) =>
-                AppMessage.ClickedPlayLesson({ lessonId }),
-              ),
+              HomeCourseProgress(h, model.courseProgress.progress, model.lessonsView),
           ),
           // Each Lesson has its own play button; Weak spots spans the whole Course, so it sits here,
           // offered only when there is something In progress to drill.
@@ -772,5 +803,6 @@ export const App = AppNoDeps.pipe(
     PickLoloLines.layer,
     PlaySound.layer,
     SaveMuted.layer,
+    SaveLessonsView.layer,
   ]),
 );
