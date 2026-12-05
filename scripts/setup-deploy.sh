@@ -288,7 +288,7 @@ else
   hyperdrive_id=""
   if confirm "Create the Hyperdrive config 'vca2-euratechnologies' now?"; then
     out=$(cd apps/server && vp exec wrangler hyperdrive create vca2-euratechnologies \
-      --connection-string="${DATABASE_URL%%\?*}" 2>&1 || true)
+      --connection-string="${DATABASE_URL%%\?*}" --caching-disabled true 2>&1 || true)
     printf '%s\n' "$out"
     hyperdrive_id=$(grep -owE '[0-9a-f]{32}' <<<"$out" | grep -v "$CLOUDFLARE_ACCOUNT_ID" | head -n1 || true)
   fi
@@ -296,6 +296,8 @@ else
     warn "No ID found. If it already exists, list it with: (cd apps/server && vp exec wrangler hyperdrive list)"
     ask HYPERDRIVE_ID "Paste the Hyperdrive config ID:"
     hyperdrive_id="$HYPERDRIVE_ID"
+    say "Turning off query caching: the app must read its own writes right away."
+    (cd apps/server && vp exec wrangler hyperdrive update "$hyperdrive_id" --caching-disabled true >/dev/null)
   fi
   sed -i.bak "s/REPLACE_WITH_HYPERDRIVE_ID/$hyperdrive_id/" "$config" && rm -f "$config.bak"
   printf '  %s✓ wrote%s Hyperdrive ID → %s\n' "$GREEN" "$RESET" "$config"

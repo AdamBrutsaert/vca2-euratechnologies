@@ -12,7 +12,8 @@ import { StoresPostgres } from "./database.ts";
 /**
  * The API with its own Postgres client. A Worker can't share a connection,
  * or a fiber waiting on one, between requests, so each request gets a fresh
- * app and disposes of it: Hyperdrive does the pooling.
+ * app and disposes of it: Hyperdrive does the pooling. Its query caching
+ * must be off, or a read right after a write misses the write.
  */
 const makeApp = () =>
   HttpRouter.toWebHandler(

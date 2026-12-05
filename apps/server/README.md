@@ -62,7 +62,7 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres vp test
 
 ## Deploying
 
-Pushing to `main` runs `.github/workflows/deploy.yml`: it builds the web app, runs the migrations against the `DATABASE_URL` secret, and deploys the Worker with `wrangler deploy`. Cloudflare serves the files in `apps/web/dist` and runs the Worker for `/api/*`. The Worker reaches Supabase through Hyperdrive (the `HYPERDRIVE` binding in `wrangler.jsonc`), not through `DATABASE_URL`.
+Pushing to `main` runs `.github/workflows/deploy.yml`: it builds the web app, runs the migrations against the `DATABASE_URL` secret, and deploys the Worker with `wrangler deploy`. Cloudflare serves the files in `apps/web/dist` and runs the Worker for `/api/*`. The Worker reaches Supabase through Hyperdrive (the `HYPERDRIVE` binding in `wrangler.jsonc`), not through `DATABASE_URL`. Hyperdrive's query caching must stay off: with it on, reading a Learner's Mastery right after an answer returns the value from before it.
 
 For the one-time setup (Cloudflare token, Hyperdrive config, GitHub secrets), run `scripts/setup-deploy.sh` from the repo root.
 
