@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
 import { CourseProgressView, plural } from "../progress/CourseProgressView.ts";
+import { tipAnchor } from "../tips/tips.ts";
 import { XpEarnedView } from "../xp/XpView.ts";
 
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent" });
@@ -94,7 +95,7 @@ export const SummaryView = <M>(
     Lolo(h, { expression: loloFor(summary) }),
     h.h1.ref(title).class("title").attr("tabindex", "-1").children("Session terminée"),
     summary.dailyGoalJustMet
-      ? DailyGoalMetView(h, summary.courseProgress.dailyGoal)
+      ? DailyGoalMetView(h, summary.courseProgress.dailyGoal).attrs(tipAnchor("streak"))
       : DailyGoalView(h, summary.courseProgress.dailyGoal),
     h.section
       .class("summary-accuracy")
@@ -111,7 +112,7 @@ export const SummaryView = <M>(
             `${correct} ${plural(correct, "bonne réponse", "bonnes réponses")} sur ${total}`,
           ),
       ),
-    XpEarnedView(h, summary),
+    XpEarnedView(h, summary).attrs(tipAnchor("xp")),
     AchievementsUnlockedView(h, summary.achievementsUnlocked),
     LessonList(h, {
       id: "summary-completed-heading",
