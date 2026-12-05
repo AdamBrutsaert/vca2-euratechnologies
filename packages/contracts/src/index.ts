@@ -164,6 +164,11 @@ export const StartSessionRequest = Schema.Struct({
   learnerId: Schema.String,
   /** The Course to play: a Course ID from the Course list. */
   courseId: Schema.String,
+  /**
+   * The Lesson of the Course to play (ADR 0004): required for a `Regular`
+   * Session. A `WeakSpots` Session draws from the whole Course, whatever it says.
+   */
+  lessonId: Schema.optionalKey(Schema.String),
   /** `Regular` when missing. */
   kind: Schema.optionalKey(SessionKind),
   timeZone: Schema.optionalKey(TimeZone),
@@ -292,12 +297,22 @@ export class CourseNotFound extends Schema.TaggedError<CourseNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+/**
+ * The Course has no Lesson with this Lesson ID, or a Regular Session was asked
+ * for without one (`lessonId` missing).
+ */
+export class LessonNotFound extends Schema.TaggedError<LessonNotFound>()(
+  "LessonNotFound",
+  { courseId: Schema.String, lessonId: Schema.optionalKey(Schema.String) },
+  { httpApiStatus: 404 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
-      error: [CourseNotFound, NothingInProgress],
+      error: [CourseNotFound, LessonNotFound, NothingInProgress],
     }),
   )
   .add(
