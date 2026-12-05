@@ -41,6 +41,10 @@ const gradeOne = (
       const correct = solution._tag === "PickOnMap" && answer.countryCode === solution.countryCode;
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
     }
+    case "PlaceOnTimeline": {
+      const correct = solution._tag === "PlaceOnTimeline" && answer.position === solution.position;
+      return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
+    }
     case "MatchPairs":
       return { verdict: "wrong", correctAnswer, solution };
   }

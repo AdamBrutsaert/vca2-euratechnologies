@@ -1,6 +1,6 @@
 import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
 import { Duration, Effect, Random } from "effect";
-import type { CourseLesson, CourseShape, ExerciseTemplate } from "./Course.ts";
+import type { CourseLesson, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 import type { TuningShape } from "./Tuning.ts";
 
@@ -30,7 +30,11 @@ export interface MatchedConcept {
  * Recall Games: the Learner produces the answer with no options shown. Every
  * other Game is a Recognition Game.
  */
-const recallGames: ReadonlySet<Game["_tag"]> = new Set(["TypeAnswer", "PickOnMap"]);
+const recallGames: ReadonlySet<Game["_tag"]> = new Set([
+  "TypeAnswer",
+  "PickOnMap",
+  "PlaceOnTimeline",
+]);
 
 const pick = <A>(items: ReadonlyArray<A>) =>
   Random.nextIntBetween(0, items.length, { halfOpen: true }).pipe(
@@ -334,6 +338,8 @@ const planExercise = Effect.fn("planExercise")(function* (
       return planTypeAnswer(slot, template, exercise);
     case "PickOnMap":
       return planPickOnMap(slot, template, exercise);
+    case "PlaceOnTimeline":
+      return planPlaceOnTimeline(course, tuning, candidates, slot, template, exercise);
   }
 });
 
@@ -413,6 +419,55 @@ const planPickOnMap = (
   correctAnswer: template.answer,
   solution: { _tag: "PickOnMap", countryCode: template.answer.countryCode },
 });
+
+const overlapping = (a: Years, b: Years) => a.from <= b.to && b.from <= a.to;
+
+/**
+ * Plans a place on a timeline Exercise: other Concepts asked the same way,
+ * taken in candidate order, make up the timeline, as long as no two of them,
+ * the slot's Concept included, could have happened in the same year.
+ */
+const planPlaceOnTimeline = (
+  course: CourseShape,
+  { timelineLength }: TuningShape,
+  candidates: ReadonlyArray<string>,
+  { conceptId }: Slot,
+  template: Template<"PlaceOnTimeline">,
+  exercise: ExerciseBase,
+): PlannedExercise => {
+  const timeline: Array<Template<"PlaceOnTimeline">> = [];
+  for (const otherId of candidates) {
+    if (timeline.length === timelineLength) break;
+    if (otherId === conceptId) continue;
+    const other = course
+      .exerciseTemplates(otherId)
+      .find(
+        (candidate): candidate is Template<"PlaceOnTimeline"> =>
+          candidate.game === "PlaceOnTimeline" && candidate.key === template.key,
+      );
+    if (other === undefined) continue;
+    if ([template, ...timeline].some((shown) => overlapping(shown.years, other.years))) continue;
+    timeline.push(other);
+  }
+  timeline.sort((a, b) => a.years.from - b.years.from);
+  return {
+    exercise: {
+      ...exercise,
+      game: {
+        _tag: "PlaceOnTimeline",
+        instruction: template.instruction,
+        prompt: template.prompt,
+        timeline: timeline.map((other) => ({ face: other.prompt, date: other.answer })),
+      },
+    },
+    conceptId,
+    correctAnswer: template.answer,
+    solution: {
+      _tag: "PlaceOnTimeline",
+      position: timeline.filter((other) => other.years.to < template.years.from).length,
+    },
+  };
+};
 
 /**
  * Plans a match pairs Exercise on the slot's Concept and other introduced
