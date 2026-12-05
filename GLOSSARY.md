@@ -1,6 +1,6 @@
 # Learning
 
-An app where a **Learner** picks up **Concepts** through short, game-like **Sessions** of repeated **Exercises**. A new **Concept** is introduced only after enough of the earlier ones are mastered.
+An app where a **Learner** picks up **Concepts** from several **Courses** (geography, history, science…) through short, game-like **Sessions** of repeated **Exercises**, each played inside a **Lesson** they choose. A new **Concept** is introduced only after enough of the earlier ones are mastered.
 
 ## Language
 
@@ -15,21 +15,21 @@ The kind of **Concept** the Flags & capitals **Course** uses: one attribute of o
 _Avoid_: Country (as a Concept)
 
 **Lesson**:
-An authored, themed group of **Concepts** that sit next to each other in a **Course**.
+An authored, themed group of **Concepts** that sit next to each other in a **Course**. The **Learner** picks one freely, in any order, and every **Session** is played inside one.
 _Avoid_: Unit, chapter, topic
 
 **Course**:
-The authored, linear sequence of **Lessons**, and through them of **Concepts**, that decides the order in which new **Concepts** are introduced.
-_Avoid_: Curriculum, path, track
+One subject, such as Flags & capitals: the authored, linear sequence of **Lessons**, and through them of **Concepts**. Its order is a suggestion to the **Learner** and decides the order in which a **Lesson**'s new **Concepts** are introduced.
+_Avoid_: Curriculum, path, track, subject, theme
 
 ### Play
 
 **Session**:
-One sitting of play, built from the **Learner**'s state, ending with a summary. A regular Session introduces new **Concepts**, practices the ones still being learned and mixes in **Reviews**.
+One sitting of play inside one **Lesson**, built from the **Learner**'s state, ending with a summary. A regular Session introduces the **Lesson**'s new **Concepts**, practices its ones still being learned and mixes in **Reviews**, mostly from the same **Lesson**.
 _Avoid_: Lesson, round, quiz
 
 **Weak spots Session**:
-A **Session** made only of **In progress** **Concepts**, picked by how recently they were answered wrong and how low their **Mastery** is. It has no **Introductions** and no **Reviews**.
+A **Session** across a whole **Course** rather than one **Lesson**, made only of **In progress** **Concepts**, picked by how recently they were answered wrong and how low their **Mastery** is. It has no **Introductions** and no **Reviews**.
 _Avoid_: Mistakes session, practice session, catch-up
 
 **Exercise**:
@@ -53,7 +53,7 @@ An **Exercise** answered wrong and queued again at the end of the same **Session
 _Avoid_: Redo, mistake queue
 
 **Review**:
-An **Exercise** in a **Session** about a **Concept** that is already **Mastered**, there to check the Learner still remembers it.
+An **Exercise** in a **Session** about a **Concept** that is already **Mastered**, there to check the Learner still remembers it. A **Session** has one **Review** from another **Lesson** of the same **Course**, so earlier **Lessons** are not forgotten.
 _Avoid_: Refresher, practice
 
 **Introduction**:
@@ -71,7 +71,7 @@ A **Concept** the **Learner** has not had an **Introduction** to yet.
 _Avoid_: Locked, new (as a state)
 
 **In progress**:
-A **Concept** that has had its **Introduction** but whose **Mastery** is below the mastery threshold. Only a limited number can be in progress at once, and that limit is what lets **Unseen** Concepts be introduced.
+A **Concept** that has had its **Introduction** but whose **Mastery** is below the mastery threshold. Only a limited number can be in progress at once in each **Lesson**, and that limit is what lets the **Lesson**'s **Unseen** Concepts be introduced.
 _Avoid_: Learning, active, unlocked
 
 **Mastered**:
@@ -86,8 +86,30 @@ _Avoid_: Target, quota
 The number of consecutive days, up to today, on which the **Learner** met the **Daily goal**. A day missed resets it to zero; today not met yet doesn't break it.
 _Avoid_: Combo, chain
 
+### Rewards
+
+**XP**:
+Points a **Learner** earns by playing: for each **Exercise** answered right the first time, for finishing a **Session**, and for a perfect one. Unlike **Mastery**, it never goes down.
+_Avoid_: Score, points
+
+**Achievement**:
+A one-time reward a **Learner** unlocks by reaching a milestone, such as a seven-day **Streak** or a **Lesson** fully **Mastered**.
+_Avoid_: Badge, trophy, medal
+
+**League**:
+A weekly group of about thirty **Accounts** ranked by the **XP** they earn that week, inside one **Division**.
+_Avoid_: Leaderboard, ranking
+
+**Division**:
+A tier of **Leagues**, such as Bronze or Silver. At the end of the week the top of each **League** moves up a Division and the bottom moves down.
+_Avoid_: Rank, tier, level
+
 ### People
 
 **Learner**:
-The person using the app. For now they are anonymous and identified only by their device.
+The person using the app. They play anonymously, identified only by their device, until they create an **Account**.
 _Avoid_: User, student, player
+
+**Account**:
+A **Learner**'s optional sign-in, which keeps their progress across devices. Signing in merges the progress made anonymously on the device into it, keeping the best of both.
+_Avoid_: Profile, user, login
