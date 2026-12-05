@@ -2438,6 +2438,12 @@ button:disabled {
   color: var(--color-text-secondary);
 }
 
+.account-tips {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
 .account-switch {
   margin: 0;
   color: var(--color-text-secondary);

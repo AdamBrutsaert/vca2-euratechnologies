@@ -1,10 +1,11 @@
 import { Html } from "@effect/ui/html";
 import { AchievementsUnlockedView } from "../achievements/AchievementsView.ts";
-import type { ConceptName, LessonName, SessionSummary } from "@vca2/contracts";
+import type { ConceptName, LessonName, SessionSummary, TipId } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
 import { CourseProgressView, plural } from "../progress/CourseProgressView.ts";
+import { tipAnchor } from "../tips/tips.ts";
 import { XpEarnedView } from "../xp/XpView.ts";
 
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent" });
@@ -49,12 +50,15 @@ const LessonList = <M>(
     readonly heading: string;
     readonly lessons: ReadonlyArray<LessonName>;
     readonly icon: Parameters<typeof Icon>[1];
+    /** The Tip this list is the anchor of, if any. */
+    readonly tip?: TipId;
   },
 ) =>
   options.lessons.length > 0 &&
   h.section
     .class("summary-section")
     .attr("aria-labelledby", options.id)
+    .attrs(options.tip === undefined ? {} : tipAnchor(options.tip))
     .children(
       h.h2.class("section-heading").attr("id", options.id).children(options.heading),
       h.ul
@@ -118,6 +122,7 @@ export const SummaryView = <M>(
       heading: plural(summary.lessonsCompleted.length, "Leçon terminée", "Leçons terminées"),
       lessons: summary.lessonsCompleted,
       icon: "check",
+      tip: "account",
     }),
     LessonList(h, {
       id: "summary-opened-heading",

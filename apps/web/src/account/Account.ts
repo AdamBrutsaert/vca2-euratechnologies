@@ -149,6 +149,8 @@ export const AccountModel = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   /** What the last attempt did, when it worked without reloading the page. */
   notice: Schema.NullOr(Schema.String),
+  /** The Learner asked to see Lolo's Tips again. */
+  tipsReset: Schema.Boolean,
 });
 
 export const AccountMessage = UiSchema.TaggedEnum({
@@ -162,10 +164,13 @@ export const AccountMessage = UiSchema.TaggedEnum({
   Succeeded: { mode: Mode, notice: Schema.String },
   Failed: { message: Schema.String },
   ClickedBack: {},
+  ClickedSeeTipsAgain: {},
 });
 
 export const AccountEvents = UiSchema.TaggedEnum({
   RequestedBack: {},
+  /** "Revoir les Tips": every Tip shows again at its moment. */
+  RequestedSeeTipsAgain: {},
 });
 
 export class SignIn extends Command.Service<SignIn>()("account/SignIn", {
@@ -317,6 +322,7 @@ export const AccountNoDeps = Html.component({
       submitting: false,
       error: link?._tag === "Expired" ? (messages["INVALID_TOKEN"] ?? null) : null,
       notice: null,
+      tipsReset: false,
     }).run(focusTitle);
   },
   update: {
@@ -356,6 +362,10 @@ export const AccountNoDeps = Html.component({
     Failed: ($, { message }) =>
       message === "" ? $.model : $.evolve({ submitting: () => false, error: () => message }),
     ClickedBack: ($) => $.emit(AccountEvents.RequestedBack()),
+    ClickedSeeTipsAgain: ($) =>
+      $.model.tipsReset
+        ? $.model
+        : $.evolve({ tipsReset: () => true }).emit(AccountEvents.RequestedSeeTipsAgain()),
   },
   view: (h, model) => {
     const { account } = h.props;
@@ -483,6 +493,22 @@ export const AccountNoDeps = Html.component({
               .attr("type", "button")
               .on("click", AccountMessage.ClickedMode({ mode: signingUp ? "signIn" : "signUp" }))
               .children(signingUp ? "Se connecter" : "Créer un compte"),
+          ),
+        (account._tag === "SignedIn" || mode === "signIn" || mode === "signUp") &&
+          h.div.class("account-tips").children(
+            h.button
+              .class("link-button")
+              .attrs({ type: "button", "aria-disabled": model.tipsReset ? "true" : undefined })
+              .on("click", AccountMessage.ClickedSeeTipsAgain())
+              .children("Revoir les Tips"),
+            h.p
+              .class("account-notice")
+              .attrs({ role: "status" })
+              .children(
+                model.tipsReset
+                  ? "C’est noté\u202f: Lolo te redonnera chaque Tip au bon moment."
+                  : "",
+              ),
           ),
       ),
       account._tag === "SignedIn" &&

@@ -38,6 +38,8 @@ import {
   measuredAnchor,
   measureTipAnchor,
   requestTips,
+  ResetTips,
+  resetSeen,
   TipAnchorRect,
   TipsState,
 } from "./tips/tips.ts";
@@ -167,6 +169,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   MeasuredTipAnchor: { tip: TipId, anchor: Schema.NullOr(TipAnchorRect) },
   ClickedTipGotIt: { tip: TipId },
   ClickedTurnOffTips: {},
+  RequestedSeeTipsAgain: {},
 });
 
 export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
@@ -465,6 +468,11 @@ export const AppNoDeps = Html.component({
         streakWentUp: () => summary.dailyGoalJustMet,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
+        // Progress worth keeping, on this device only.
+        tips: (tips) =>
+          summary.lessonsCompleted.length > 0 && $.model.account._tag === "SignedOut"
+            ? requestTips(tips, ["account"])
+            : tips,
       }).run(
         focusTitle,
         ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
@@ -542,6 +550,8 @@ export const AppNoDeps = Html.component({
       $.evolve({ tips: () => markedAllSeen() }).run(
         MarkAllTipsSeen.make({ learnerId: $.props.learnerId }),
       ),
+    RequestedSeeTipsAgain: ($) =>
+      $.evolve({ tips: () => resetSeen() }).run(ResetTips.make({ learnerId: $.props.learnerId })),
   },
   subscriptions: ({ model }) => {
     const tip = currentTip(model.tips);
@@ -765,7 +775,10 @@ export const AppNoDeps = Html.component({
         Account(h, {
           key: model.account._tag,
           props: { account: model.account, resetLink: model.resetLink },
-          onEmit: { RequestedBack: () => AppMessage.LeftAccount() },
+          onEmit: {
+            RequestedBack: () => AppMessage.LeftAccount(),
+            RequestedSeeTipsAgain: () => AppMessage.RequestedSeeTipsAgain(),
+          },
         }),
       model.screen === "league" &&
         h.div.class("screen screen-page").children(
@@ -858,6 +871,7 @@ export const App = AppNoDeps.pipe(
     LoadTipsSeen.layer,
     MarkTipSeen.layer,
     MarkAllTipsSeen.layer,
+    ResetTips.layer,
     PlaySound.layer,
     SaveMuted.layer,
   ]),
