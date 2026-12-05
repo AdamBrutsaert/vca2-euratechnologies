@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { elements } from "../src/elements.ts";
+import { elements, familyNames } from "../src/elements.ts";
 
 const all = elements.lessons.flatMap((lesson) => lesson.elements);
 const bySymbol = new Map(all.map((element) => [element.symbol, element]));
@@ -86,6 +86,17 @@ describe("the Science Course", () => {
       expect(element.family, element.symbol).toBe(
         element.group === 1 ? "alkaliMetal" : "alkalineEarthMetal",
       );
+    }
+  });
+
+  it("describes every element in a sentence or two, without giving its symbol, family or place away", () => {
+    for (const { symbol, description, family } of all) {
+      expect(description?.trim(), symbol).toBeTruthy();
+      expect(description.length, symbol).toBeLessThanOrEqual(200);
+      // The symbol as a word of its own, so "Ce" is caught but not "Cette".
+      expect(description, symbol).not.toMatch(new RegExp(`(?<!\\p{L})${symbol}(?!\\p{L})`, "u"));
+      expect(description, symbol).not.toMatch(/période|groupe|colonne/i);
+      expect(description.toLowerCase(), symbol).not.toContain(familyNames[family]);
     }
   });
 
