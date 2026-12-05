@@ -18,6 +18,7 @@ import {
 import { Clock, Context, DateTime, Effect, Layer } from "effect";
 import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
+import { Leagues } from "./League.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
@@ -63,8 +64,8 @@ export interface SessionRequest {
 
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
- * grades the answers. Needs the Courses, a Progress store, a Session store
- * and an XP store.
+ * grades the answers. Needs the Courses, a Progress store, a Session store,
+ * an XP store and the Leagues.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
@@ -87,6 +88,7 @@ export class SessionRunner extends Context.Service<
       const store = yield* ProgressStore;
       const sessions = yield* SessionStore;
       const xpStore = yield* XpStore;
+      const leagues = yield* Leagues;
 
       /** Gives the Exercise's Introductions: their Concepts are no longer Unseen. */
       const deliver = (learnerId: string, planned: PlannedExercise) => {
@@ -142,6 +144,7 @@ export class SessionRunner extends Context.Service<
           tuning.xpSessionFinished +
           (session.firstTriesCorrect === total ? tuning.xpPerfectSession : 0);
         yield* xpStore.credit(session.learnerId, xpEarned);
+        yield* leagues.earned(session.learnerId);
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
         const masteredAtStart = new Set(session.masteredAtStart);
         const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });

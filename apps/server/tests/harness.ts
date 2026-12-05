@@ -12,11 +12,13 @@ import { Context, Duration, Effect, Layer, Option, Random, Ref } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
+import { AccountNames } from "../src/AccountNames.ts";
 import { AccountStore } from "../src/AccountStore.ts";
-import { CoursesLive, ProgressLive, SessionsLive } from "../src/app.ts";
+import { CoursesLive, LeaguesLive, ProgressLive, SessionsLive } from "../src/app.ts";
 import { type Course, Courses } from "../src/Course.ts";
 import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
 import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
+import { LeagueStore } from "../src/LeagueStore.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
@@ -146,7 +148,7 @@ export const countryName = (code: string): string => {
   return country.name;
 };
 
-const makeClient = HttpApiTest.groups(Api, ["sessions", "progress", "courses"]);
+const makeClient = HttpApiTest.groups(Api, ["sessions", "progress", "courses", "leagues"]);
 export type Client = Effect.Success<typeof makeClient>;
 
 /**
@@ -185,6 +187,14 @@ const CurrentAccountFake = Layer.effect(
   }),
 );
 
+/** The fake Account names: every Account goes by its ID, e.g. "ada". */
+const AccountNamesFake = Layer.succeed(
+  AccountNames,
+  AccountNames.of({
+    namesOf: (accountIds) => Effect.succeed(new Map(accountIds.map((id) => [id, id] as const))),
+  }),
+);
+
 /** From now on, every request of the scenario is signed in to this Account (Better Auth's user ID). */
 export const signInAs = Effect.fn("signInAs")(function* (accountId: string) {
   yield* Ref.set(yield* SignedIn, Option.some(accountId));
@@ -214,15 +224,24 @@ export const runScenario = <A, E>(
 ): Promise<A> =>
   Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
     Effect.provide(
-      Layer.mergeAll(SessionsLive, ProgressLive, CoursesLive, HttpServer.layerServices).pipe(
+      Layer.mergeAll(
+        SessionsLive,
+        ProgressLive,
+        CoursesLive,
+        LeaguesLive,
+        HttpServer.layerServices,
+      ).pipe(
         Layer.provide(CurrentLearner.layer),
-        Layer.provide(Layer.merge(CurrentAccountFake, AccountStore.layerMemory)),
+        Layer.provide(
+          Layer.mergeAll(CurrentAccountFake, AccountStore.layerMemory, AccountNamesFake),
+        ),
         Layer.provideMerge(
           Layer.mergeAll(
             Courses.layer(scenario.courses ?? [fixtureCatalogueCourse]),
             ProgressStore.layerMemory(scenario.mastery ?? {}),
             SessionStore.layerMemory,
             XpStore.layerMemory,
+            LeagueStore.layerMemory,
             SignedIn.layer,
           ),
         ),

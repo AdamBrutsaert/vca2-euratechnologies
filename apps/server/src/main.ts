@@ -3,7 +3,7 @@ import { Config, Effect, Layer, Option, Redacted } from "effect";
 import { HttpRouter } from "effect/http";
 import { createServer } from "node:http";
 import { ApiLive } from "./app.ts";
-import { Auth, AuthRoutes, CurrentAccountLive } from "./auth.ts";
+import { AccountNamesLive, Auth, AuthRoutes, CurrentAccountLive } from "./auth.ts";
 import { Courses } from "./Course.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
 import { databaseUrl, StoresLive } from "./database.ts";
@@ -34,7 +34,7 @@ const AuthLive = Layer.unwrap(
 
 HttpRouter.serve(Layer.merge(ApiLive, AuthRoutes)).pipe(
   Layer.provide(CurrentLearner.layer),
-  Layer.provide([Courses.layerLive, StoresLive, CurrentAccountLive]),
+  Layer.provide([Courses.layerLive, StoresLive, CurrentAccountLive, AccountNamesLive]),
   Layer.provide(AuthLive),
   Layer.provide(NodeHttpServer.layer(createServer, { port })),
   Layer.launch,
