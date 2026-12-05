@@ -40,34 +40,35 @@ test("new Concepts are introduced in Course order, across Lessons, skipping thos
   expect(introducedIn(turns)).toEqual(["DE", "ES", "IT"]);
 });
 
-test("reaching Mastery 5 makes a Concept Mastered, and the feedback says so", async () => {
+test("reaching Mastery 5 makes a Concept Mastered, the feedback says so, and Mastery stops there", async () => {
   const feedbacks = await runScenario(
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
-        const first = yield* answerExercise(client, started.sessionId, started.exercise, true);
-        if (first.next._tag !== "NextExercise") throw new Error("Expected a second Exercise");
-        const second = yield* answerExercise(client, started.sessionId, first.next.exercise, true);
-        return [first.feedback, second.feedback];
+        const feedbacks = [];
+        let exercise = started.exercise;
+        for (;;) {
+          const answered = yield* answerExercise(client, started.sessionId, exercise, true);
+          feedbacks.push(answered.feedback);
+          if (answered.next._tag === "Finished") return feedbacks;
+          exercise = answered.next.exercise;
+        }
       }),
     {
-      // Two Exercises about France alone, which is at Mastery 3.
-      tuning: { sessionLength: 2, newConceptsPerSession: 0 },
+      // Three Exercises about France alone, which is at Mastery 3.
+      tuning: { sessionLength: 3, newConceptsPerSession: 0 },
       mastery: { learner: inProgress(["FR"], 3) },
     },
   );
 
+  const change = (previous: number, mastery: number, became: string | null) => [
+    { conceptId: "FR/flag", name: "France (drapeau)", previous, mastery, became },
+  ];
   expect(feedbacks.map(({ masteryChanges }) => masteryChanges)).toEqual([
-    [{ conceptId: "FR/flag", name: "France (drapeau)", previous: 3, mastery: 4, became: null }],
-    [
-      {
-        conceptId: "FR/flag",
-        name: "France (drapeau)",
-        previous: 4,
-        mastery: 5,
-        became: "Mastered",
-      },
-    ],
+    change(3, 4, null),
+    change(4, 5, "Mastered"),
+    // Capped at the threshold, so one wrong Review always drops it back to In progress.
+    change(5, 5, null),
   ]);
 });
 

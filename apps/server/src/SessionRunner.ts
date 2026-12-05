@@ -72,7 +72,7 @@ export class SessionRunner extends Context.Service<
         );
       };
 
-      /** Saves the answer's effect on the Concept's Mastery: +1 if correct, −1 if wrong, never below 0. */
+      /** Saves the answer's effect on the Concept's Mastery: +1 if correct, −1 if wrong, between 0 and the mastery threshold. */
       const applyToMastery = Effect.fn("SessionRunner.applyToMastery")(function* (
         learnerId: string,
         conceptId: string,
@@ -81,7 +81,11 @@ export class SessionRunner extends Context.Service<
         const { masteryThreshold } = yield* Tuning;
         const rows = yield* store.read(learnerId);
         const previous = rows.find((row) => row.conceptId === conceptId)?.mastery ?? 0;
-        const mastery = Math.max(0, previous + (verdict === "wrong" ? -1 : 1));
+        // Capped at the threshold, so one wrong answer always drops a Mastered Concept back.
+        const mastery = Math.min(
+          masteryThreshold,
+          Math.max(0, previous + (verdict === "wrong" ? -1 : 1)),
+        );
         yield* store.upsert(learnerId, [{ conceptId, mastery }]);
         const statusOf = (value: number): ConceptStatus =>
           value >= masteryThreshold ? "Mastered" : "InProgress";
