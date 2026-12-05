@@ -329,6 +329,18 @@ const summaryCues = (summary: typeof SessionSummary.Type): Array<LoloCue> => {
   ];
 };
 
+/**
+ * The Tips the end of a Session brings, in the order they show, before Lolo's
+ * celebration popups: XP on the first summary, the Streak the first time it
+ * goes up, Achievements when the first is unlocked.
+ */
+const summaryTips = (summary: typeof SessionSummary.Type): Array<TipId> => [
+  "xp",
+  // Meeting the Daily goal is what makes the Streak go up.
+  ...(summary.dailyGoalJustMet ? (["streak"] as const) : []),
+  ...(summary.achievementsUnlocked.length > 0 ? (["achievements"] as const) : []),
+];
+
 const ScreenTitle = Html.ref("App.screenTitle", "h1");
 const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 
@@ -491,6 +503,7 @@ export const AppNoDeps = Html.component({
         streakWentUp: () => summary.dailyGoalJustMet,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
+        tips: (tips) => requestTips(tips, summaryTips(summary)),
       }).run(
         focusTitle,
         ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
@@ -505,10 +518,12 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       );
     },
+    // Back on the Course's page after a Session: the Daily goal it counts towards.
     ClickedBackHome: ($) =>
       $.evolve({
         screen: () => "home" as const,
-        tips: weakSpotsTip("home", $.model.courseProgress),
+        tips: (tips) =>
+          weakSpotsTip("home", $.model.courseProgress)(requestTips(tips, ["daily-goal"])),
       }).run(focusTitle),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
     ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
@@ -699,7 +714,7 @@ export const AppNoDeps = Html.component({
             model.courseProgress._tag === "Loaded" &&
               DailyGoalView(h, model.courseProgress.progress.dailyGoal, {
                 streakWentUp: model.streakWentUp,
-              }),
+              }).attrs(tipAnchor("daily-goal")),
             model.courseProgress._tag === "Loaded" &&
               XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
