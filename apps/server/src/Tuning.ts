@@ -35,6 +35,8 @@ export interface TuningShape {
   readonly weakSpotsRecencyWeight: number;
   /** In a Weak spots Session, how long a wrong answer keeps weighing, fading out over that time. */
   readonly weakSpotsRecencyWindow: Duration.Duration;
+  /** Sessions a Learner must finish in one local day to meet their Daily goal. */
+  readonly dailyGoal: number;
 }
 
 export const defaultTuning: TuningShape = {
@@ -51,6 +53,7 @@ export const defaultTuning: TuningShape = {
   typoMinLength: 5,
   weakSpotsRecencyWeight: 3,
   weakSpotsRecencyWindow: Duration.days(7),
+  dailyGoal: 2,
 };
 
 /** Defaults to {@link defaultTuning}; provide another value to override it. */

@@ -29,7 +29,7 @@ const mastered = (conceptId: string) => ({ conceptId, mastery: 5 });
 test("a Weak spots Session asks only about In progress Concepts, with no Introductions and no Reviews", async () => {
   const weak = ["FR/flag", "DE/flag", "BE/flag", "CH/flag", "ES/flag"];
   const turns = await runScenario(
-    (client) => playSession(client, "learner", undefined, "WeakSpots"),
+    (client) => playSession(client, "learner", undefined, { kind: "WeakSpots" }),
     {
       // Match pairs on whenever possible, to check it pairs no Mastered Concept in.
       tuning: { matchPairsShare: 1 },
@@ -84,7 +84,7 @@ test("a mistake older than the recency window weighs nothing", async () => {
 test("with few In progress Concepts the Session is shorter, and none goes past the per-Concept cap", async () => {
   // Default tuning: 10 Exercises a Session, at most 4 per Concept.
   const turns = await runScenario(
-    (client) => playSession(client, "learner", undefined, "WeakSpots"),
+    (client) => playSession(client, "learner", undefined, { kind: "WeakSpots" }),
     { mastery: { learner: [inProgress("FR/flag"), inProgress("DE/capital", 3)] } },
   );
 

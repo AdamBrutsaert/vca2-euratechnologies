@@ -84,6 +84,33 @@ const behavesLikeAProgressStore = (layer: Layer.Layer<ProgressStore, unknown>) =
     ];
     expect(snapshots).toEqual([row(0, 0), row(1, 0), row(2, 2)]);
   });
+
+  test("finished Sessions are counted per Learner and local date, oldest date first", async () => {
+    const learner = crypto.randomUUID();
+    const other = crypto.randomUUID();
+    const { counts, mine, theirs } = await run(
+      Effect.gen(function* () {
+        const store = yield* ProgressStore;
+        const counts = [
+          yield* store.finishSession(learner, "2026-01-15"),
+          yield* store.finishSession(learner, "2026-01-14"),
+          yield* store.finishSession(learner, "2026-01-15"),
+          yield* store.finishSession(other, "2026-01-15"),
+        ];
+        return {
+          counts,
+          mine: yield* store.finishedSessions(learner),
+          theirs: yield* store.finishedSessions(other),
+        };
+      }),
+    );
+    expect(counts).toEqual([1, 1, 2, 1]);
+    expect(mine).toEqual([
+      { date: "2026-01-14", count: 1 },
+      { date: "2026-01-15", count: 2 },
+    ]);
+    expect(theirs).toEqual([{ date: "2026-01-15", count: 1 }]);
+  });
 };
 
 describe("in-memory Progress store", () => {
