@@ -1,6 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import type { Face } from "@vca2/contracts";
 import { flagUrl } from "@vca2/course/flags";
+import type { MapId } from "@vca2/course/map";
 import { DiagramView } from "./DiagramView.ts";
 import { MapView } from "./MapView.ts";
 import { PeriodicTableView } from "./PeriodicTableView.ts";
@@ -20,7 +21,7 @@ export const FaceView = <M>(h: Html.H<M>, face: Face, options: { readonly alt: s
         decoding: "async",
       });
     case "Map":
-      return MapView(h, face.countryCode, options);
+      return MapView(h, face.map as MapId, face.place, options);
     case "Text":
       return h.span.class("face-text").children(face.text);
     case "PeriodicTable":

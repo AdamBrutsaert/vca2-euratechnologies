@@ -1,19 +1,21 @@
 import { Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { worldMap, worldMapUrl } from "@vca2/course/map";
+import { type MapId, maps, type PlaceMap } from "@vca2/course/map";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Icon } from "../components/Icon.ts";
 
 /**
- * The pick on a map Game: a world map the Learner pans and zooms, by touch,
- * mouse, buttons or keyboard, to pick a country and confirm it. Once the
- * feedback is in, the map shows the correct country, and the Learner's pick when it was wrong.
+ * The pick on a map Game: a map the Learner pans and zooms, by touch, mouse,
+ * buttons or keyboard, to pick a Place and confirm it. Once the feedback is
+ * in, the map shows the correct Place, and the Learner's pick when it was wrong.
  */
 
 export const PickOnMapProps = Schema.Struct({
+  /** The ID of the map to pick on, such as `"world"`. */
+  map: Schema.String,
   /** Whether a pick can no longer be confirmed, e.g. while it is sent. */
   locked: Schema.Boolean,
-  /** Once the feedback is in: the country asked for, and the one picked. */
+  /** Once the feedback is in: the Place asked for, and the one picked. */
   result: Schema.NullOr(Schema.Struct({ solution: Schema.String, picked: Schema.String })),
 });
 type PickOnMapProps = typeof PickOnMapProps.Type;
@@ -22,7 +24,7 @@ const View = Schema.Struct({
   /** The centre of the view, in map units. */
   cx: Schema.Number,
   cy: Schema.Number,
-  /** 1 shows the whole width of the world. */
+  /** 1 shows the whole width of the map. */
   zoom: Schema.Number,
 });
 type View = typeof View.Type;
@@ -33,7 +35,7 @@ export const PickOnMapModel = Schema.Struct({
   size: Schema.Struct({ width: Schema.Number, height: Schema.Number }),
   measured: Schema.Boolean,
   selected: Schema.NullOr(Schema.String),
-  /** The Learner confirmed with no country picked yet. */
+  /** The Learner confirmed with no Place picked yet. */
   confirmedEmpty: Schema.Boolean,
 });
 type PickOnMapModel = typeof PickOnMapModel.Type;
@@ -42,7 +44,7 @@ export const PickOnMapMessage = UiSchema.TaggedEnum({
   ResizedMap: { width: Schema.Number, height: Schema.Number },
   DraggedMap: { dx: Schema.Number, dy: Schema.Number },
   ZoomedMap: { factor: Schema.Number, x: Schema.Number, y: Schema.Number },
-  TappedMap: { countryCode: Schema.NullOr(Schema.String) },
+  TappedMap: { place: Schema.NullOr(Schema.String) },
   ClickedPan: { dx: Schema.Number, dy: Schema.Number },
   ClickedZoom: { factor: Schema.Number },
   PressedMapKey: { key: Schema.String },
@@ -51,62 +53,65 @@ export const PickOnMapMessage = UiSchema.TaggedEnum({
 type PickOnMapMessage = typeof PickOnMapMessage.Type;
 
 export const PickOnMapEvents = UiSchema.TaggedEnum({
-  /** The Learner confirmed the country they picked: its ISO code. */
-  Picked: { countryCode: Schema.String },
+  /** The Learner confirmed the Place they picked: its code. */
+  Picked: { place: Schema.String },
 });
 
 // ---------------------------------------------------------------------------
 // Geometry, in map units
 // ---------------------------------------------------------------------------
 
-const countries = worldMap.countries as Readonly<
-  Record<string, { readonly box: readonly [number, number, number, number]; readonly area: number }>
->;
-const codes = Object.keys(countries);
+const mapOf = (props: PickOnMapProps): PlaceMap => maps[props.map as MapId];
+const codesOf = (map: PlaceMap) => Object.keys(map.places);
 
-const maxZoom = 40;
-/** Below this zoom, the world is too crowded for markers around tiny countries. */
-const markerZoom = 3;
-/** A country narrower than this on screen gets a marker, so it can be seen and tapped. */
+/** How far in the Learner can zoom: further on the world than on a country. */
+const maxZoomOf = (map: PlaceMap) => (map.shownWhole ? 16 : 40);
+/**
+ * Below this zoom, the world is too crowded for markers around tiny
+ * countries. A country map has few tiny places, marked from the start.
+ */
+const markerZoomOf = (map: PlaceMap) => (map.shownWhole ? 1 : 3);
+/** A Place narrower than this on screen gets a marker, so it can be seen and tapped. */
 const markerBelowPx = 6;
 /** Markers are 24px across, the smallest target WCAG 2.5.8 allows. */
 const markerRadiusPx = 12;
 
-const centre = (code: string): readonly [number, number] => {
-  const [x0, y0, x1, y1] = countries[code]!.box;
+const centre = (map: PlaceMap, code: string): readonly [number, number] => {
+  const [x0, y0, x1, y1] = map.places[code]!.box;
   return [(x0 + x1) / 2, (y0 + y1) / 2];
 };
 
 /** The view's width and height in map units. */
-const extent = ({ view, size }: PickOnMapModel) => {
-  const width = worldMap.width / view.zoom;
+const extent = (map: PlaceMap, { view, size }: PickOnMapModel) => {
+  const width = map.width / view.zoom;
   return { width, height: (width * size.height) / Math.max(1, size.width) };
 };
 
-const pxPerUnit = (model: PickOnMapModel) => model.size.width / extent(model).width;
+const pxPerUnit = (map: PlaceMap, model: PickOnMapModel) =>
+  model.size.width / extent(map, model).width;
 
 /** Keeps the zoom in range and the view over the map. */
-const clamp = (model: PickOnMapModel): PickOnMapModel => {
-  const zoom = Math.min(maxZoom, Math.max(1, model.view.zoom));
+const clamp = (map: PlaceMap, model: PickOnMapModel): PickOnMapModel => {
+  const zoom = Math.min(maxZoomOf(map), Math.max(1, model.view.zoom));
   const clamped = { ...model, view: { ...model.view, zoom } };
-  const { width, height } = extent(clamped);
+  const { width, height } = extent(map, clamped);
   const within = (value: number, span: number, total: number) =>
     span >= total ? total / 2 : Math.min(total - span / 2, Math.max(span / 2, value));
   return {
     ...clamped,
     view: {
       zoom,
-      cx: within(model.view.cx, width, worldMap.width),
-      cy: within(model.view.cy, height, worldMap.height),
+      cx: within(model.view.cx, width, map.width),
+      cy: within(model.view.cy, height, map.height),
     },
   };
 };
 
 /** Zooms by `factor`, keeping the point (x, y) where it is on screen. */
-const zoomAt = (model: PickOnMapModel, factor: number, x: number, y: number) => {
-  const zoom = Math.min(maxZoom, Math.max(1, model.view.zoom * factor));
+const zoomAt = (map: PlaceMap, model: PickOnMapModel, factor: number, x: number, y: number) => {
+  const zoom = Math.min(maxZoomOf(map), Math.max(1, model.view.zoom * factor));
   const actual = zoom / model.view.zoom;
-  return clamp({
+  return clamp(map, {
     ...model,
     view: {
       zoom,
@@ -116,33 +121,37 @@ const zoomAt = (model: PickOnMapModel, factor: number, x: number, y: number) => 
   });
 };
 
-/** A view that shows the given countries with room around them. */
-const fit = (model: PickOnMapModel, shown: ReadonlyArray<string>): PickOnMapModel => {
-  const boxes = shown.map((code) => countries[code]?.box).filter((box) => box !== undefined);
+/** A view that shows the given Places with room around them. */
+const fit = (
+  map: PlaceMap,
+  model: PickOnMapModel,
+  shown: ReadonlyArray<string>,
+): PickOnMapModel => {
+  const boxes = shown.map((code) => map.places[code]?.box).filter((box) => box !== undefined);
   if (boxes.length === 0) return model;
   const x0 = Math.min(...boxes.map((box) => box[0]));
   const y0 = Math.min(...boxes.map((box) => box[1]));
   const x1 = Math.max(...boxes.map((box) => box[2]));
   const y1 = Math.max(...boxes.map((box) => box[3]));
   const aspect = model.size.height / Math.max(1, model.size.width);
-  const width = Math.max(200, (x1 - x0) * 1.6, ((y1 - y0) * 1.6) / aspect);
-  return clamp({
+  const width = Math.max(map.width / 10, (x1 - x0) * 1.6, ((y1 - y0) * 1.6) / aspect);
+  return clamp(map, {
     ...model,
-    view: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: worldMap.width / width },
+    view: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: map.width / width },
   });
 };
 
-/** Pans the view, if needed, so the country's centre is well inside it. */
-const reveal = (model: PickOnMapModel, code: string): PickOnMapModel => {
-  const [x, y] = centre(code);
-  const { width, height } = extent(model);
+/** Pans the view, if needed, so the Place's centre is well inside it. */
+const reveal = (map: PlaceMap, model: PickOnMapModel, code: string): PickOnMapModel => {
+  const [x, y] = centre(map, code);
+  const { width, height } = extent(map, model);
   const shift = (value: number, at: number, span: number) => {
     const margin = span * 0.3;
     if (value < at - span / 2 + margin) return value + span / 2 - margin;
     if (value > at + span / 2 - margin) return value - span / 2 + margin;
     return at;
   };
-  return clamp({
+  return clamp(map, {
     ...model,
     view: {
       ...model.view,
@@ -152,14 +161,14 @@ const reveal = (model: PickOnMapModel, code: string): PickOnMapModel => {
   });
 };
 
-/** The nearest country in the direction (dx, dy) from `from`, for arrow keys. */
-const neighbour = (from: string, dx: number, dy: number): string | undefined => {
-  const [fx, fy] = centre(from);
+/** The nearest Place in the direction (dx, dy) from `from`, for arrow keys. */
+const neighbour = (map: PlaceMap, from: string, dx: number, dy: number): string | undefined => {
+  const [fx, fy] = centre(map, from);
   let best: string | undefined;
   let bestScore = Infinity;
-  for (const code of codes) {
+  for (const code of codesOf(map)) {
     if (code === from) continue;
-    const [x, y] = centre(code);
+    const [x, y] = centre(map, code);
     const along = (x - fx) * dx + (y - fy) * dy;
     const across = Math.abs((x - fx) * dy - (y - fy) * dx);
     if (along <= 0 || across > along * 2) continue;
@@ -172,12 +181,13 @@ const neighbour = (from: string, dx: number, dy: number): string | undefined => 
   return best;
 };
 
-/** The country nearest the middle of the view, where arrow keys start. */
-const nearestToCentre = ({ view }: PickOnMapModel): string => {
+/** The Place nearest the middle of the view, where arrow keys start. */
+const nearestToCentre = (map: PlaceMap, { view }: PickOnMapModel): string => {
+  const codes = codesOf(map);
   let best = codes[0]!;
   let bestDistance = Infinity;
   for (const code of codes) {
-    const [x, y] = centre(code);
+    const [x, y] = centre(map, code);
     const distance = Math.hypot(x - view.cx, y - view.cy);
     if (distance < bestDistance) {
       bestDistance = distance;
@@ -202,7 +212,7 @@ type Gesture =
   | { readonly _tag: "Resized"; readonly width: number; readonly height: number }
   | { readonly _tag: "Dragged"; readonly dx: number; readonly dy: number }
   | { readonly _tag: "Zoomed"; readonly factor: number; readonly x: number; readonly y: number }
-  | { readonly _tag: "Tapped"; readonly countryCode: string | null };
+  | { readonly _tag: "Tapped"; readonly place: string | null };
 
 /** A pointer that moves further than this, in CSS pixels, drags rather than taps. */
 const tapSlop = 8;
@@ -278,8 +288,8 @@ const TrackMapGestures = Mount.makeStream("TrackMapGestures", {}, (node: SVGSVGE
           if (pointers.size > 0 || dragging || start?.id !== event.pointerId) return;
           start = null;
           const hit = document.elementFromPoint(event.clientX, event.clientY);
-          const country = hit?.closest("[data-code]")?.getAttribute("data-code") ?? null;
-          send({ _tag: "Tapped", countryCode: country });
+          const place = hit?.closest("[data-code]")?.getAttribute("data-code") ?? null;
+          send({ _tag: "Tapped", place });
         };
         const cancel = (event: PointerEvent) => {
           pointers.delete(event.pointerId);
@@ -332,7 +342,7 @@ const toMessage = (gesture: Gesture): PickOnMapMessage => {
     case "Zoomed":
       return PickOnMapMessage.ZoomedMap({ factor: gesture.factor, x: gesture.x, y: gesture.y });
     case "Tapped":
-      return PickOnMapMessage.TappedMap({ countryCode: gesture.countryCode });
+      return PickOnMapMessage.TappedMap({ place: gesture.place });
   }
 };
 
@@ -347,16 +357,17 @@ const round = (value: number) => String(Math.round(value * 100) / 100);
 const canPick = (props: PickOnMapProps) => !props.locked && props.result === null;
 
 const initialModel = (props: PickOnMapProps): PickOnMapModel => {
+  const map = mapOf(props);
   const model: PickOnMapModel = {
-    view: { cx: worldMap.width / 2, cy: worldMap.height / 2, zoom: 1 },
+    view: { cx: map.width / 2, cy: map.height / 2, zoom: 1 },
     size: { width: 400, height: 300 },
     measured: false,
     selected: null,
     confirmedEmpty: false,
   };
   return props.result === null
-    ? clamp(model)
-    : fit(model, [props.result.solution, props.result.picked]);
+    ? clamp(map, model)
+    : fit(map, model, [props.result.solution, props.result.picked]);
 };
 
 export const PickOnMap = Html.component({
@@ -369,66 +380,72 @@ export const PickOnMap = Html.component({
   init: ($) => initialModel($.props),
   update: {
     ResizedMap: ($, size) => {
-      const resized = clamp({ ...$.model, size, measured: true });
+      const map = mapOf($.props);
+      const resized = clamp(map, { ...$.model, size, measured: true });
       const { result } = $.props;
       // Once the real shape is known, the feedback view is fitted again to it.
       return !$.model.measured && result !== null
-        ? fit(resized, [result.solution, result.picked])
+        ? fit(map, resized, [result.solution, result.picked])
         : resized;
     },
     DraggedMap: ($, { dx, dy }) =>
-      clamp({
+      clamp(mapOf($.props), {
         ...$.model,
         view: { ...$.model.view, cx: $.model.view.cx + dx, cy: $.model.view.cy + dy },
       }),
-    ZoomedMap: ($, { factor, x, y }) => zoomAt($.model, factor, x, y),
-    TappedMap: ($, { countryCode }) =>
-      countryCode === null || !canPick($.props)
+    ZoomedMap: ($, { factor, x, y }) => zoomAt(mapOf($.props), $.model, factor, x, y),
+    TappedMap: ($, { place }) =>
+      place === null || !canPick($.props)
         ? $.model
-        : { ...$.model, selected: countryCode, confirmedEmpty: false },
+        : { ...$.model, selected: place, confirmedEmpty: false },
     ClickedPan: ($, { dx, dy }) => {
-      const { width, height } = extent($.model);
+      const map = mapOf($.props);
+      const { width, height } = extent(map, $.model);
       const view = $.model.view;
-      return clamp({
+      return clamp(map, {
         ...$.model,
         view: { ...view, cx: view.cx + (dx * width) / 3, cy: view.cy + (dy * height) / 3 },
       });
     },
-    ClickedZoom: ($, { factor }) => zoomAt($.model, factor, $.model.view.cx, $.model.view.cy),
+    ClickedZoom: ($, { factor }) =>
+      zoomAt(mapOf($.props), $.model, factor, $.model.view.cx, $.model.view.cy),
     PressedMapKey: ($, { key }) => {
+      const map = mapOf($.props);
       const model = $.model;
       const arrow = arrows[key];
       if (arrow !== undefined && canPick($.props)) {
         const next =
           model.selected === null
-            ? nearestToCentre(model)
-            : (neighbour(model.selected, ...arrow) ?? model.selected);
-        return reveal({ ...model, selected: next, confirmedEmpty: false }, next);
+            ? nearestToCentre(map, model)
+            : (neighbour(map, model.selected, ...arrow) ?? model.selected);
+        return reveal(map, { ...model, selected: next, confirmedEmpty: false }, next);
       }
       if (key === "+" || key === "=" || key === "-") {
         const factor = key === "-" ? 0.5 : 2;
         const [x, y] =
-          model.selected === null ? [model.view.cx, model.view.cy] : centre(model.selected);
-        return zoomAt(model, factor, x, y);
+          model.selected === null ? [model.view.cx, model.view.cy] : centre(map, model.selected);
+        return zoomAt(map, model, factor, x, y);
       }
       if ((key !== "Enter" && key !== " ") || !canPick($.props)) return model;
       return model.selected === null
         ? { ...model, confirmedEmpty: true }
-        : $.emit(PickOnMapEvents.Picked({ countryCode: model.selected }));
+        : $.emit(PickOnMapEvents.Picked({ place: model.selected }));
     },
     ClickedConfirm: ($) => {
       const model = $.model;
       if (!canPick($.props)) return model;
       return model.selected === null
         ? { ...model, confirmedEmpty: true }
-        : $.emit(PickOnMapEvents.Picked({ countryCode: model.selected }));
+        : $.emit(PickOnMapEvents.Picked({ place: model.selected }));
     },
   },
   view: (h, model) => {
     const props = h.props;
     const { result } = props;
-    const { width, height } = extent(model);
-    const scale = pxPerUnit(model);
+    const map = mapOf(props);
+    const codes = codesOf(map);
+    const { width, height } = extent(map, model);
+    const scale = pxPerUnit(map, model);
     const x0 = model.view.cx - width / 2;
     const y0 = model.view.cy - height / 2;
     const stateOf = (code: string) =>
@@ -441,28 +458,52 @@ export const PickOnMap = Html.component({
         : code === model.selected
           ? "selected"
           : undefined;
-    const tiny = (code: string) => Math.sqrt(countries[code]!.area) * scale < markerBelowPx;
+    const kindOf = (code: string) => map.places[code]!.kind;
+    const tiny = (code: string) =>
+      kindOf(code) !== "river" && Math.sqrt(map.places[code]!.area) * scale < markerBelowPx;
     const inView = (code: string) => {
-      const [x, y] = centre(code);
+      const [x, y] = centre(map, code);
       return x > x0 && x < x0 + width && y > y0 && y < y0 + height;
     };
     const marked = codes.filter(
       (code) =>
         tiny(code) &&
         inView(code) &&
-        (stateOf(code) !== undefined || (model.view.zoom >= markerZoom && result === null)),
+        (stateOf(code) !== undefined || (model.view.zoom >= markerZoomOf(map) && result === null)),
     );
-    // Drawn last, so their outline isn't hidden under their neighbours'.
-    const stated = codes.filter((code) => stateOf(code) !== undefined);
-    const country = (code: string) =>
+    const place = (code: string) =>
       h.use
         .key(code)
         .class("map-country")
         .attrs({
-          href: `${worldMapUrl}#${code}`,
+          href: `${map.url}#${code}`,
           "data-code": code,
           "data-state": stateOf(code),
+          "data-kind": kindOf(code),
+          // A river is a line: about 3px wide, 4px once picked, whatever the zoom.
+          ...(kindOf(code) === "river"
+            ? { "stroke-width": round((stateOf(code) === undefined ? 3 : 4) / scale) }
+            : {}),
         });
+    // A wide, invisible line along each river, so it can be tapped.
+    const riverHit = (code: string) =>
+      h.use
+        .key(`hit-${code}`)
+        .class("map-hit")
+        .attrs({
+          href: `${map.url}#${code}`,
+          "data-code": code,
+          "stroke-width": round(24 / scale),
+        });
+    // Seas lie under the land; the rest on it, Places with a state last so
+    // their outline isn't hidden under their neighbours'.
+    const seas = codes.filter((code) => kindOf(code) === "sea");
+    const onLand = codes.filter((code) => kindOf(code) !== "sea" && kindOf(code) !== "river");
+    const rivers = codes.filter((code) => kindOf(code) === "river");
+    const plain = (codes: ReadonlyArray<string>) =>
+      codes.filter((code) => stateOf(code) === undefined);
+    const stated = (codes: ReadonlyArray<string>) =>
+      codes.filter((code) => stateOf(code) !== undefined);
 
     return h.div.class("map-picker").children(
       h.svg
@@ -472,7 +513,7 @@ export const PickOnMap = Html.component({
           preserveAspectRatio: "xMidYMid meet",
           tabindex: "0",
           role: "application",
-          "aria-label": "Carte du monde",
+          "aria-label": map.title,
           "aria-describedby": hintId,
         })
         .onMount(TrackMapGestures().pipe(Mount.map(toMessage)))
@@ -486,11 +527,17 @@ export const PickOnMap = Html.component({
         )
         .children(
           h.g.attrs({ "aria-hidden": "true", "stroke-width": round(0.75 / scale) }).children(
-            h.use.class("map-land").attrs({ href: `${worldMapUrl}#other` }),
-            ...codes.filter((code) => stateOf(code) === undefined).map(country),
-            ...stated.map(country),
+            ...plain(seas).map(place),
+            ...stated(seas).map(place),
+            h.use.class("map-land").attrs({ href: `${map.url}#land` }),
+            h.use.class("map-frame").attrs({ href: `${map.url}#frames` }),
+            ...plain(onLand).map(place),
+            ...stated(onLand).map(place),
+            ...rivers.map(riverHit),
+            ...plain(rivers).map(place),
+            ...stated(rivers).map(place),
             ...marked.map((code) => {
-              const [cx, cy] = centre(code);
+              const [cx, cy] = centre(map, code);
               return h.circle
                 .key(`marker-${code}`)
                 .class("map-pick-marker")
@@ -527,7 +574,7 @@ export const PickOnMap = Html.component({
             h.button
               .class("icon-button map-button")
               .attrs({ type: "button", "aria-label": "Zoomer" })
-              .attr("aria-disabled", model.view.zoom >= maxZoom ? "true" : undefined)
+              .attr("aria-disabled", model.view.zoom >= maxZoomOf(map) ? "true" : undefined)
               .on("click", PickOnMapMessage.ClickedZoom({ factor: 2 }))
               .children(Icon(h, "plus")),
           ),
@@ -537,7 +584,7 @@ export const PickOnMap = Html.component({
             .class("map-hint")
             .attr("id", hintId)
             .children(
-              "Touche un pays pour le choisir, puis valide. Zoome pour les petits pays. ",
+              "Touche un lieu pour le choisir, puis valide. Zoome pour les plus petits. ",
               h.span
                 .class("map-hint-keys")
                 .children(
@@ -563,7 +610,7 @@ export const PickOnMap = Html.component({
           h.p
             .class("map-confirm-note")
             .attr("role", "status")
-            .children(model.confirmedEmpty && "Choisis d’abord un pays sur la carte."),
+            .children(model.confirmedEmpty && "Choisis d’abord un lieu sur la carte."),
         ),
     );
   },

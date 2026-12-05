@@ -58,6 +58,25 @@ export interface LiveSession {
 }
 
 /**
+ * A stored Session in today's shape. Sessions saved before the Atlas Courses
+ * have their maps as `{ countryCode }`, always on the world map: they read as
+ * `{ map: "world", place }`, so they can be finished across the deploy.
+ */
+const upgradedSession = (stored: string): LiveSession =>
+  JSON.parse(stored, (_key, value: unknown) => {
+    if (typeof value !== "object" || value === null || !("_tag" in value)) return value;
+    const { _tag } = value;
+    if ((_tag === "Map" || _tag === "PickOnMap") && "countryCode" in value) {
+      const { countryCode, ...rest } = value;
+      return { ...rest, ...(_tag === "Map" && { map: "world" }), place: countryCode };
+    }
+    if (_tag === "PickOnMap" && "instruction" in value && !("map" in value)) {
+      return { ...value, map: "world" };
+    }
+    return value;
+  }) as LiveSession;
+
+/**
  * One step of a Session: what it returns, and the Session's next state, or
  * `undefined` once the Session is over.
  */
@@ -137,7 +156,7 @@ export class SessionStore extends Context.Service<
                 `;
                 const row = rows[0];
                 if (row === undefined) return yield* new SessionNotFound({ sessionId });
-                const [result, next] = yield* step(JSON.parse(row.state) as LiveSession);
+                const [result, next] = yield* step(upgradedSession(row.state));
                 yield* next === undefined
                   ? sql`DELETE FROM live_session WHERE session_id = ${sessionId}`
                   : sql`

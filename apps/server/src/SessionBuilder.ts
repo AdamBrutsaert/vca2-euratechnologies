@@ -391,11 +391,16 @@ const planPickOnMap = (
 ): PlannedExercise => ({
   exercise: {
     ...exercise,
-    game: { _tag: "PickOnMap", instruction: template.instruction, prompt: template.prompt },
+    game: {
+      _tag: "PickOnMap",
+      instruction: template.instruction,
+      prompt: template.prompt,
+      map: template.answer.map,
+    },
   },
   conceptId,
   correctAnswer: template.answer,
-  solution: { _tag: "PickOnMap", countryCode: template.answer.countryCode },
+  solution: { _tag: "PickOnMap", place: template.answer.place },
 });
 
 const overlapping = (a: Years, b: Years) => a.from <= b.to && b.from <= a.to;

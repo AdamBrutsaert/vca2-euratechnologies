@@ -2,6 +2,7 @@ import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/c
 import { countriesOfTheWorld } from "@vca2/course";
 import { geographySubject, type Subject } from "@vca2/course/look";
 import { Context, Effect, Layer } from "effect";
+import { atlasInCatalogue } from "./atlas.ts";
 import { elementsInCatalogue } from "./elements.ts";
 import { countriesOfTheWorldCourse } from "./countriesOfTheWorld.ts";
 import { historyInCatalogue } from "./history.ts";
@@ -205,6 +206,7 @@ export class Courses extends Context.Service<
   /** The app's real Courses. */
   static readonly layerLive = Courses.layer([
     countriesOfTheWorldInCatalogue,
+    ...atlasInCatalogue,
     elementsInCatalogue,
     solarSystemInCatalogue,
     humanBodyInCatalogue,

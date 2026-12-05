@@ -103,7 +103,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   ClickedContinueIntroduction: {},
   PickedOption: { optionId: Schema.String },
   SubmittedTypedAnswer: { text: Schema.String },
-  PickedCountry: { countryCode: Schema.String },
+  PickedPlace: { place: Schema.String },
   PlacedOnTimeline: { position: Schema.Int },
   PickedCell: { number: Schema.Int },
   PickedPart: { part: Schema.String },
@@ -327,14 +327,14 @@ export const SessionNoDeps = Html.component({
         }),
       );
     },
-    PickedCountry: ($, { countryCode }) => {
+    PickedPlace: ($, { place }) => {
       const model = $.model;
       if (model._tag !== "Playing" || !canPick(model)) return $.model;
-      return $.set({ ...model, picked: countryCode, failedToSubmit: false }).run(
+      return $.set({ ...model, picked: place, failedToSubmit: false }).run(
         SubmitAnswer.make({
           sessionId: model.sessionId,
           exerciseId: model.exercise.id,
-          answer: { _tag: "PickOnMap", countryCode },
+          answer: { _tag: "PickOnMap", place },
         }),
       );
     },
@@ -674,7 +674,9 @@ const pictureOptionName = (face: Face, index: number) =>
 
 /** What to call a Face while the Learner is asked to identify it. */
 const promptAlt = (face: Face) =>
-  face._tag === "Map" ? "Carte\u00a0: pays à identifier" : "Drapeau à identifier";
+  face._tag === "Map"
+    ? `Carte\u00a0: ${face.map === "world" ? "pays" : "lieu"} à identifier`
+    : "Drapeau à identifier";
 
 /** The ID of an Exercise's heading, so a field can point at the instruction it answers. */
 const instructionId = "exercise-instruction";
@@ -822,20 +824,22 @@ const PickOnMapStep = (
   const solution = model.answered?.feedback.solution;
   const result =
     solution?._tag === "PickOnMap" && model.picked !== null
-      ? { solution: solution.countryCode, picked: model.picked }
+      ? { solution: solution.place, picked: model.picked }
       : null;
   return h.div.class("step").children(
     h.div.class("step-body").children(
       StepTitle(h, model),
       h.div.class("prompt").children(FaceView(h, game.prompt, { alt: "" })),
-      // A fresh map for the feedback, framed on the correct country and the pick.
+      // A fresh map for the feedback, framed on the correct Place and the pick.
       PickOnMap(h, {
         key: result === null ? model.exercise.id : `${model.exercise.id}-feedback`,
-        props: { locked: !canPick(model), result },
-        onEmit: { Picked: ({ countryCode }) => SessionMessage.PickedCountry({ countryCode }) },
+        props: { map: game.map, locked: !canPick(model), result },
+        onEmit: { Picked: ({ place }) => SessionMessage.PickedPlace({ place }) },
       }),
     ),
-    FeedbackFooter(h, model, () => "le pays en vert sur la carte"),
+    FeedbackFooter(h, model, () =>
+      game.map === "world" ? "le pays en vert sur la carte" : "en vert sur la carte",
+    ),
   );
 };
 

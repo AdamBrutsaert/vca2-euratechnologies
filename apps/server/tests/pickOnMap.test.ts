@@ -4,9 +4,9 @@ import { choose, fixtureCourseId, read, runScenario } from "./harness.ts";
 
 /**
  * Plays a Session about where the United States are, far enough along for
- * Recall Games, and taps `countryCode` on the first pick on a map Exercise.
+ * Recall Games, and taps `place` on the first pick on a map Exercise.
  */
-const pickUnitedStates = (countryCode: string) =>
+const pickUnitedStates = (place: string) =>
   runScenario(
     (client) =>
       Effect.gen(function* () {
@@ -20,7 +20,7 @@ const pickUnitedStates = (countryCode: string) =>
             params: { sessionId },
             payload: {
               exerciseId: exercise.id,
-              answer: picking ? { _tag: "PickOnMap", countryCode } : choose(exercise, true),
+              answer: picking ? { _tag: "PickOnMap", place } : choose(exercise, true),
             },
           });
           if (picking) return { exercise, feedback: answered.feedback };
@@ -41,6 +41,7 @@ test("pick on a map asks for a country by name; tapping it is right, tapping any
     _tag: "PickOnMap",
     instruction: "Où se trouve ce pays ?",
     prompt: { _tag: "Text", text: "États-Unis" },
+    map: "world",
   });
   expect(read(right.exercise).conceptId).toBe("US/location");
   expect(right.feedback.verdict).toBe("correct");
@@ -48,7 +49,7 @@ test("pick on a map asks for a country by name; tapping it is right, tapping any
   const wrong = await pickUnitedStates("BO");
   expect(wrong.feedback).toMatchObject({
     verdict: "wrong",
-    correctAnswer: { _tag: "Map", countryCode: "US" },
-    solution: { _tag: "PickOnMap", countryCode: "US" },
+    correctAnswer: { _tag: "Map", map: "world", place: "US" },
+    solution: { _tag: "PickOnMap", place: "US" },
   });
 });

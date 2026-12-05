@@ -336,7 +336,8 @@ export const textOf = (face: Face): string => {
 
 /** The fixture country a Face stands for: its flag, its map, its name or its capital. */
 export const countryOf = (face: Face): string => {
-  if (face._tag === "Flag" || face._tag === "Map") return face.countryCode;
+  if (face._tag === "Flag") return face.countryCode;
+  if (face._tag === "Map") return face.place;
   const text = textOf(face);
   const country = fixtureCountries.find(
     (candidate) => candidate.name === text || candidate.capitals.some(({ name }) => name === text),
@@ -458,7 +459,7 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
     case "PickOnMap": {
       const { country } = read(exercise);
       const other = fixtureCountries.find((candidate) => candidate.code !== country)!;
-      return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
+      return { _tag: "PickOnMap", place: correct ? country : other.code };
     }
     case "PlaceInPeriodicTable":
       throw new Error("Pays du monde has no periodic table");

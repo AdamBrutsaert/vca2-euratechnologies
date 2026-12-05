@@ -201,6 +201,11 @@
   --color-map-wrong: var(--red-600);
   --color-map-outline-strong: var(--gray-900);
   --color-map-marker: var(--gray-600);
+  /* The physical map: seas a pale blue on the grey sea, ranges a muted brown
+     on land, rivers a blue line. Picked or answered, they take the colours above. */
+  --color-map-water: oklch(0.88 0.04 235);
+  --color-map-relief: oklch(0.72 0.06 60);
+  --color-map-river: oklch(0.58 0.12 245);
   /* Knowledge map: grey, a light warm tint, then deeper with each Fact
      Mastered, and gold for all. The legend counts each, so hue isn't alone. */
   --color-knowledge-unseen: var(--gray-300);
@@ -723,6 +728,18 @@ button:disabled {
   fill: var(--color-map-highlight);
   stroke: var(--color-map-highlight);
   stroke-linejoin: round;
+}
+
+/* A river is a line: no fill, only its outline. */
+.map-highlight[data-kind="river"] {
+  fill: none;
+}
+
+/* The frame around an inset of a country map, such as Alaska's, hiding the
+   land behind it. */
+.map-frame {
+  fill: var(--color-map-sea);
+  stroke: var(--color-map-marker);
 }
 
 /* As thick on a small option as on the large prompt. */
@@ -2387,6 +2404,29 @@ button.lesson-badge {
   background: var(--color-knowledge-gold);
 }
 
+/* A river is a line, coloured by its shade. */
+.knowledge-map-country[data-kind="river"] {
+  fill: none;
+  stroke: var(--color-knowledge-unseen);
+  stroke-linecap: round;
+}
+
+.knowledge-map [data-kind="river"][data-shade="started"] {
+  stroke: var(--color-knowledge-started);
+}
+
+.knowledge-map [data-kind="river"][data-shade="mastered-1"] {
+  stroke: var(--color-knowledge-mastered-1);
+}
+
+.knowledge-map [data-kind="river"][data-shade="mastered-2"] {
+  stroke: var(--color-knowledge-mastered-2);
+}
+
+.knowledge-map [data-kind="river"][data-shade="gold"] {
+  stroke: var(--color-knowledge-gold);
+}
+
 .knowledge-map-legend {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
@@ -3792,6 +3832,29 @@ button.lesson-badge {
   }
 }
 
+.map-country[data-kind="sea"] {
+  fill: var(--color-map-water);
+}
+
+.map-country[data-kind="range"] {
+  fill: var(--color-map-relief);
+}
+
+.map-country[data-kind="river"] {
+  fill: none;
+  stroke: var(--color-map-river);
+  stroke-linecap: round;
+}
+
+/* The wide, invisible line along a river that takes its taps. */
+.map-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-linecap: round;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
 .map-country[data-state="selected"] {
   fill: var(--color-map-highlight);
 }
@@ -3803,6 +3866,22 @@ button.lesson-badge {
 
 .map-country[data-state="wrong"] {
   fill: var(--color-map-wrong);
+}
+
+.map-country[data-kind="river"][data-state] {
+  fill: none;
+}
+
+.map-country[data-kind="river"][data-state="selected"] {
+  stroke: var(--color-map-highlight);
+}
+
+.map-country[data-kind="river"][data-state="correct"] {
+  stroke: var(--color-map-correct);
+}
+
+.map-country[data-kind="river"][data-state="wrong"] {
+  stroke: var(--color-map-wrong);
 }
 
 /* A ring around a country too small to tap, which taps as that country. */

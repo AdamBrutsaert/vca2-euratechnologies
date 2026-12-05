@@ -53,7 +53,7 @@ describe("the Pays du monde Course", () => {
       expect(sprite, `shape of ${country.code}`).toMatch(
         new RegExp(`<path id="${country.code}" d="m[^"]+"`),
       );
-      const [x0, y0, x1, y1] = worldMap.countries[country.code]?.box ?? [1, 1, 0, 0];
+      const [x0, y0, x1, y1] = worldMap.places[country.code]?.box ?? [1, 1, 0, 0];
       const inMap = 0 <= x0 && x0 <= x1 && x1 <= worldMap.width && 0 <= y0 && y0 <= y1;
       expect(inMap && y1 <= worldMap.height, `box of ${country.code}`).toBe(true);
     }
