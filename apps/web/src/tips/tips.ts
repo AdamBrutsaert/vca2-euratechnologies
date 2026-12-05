@@ -96,6 +96,12 @@ export const markedSeen = (state: TipsState, tip: TipId): TipsState => ({
 /** "Ne plus afficher de Tips": every Tip is seen, none is left. */
 export const markedAllSeen = (): TipsState => ({ seen: [...tipIds], queue: [], anchor: null });
 
+/**
+ * "Revoir les Tips": no Tip is seen any more, each shows again at its moment.
+ * The Courses Tip is asked for now: its moment comes back with the Course list.
+ */
+export const resetSeen = (): TipsState => ({ seen: [], queue: ["courses"], anchor: null });
+
 /** The anchor of `tip` was measured; ignored when it is no longer the current Tip. */
 export const measuredAnchor = (
   state: TipsState,
@@ -176,6 +182,18 @@ export class MarkAllTipsSeen extends Command.Service<MarkAllTipsSeen>()("tips/Ma
       const client = yield* HttpApiClient.make(Api);
       return ({ learnerId }) =>
         client.tips.markAllSeen({ params: { learnerId } }).pipe(Effect.ignore);
+    }),
+  );
+}
+
+/** Tells the server the Learner wants to see every Tip again. */
+export class ResetTips extends Command.Service<ResetTips>()("tips/ResetTips", {
+  args: { learnerId: Schema.String },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId }) => client.tips.reset({ params: { learnerId } }).pipe(Effect.ignore);
     }),
   );
 }

@@ -13,6 +13,14 @@ export class TipStore extends Context.Service<
     readonly markSeen: (learnerId: string, tipIds: ReadonlyArray<TipId>) => Effect.Effect<void>;
     /** The IDs of every Tip the Learner has seen. */
     readonly seen: (learnerId: string) => Effect.Effect<ReadonlySet<TipId>>;
+    /**
+     * Adds every Tip `fromLearnerId` has seen to `intoLearnerId`'s (a device
+     * merged into an Account), keeping when each was first seen on the
+     * Account's side. Merging again changes nothing.
+     */
+    readonly merge: (fromLearnerId: string, intoLearnerId: string) => Effect.Effect<void>;
+    /** Marks every Tip unseen for a Learner: "Revoir les Tips". */
+    readonly reset: (learnerId: string) => Effect.Effect<void>;
   }
 >()("server/TipStore") {
   /** Keeps the Tips seen in memory, starting from none. */
@@ -32,6 +40,19 @@ export class TipStore extends Context.Service<
           ),
         seen: (learnerId) =>
           Ref.get(records).pipe(Effect.map((all) => new Set(all.get(learnerId)?.keys() ?? []))),
+        merge: (fromLearnerId, intoLearnerId) =>
+          Ref.update(records, (all) =>
+            new Map(all).set(
+              intoLearnerId,
+              new Map([...(all.get(fromLearnerId) ?? []), ...(all.get(intoLearnerId) ?? [])]),
+            ),
+          ),
+        reset: (learnerId) =>
+          Ref.update(records, (all) => {
+            const rest = new Map(all);
+            rest.delete(learnerId);
+            return rest;
+          }),
       });
     }),
   );
@@ -66,6 +87,19 @@ export class TipStore extends Context.Service<
             SELECT tip_id FROM tip_seen WHERE learner_id = ${learnerId}
           `.pipe(
             Effect.map((rows) => new Set(rows.map((row) => row.tip_id))),
+            Effect.orDie,
+          ),
+        merge: (fromLearnerId, intoLearnerId) =>
+          sql`
+            INSERT INTO tip_seen (learner_id, tip_id, seen_at)
+            SELECT ${intoLearnerId}, tip_id, seen_at
+            FROM tip_seen
+            WHERE learner_id = ${fromLearnerId}
+            ON CONFLICT (learner_id, tip_id) DO NOTHING
+          `.pipe(Effect.asVoid, Effect.orDie),
+        reset: (learnerId) =>
+          sql`DELETE FROM tip_seen WHERE learner_id = ${learnerId}`.pipe(
+            Effect.asVoid,
             Effect.orDie,
           ),
       });

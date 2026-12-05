@@ -605,6 +605,13 @@ export const TipsGroup = HttpApiGroup.make("tips")
       params: { learnerId: Schema.String },
       error: LearnerBelongsToAccount,
     }),
+  )
+  .add(
+    /** Marks every Tip unseen, so each shows again at its moment: "Revoir les Tips". */
+    HttpApiEndpoint.delete("reset", "/learners/:learnerId/tips/seen", {
+      params: { learnerId: Schema.String },
+      error: LearnerBelongsToAccount,
+    }),
   );
 
 // Single source of truth: the server implements it, the web app derives a client from it.

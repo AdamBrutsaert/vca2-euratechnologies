@@ -42,3 +42,42 @@ test("signed in, the Tips seen are the Account's, whichever device asks", async 
 
   expect(fromOtherDevice).toEqual(["courses"]);
 });
+
+test("signing in keeps the Tips seen on either device", async () => {
+  const result = await runScenario((client) =>
+    Effect.gen(function* () {
+      const seen = (learnerId: string) => client.tips.seen({ params: { learnerId } });
+      const markSeen = (learnerId: string, tipId: "courses" | "lessons" | "xp") =>
+        client.tips.markSeen({ params: { learnerId, tipId } });
+      yield* markSeen("laptop", "courses");
+      yield* markSeen("laptop", "xp");
+      yield* markSeen("phone", "lessons");
+      yield* markSeen("phone", "xp");
+      yield* signInAs("ada");
+      yield* seen("laptop"); // The Account takes over the laptop's Learner ID.
+      return { phone: yield* seen("phone"), laptop: yield* seen("laptop") };
+    }),
+  );
+
+  expect(result).toEqual({
+    phone: ["courses", "lessons", "xp"],
+    laptop: ["courses", "lessons", "xp"],
+  });
+});
+
+test("seeing the Tips again marks every Tip unseen, for the signed-in Account too", async () => {
+  const result = await runScenario((client) =>
+    Effect.gen(function* () {
+      const seen = (learnerId: string) => client.tips.seen({ params: { learnerId } });
+      yield* client.tips.markAllSeen({ params: { learnerId: "learner" } });
+      yield* client.tips.reset({ params: { learnerId: "learner" } });
+      const anonymous = yield* seen("learner");
+      yield* signInAs("ada");
+      yield* client.tips.markAllSeen({ params: { learnerId: "phone" } });
+      yield* client.tips.reset({ params: { learnerId: "laptop" } });
+      return { anonymous, account: yield* seen("phone") };
+    }),
+  );
+
+  expect(result).toEqual({ anonymous: [], account: [] });
+});

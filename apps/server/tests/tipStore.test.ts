@@ -29,4 +29,19 @@ describe.skipIf(testDatabaseUrl === undefined)("Postgres Tip store", () => {
     }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
     expect(result).toEqual({ mine: ["courses", "lessons"], none: [] });
   });
+
+  test("merging adds the Tips seen on the device, and resetting forgets them all", async () => {
+    const [device, account] = [crypto.randomUUID(), crypto.randomUUID()];
+    const result = await Effect.gen(function* () {
+      const store = yield* TipStore;
+      yield* store.markSeen(device, ["courses", "xp"]);
+      yield* store.markSeen(account, ["xp", "league"]);
+      yield* store.merge(device, account);
+      yield* store.merge(device, account);
+      const merged = [...(yield* store.seen(account))].sort();
+      yield* store.reset(account);
+      return { merged, reset: [...(yield* store.seen(account))] };
+    }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
+    expect(result).toEqual({ merged: ["courses", "league", "xp"], reset: [] });
+  });
 });

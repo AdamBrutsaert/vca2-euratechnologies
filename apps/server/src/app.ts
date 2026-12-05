@@ -135,7 +135,12 @@ export const TipsLive = HttpApiBuilder.group(
         ),
       )
       .handle("markSeen", ({ params }) => markSeen(params.learnerId, [params.tipId]))
-      .handle("markAllSeen", ({ params }) => markSeen(params.learnerId, tipIds));
+      .handle("markAllSeen", ({ params }) => markSeen(params.learnerId, tipIds))
+      .handle("reset", ({ params }) =>
+        Effect.flatMap(current.resolve(params.learnerId), ({ learnerId }) =>
+          store.reset(learnerId),
+        ),
+      );
   }),
 );
 
