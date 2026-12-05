@@ -36,6 +36,7 @@ test("a language Concept is introduced right after its country's location Concep
     heading: "Nouvelles langues officielles",
     fact: { _tag: "Languages", names: ["allemand", "français", "italien", "romanche"] },
     subject: { _tag: "Text", text: "Suisse" },
+    context: { _tag: "Flag", countryCode: "CH" },
   });
   const languageTurn = turns.find(({ exercise }) =>
     exercise.introductions.some(({ conceptId }) => conceptId === "CH/language"),
