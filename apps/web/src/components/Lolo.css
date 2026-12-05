@@ -1,9 +1,13 @@
 /* ==========================================================================
    Lolo the axolotl, see Lolo.ts
-   Lolo's own palette is scoped to `.lolo`; confetti reuse the app's tokens.
+   Lolo's own palette is scoped to `.lolo` and `.lolo-scene`; confetti,
+   props and podiums reuse the app's tokens. Everything here is decoration
+   (Lolo is hidden from screen readers unless labelled), so no pair needs
+   text contrast; the props' outlines are the Course's solid edge.
    ========================================================================== */
 
-.lolo {
+.lolo,
+.lolo-scene {
   --lolo-body: oklch(0.85 0.08 5);
   --lolo-belly: oklch(0.93 0.04 15);
   --lolo-outline: oklch(0.68 0.12 5);
@@ -12,7 +16,20 @@
   --lolo-cheek: oklch(0.76 0.13 15);
   --lolo-tongue: oklch(0.68 0.17 20);
   --lolo-tear: oklch(0.76 0.1 230);
+  /* Lolo's pond: a clear blue-teal, lighter than any Course solid. Pure
+     decoration, so it is kept soft on purpose: water on page 1.2:1, its edge
+     on page 1.9:1 and on the water 1.6:1, bubble on water 1.2:1 (the bubble
+     reads by its edge, 1.9:1). Nothing is told by the pond alone. */
+  --lolo-water: oklch(0.93 0.04 215);
+  --lolo-water-edge: oklch(0.78 0.08 220);
+  --lolo-bubble: oklch(0.99 0.01 215);
+}
 
+.lolo-figure {
+  overflow: visible;
+}
+
+.lolo {
   display: block;
   flex: none;
   width: 6rem;
@@ -100,11 +117,184 @@
 .lolo-confetti[data-tone="accent"] {
   fill: var(--color-accent-solid);
 }
-.lolo-confetti[data-tone="streak"] {
-  fill: var(--color-streak);
+.lolo-confetti[data-tone="gold"] {
+  fill: var(--color-icon-xp);
 }
-.lolo-confetti[data-tone="success"] {
-  fill: var(--color-success-border);
+.lolo-confetti[data-tone="water"] {
+  fill: var(--lolo-water-edge);
+}
+
+/* Proud: a gold medal on a coral ribbon. */
+.lolo-medal-ribbon {
+  fill: var(--color-accent-solid);
+}
+
+.lolo-medal-disc {
+  fill: var(--color-medal-gold);
+  stroke: var(--color-medal-gold-edge);
+  stroke-width: 1.5;
+}
+
+.lolo-medal-star {
+  fill: var(--color-medal-gold-edge);
+}
+
+.lolo-sparkle {
+  fill: var(--color-icon-xp);
+  stroke: var(--color-medal-gold-edge);
+  stroke-width: 0.75;
+}
+
+/* --- Props: the Course's thing, in the nearest Course theme ------------- */
+
+.lolo-prop-solid {
+  fill: var(--course-solid);
+  stroke: var(--course-solid-edge);
+  stroke-width: 1.5;
+}
+
+/* The globe outlines itself; sand and liquid sit inside the glass. */
+.lolo-prop[data-prop="hourglass"] .lolo-prop-solid,
+.lolo-prop[data-prop="flask"] .lolo-prop-solid {
+  stroke: none;
+}
+
+.lolo-prop-subtle {
+  fill: var(--course-subtle);
+}
+
+.lolo-prop-line {
+  fill: none;
+  stroke: var(--course-subtle);
+  stroke-width: 1.5;
+}
+
+.lolo-prop-glass {
+  fill: var(--course-subtle);
+  stroke: var(--course-solid-edge);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.lolo-prop-edge {
+  fill: var(--course-solid-edge);
+}
+
+.lolo-prop-sand {
+  stroke: var(--course-solid);
+  stroke-width: 1.5;
+}
+
+.lolo-prop-bubble {
+  fill: var(--lolo-bubble);
+  stroke: var(--course-solid-edge);
+  stroke-width: 0.75;
+}
+
+/* --- Scenes ------------------------------------------------------------- */
+
+.lolo-scene {
+  display: block;
+  flex: none;
+  width: 12rem;
+  height: auto;
+  aspect-ratio: 200 / 140;
+  overflow: visible;
+}
+
+.lolo-scene[data-size="large"] {
+  width: 16rem;
+}
+
+.lolo-pond,
+.lolo-water-front {
+  fill: var(--lolo-water);
+}
+
+.lolo-water-front {
+  opacity: 0.9;
+}
+
+.lolo-ripple {
+  fill: none;
+  stroke: var(--lolo-water-edge);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.lolo-bubble {
+  fill: var(--lolo-bubble);
+  stroke: var(--lolo-water-edge);
+  stroke-width: 1.25;
+}
+
+.lolo-rays {
+  fill: var(--color-gold-bg);
+}
+
+.lolo-stand {
+  fill: var(--color-bg-surface);
+  stroke: var(--color-border-subtle);
+  stroke-width: 2;
+}
+
+.lolo-empty-badge {
+  fill: none;
+  stroke: var(--color-border-control);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  stroke-linejoin: round;
+}
+
+.lolo-empty-star {
+  fill: none;
+  stroke: var(--color-border-control);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.lolo-step[data-medal="gold"] {
+  fill: var(--color-medal-gold);
+  stroke: var(--color-medal-gold-edge);
+}
+.lolo-step[data-medal="silver"] {
+  fill: var(--color-medal-silver);
+  stroke: var(--color-medal-silver-edge);
+}
+.lolo-step[data-medal="bronze"] {
+  fill: var(--color-medal-bronze);
+  stroke: var(--color-medal-bronze-edge);
+}
+.lolo-step {
+  stroke-width: 2;
+}
+
+.lolo-pole {
+  stroke: var(--color-border-control);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.lolo-pennant {
+  fill: var(--color-accent-solid);
+}
+
+.lolo-ring,
+.lolo-ring-stripe {
+  fill: none;
+  stroke-width: 8;
+}
+
+/* The swim ring is in the Course's colour: the scene sits in a Course's Weak spots. */
+.lolo-ring {
+  stroke: var(--course-solid);
+  stroke-linecap: round;
+}
+
+.lolo-ring-stripe {
+  stroke: var(--lolo-bubble);
+  stroke-dasharray: 7 11;
+  stroke-dashoffset: -5;
 }
 
 /* Each gill turns around where it joins the head (set inline in Lolo.ts). */
@@ -117,10 +307,10 @@
 }
 
 /* Gills droop when sad and flare when shocked, even with motion reduced. */
-.lolo[data-expression="sad"] .lolo-gill {
+.lolo-figure[data-expression="sad"] .lolo-gill {
   rotate: calc(var(--side) * 14deg);
 }
-.lolo[data-expression="shocked"] .lolo-gill {
+.lolo-figure[data-expression="shocked"] .lolo-gill {
   rotate: calc(var(--side) * -12deg);
 }
 
@@ -139,28 +329,94 @@
     animation-delay: calc(var(--gill) * -0.4s);
   }
 
-  .lolo[data-expression="celebrating"] .lolo-gill {
+  .lolo-figure[data-expression="celebrating"] .lolo-gill {
     animation-duration: 0.5s;
   }
 
-  .lolo[data-expression="sad"] .lolo-gill {
+  .lolo-figure[data-expression="sad"] .lolo-gill {
     animation: none;
   }
 
-  .lolo[data-expression="shocked"] .lolo-gill {
+  .lolo-figure[data-expression="shocked"] .lolo-gill {
     animation: lolo-quiver 0.15s linear infinite alternate;
   }
 
-  .lolo[data-expression="celebrating"] {
-    animation: lolo-hop 0.9s var(--ease-out) infinite;
+  /* Celebrations bounce on the overshoot easing. */
+  .lolo-figure[data-expression="celebrating"] {
+    animation: lolo-hop 0.9s var(--ease-overshoot) infinite;
   }
 
   .lolo-confetti,
-  .lolo-thought {
+  .lolo-thought,
+  .lolo-sparkle,
+  .lolo-prop-bubble {
     transform-box: fill-box;
     transform-origin: center;
     animation: lolo-twinkle 1.2s ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * -0.5s);
+  }
+
+  /* A scene's confetti and rays pop in once, then the confetti twinkle. */
+  .lolo-burst {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lolo-pop 0.6s var(--ease-overshoot) backwards;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+
+  .lolo-confetti.lolo-burst {
+    animation:
+      lolo-pop 0.6s var(--ease-overshoot) backwards,
+      lolo-twinkle 1.2s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * 40ms), calc(0.6s + var(--i) * -0.5s);
+  }
+
+  .lolo-rays {
+    transform-box: view-box;
+    transform-origin: 100px 70px;
+    animation:
+      lolo-pop 0.6s var(--ease-overshoot) backwards,
+      lolo-spin 24s linear infinite;
+  }
+
+  /* The expectant paw waves hello from the shoulder. */
+  .lolo-wave {
+    transform-box: view-box;
+    animation: lolo-hello 0.8s ease-in-out infinite alternate;
+  }
+
+  /* Bubbles drift up a little and back, like in a pond. */
+  .lolo-bubble {
+    animation: lolo-drift 3s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * -0.7s);
+  }
+}
+
+@keyframes lolo-pop {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+
+@keyframes lolo-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes lolo-hello {
+  from {
+    rotate: -10deg;
+  }
+  to {
+    rotate: 12deg;
+  }
+}
+
+@keyframes lolo-drift {
+  to {
+    translate: 0 -6px;
   }
 }
 
@@ -216,11 +472,43 @@
 }
 
 /* Wide-open eyes stay open. */
-.lolo[data-expression="shocked"] .lolo-eye {
+.lolo-figure[data-expression="shocked"] .lolo-eye {
   animation: none;
 }
 
 /* Lolo stands right above the summary title, closer than the sections below. */
-.summary-body > .lolo {
+.summary-body > :is(.lolo, .lolo-scene) {
   margin-block-end: calc(var(--space-4) - var(--space-8));
+}
+
+/* --- Placements ----------------------------------------------------------- */
+
+/* A Lolo holding the Course's thing on each Course card, before the arrow. */
+.course-choice > .lolo {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-block: calc(-1 * var(--space-2));
+}
+
+/* An empty state: the scene, then what it says. */
+.lolo-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+@media (min-width: 64rem) {
+  /* On a tile, Lolo stands top right, across from the badge. */
+  .course-choice:has(> .lolo) > .course-badge {
+    grid-column: 1;
+  }
+
+  .course-choice > .lolo {
+    grid-row: 1;
+    grid-column: 2;
+    width: 5.5rem;
+    height: 5.5rem;
+    margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  }
 }

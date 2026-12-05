@@ -1,5 +1,6 @@
 import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/contracts";
 import { countriesOfTheWorld } from "@vca2/course";
+import { type CourseLook, countriesOfTheWorldLook } from "@vca2/course/look";
 import { Context, Effect, Layer } from "effect";
 import { elementsInCatalogue } from "./elements.ts";
 import { countriesOfTheWorldCourse } from "./countriesOfTheWorld.ts";
@@ -92,12 +93,15 @@ export interface Course extends CourseShape {
   readonly id: string;
   /** As the Learner reads it, e.g. "Pays du monde". */
   readonly title: string;
+  /** Its colour and icon, as the course package declares them. */
+  readonly look: CourseLook;
 }
 
 /** The real Pays du monde Course. */
 export const countriesOfTheWorldInCatalogue: Course = {
   id: "flags-and-capitals",
   title: "Pays du monde",
+  look: countriesOfTheWorldLook,
   ...countriesOfTheWorldCourse(countriesOfTheWorld),
 };
 

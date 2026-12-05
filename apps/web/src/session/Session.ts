@@ -5,8 +5,10 @@ import {
   Answer,
   AnsweredExercise,
   Api,
+  CourseColor,
   Exercise,
   type Face,
+  type Feedback,
   type Introduction,
   PairingAttempt,
   recallGames,
@@ -19,6 +21,8 @@ import {
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { FaceView } from "../components/FaceView.ts";
+import { Lolo } from "../components/Lolo.ts";
+import { courseTheme } from "../courses/courseLook.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
 import { IntroductionCard } from "./IntroductionCard.ts";
@@ -27,6 +31,7 @@ import { MuteToggle, PlaySound, playSound } from "../sound.ts";
 import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { MatchPairs } from "./MatchPairs.ts";
+import { LoloScene } from "../components/LoloScene.ts";
 import { MasteredBurst, masteredBurstDuration, masteredNames } from "./MasteredBurst.ts";
 import { PickOnMap } from "./PickOnMap.ts";
 import { milestonePitch, RunMeter } from "./RunMeter.ts";
@@ -67,6 +72,8 @@ export const SessionModel = Schema.TaggedUnion({
   FailedToStart: {},
   /** The Lesson is Locked (a stale page or a link): there is nothing to retry. */
   LessonLocked: {},
+  /** Weak spots with nothing In progress (a stale page): a win, not an error. */
+  NothingToPractise: {},
   Playing,
 });
 export type SessionModel = typeof SessionModel.Type;
@@ -75,6 +82,8 @@ type PlayingModel = Extract<SessionModel, { _tag: "Playing" }>;
 export const SessionProps = Schema.Struct({
   learnerId: Schema.String,
   courseId: Schema.String,
+  /** The Course's colour, worn by the progress bar, Introduction cards and picked options. */
+  color: CourseColor,
   /** The Lesson a Regular Session is played in; null for Weak spots, which spans the Course. */
   lessonId: Schema.NullOr(Schema.String),
   kind: SessionKind,
@@ -87,6 +96,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   SucceededStartSession: { started: StartedSession },
   FailedStartSession: {},
   FoundLessonLocked: {},
+  FoundNothingToPractise: {},
   ClickedRetryStart: {},
   ClickedContinueIntroduction: {},
   PickedOption: { optionId: Schema.String },
@@ -144,7 +154,9 @@ export class StartSession extends Command.Service<StartSession>()("session/Start
               onFailure: (error) =>
                 error._tag === "LessonLocked"
                   ? SessionMessage.FoundLessonLocked()
-                  : SessionMessage.FailedStartSession(),
+                  : error._tag === "NothingInProgress"
+                    ? SessionMessage.FoundNothingToPractise()
+                    : SessionMessage.FailedStartSession(),
             }),
           );
     }),
@@ -270,6 +282,8 @@ export const SessionNoDeps = Html.component({
     },
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
     FoundLessonLocked: ($) => $.set(SessionModel.cases.LessonLocked.make({})).run(focusStep),
+    FoundNothingToPractise: ($) =>
+      $.set(SessionModel.cases.NothingToPractise.make({})).run(focusStep),
     ClickedRetryStart: ($) =>
       $.set(SessionModel.cases.Starting.make({})).run(
         StartSession.make({
@@ -468,6 +482,7 @@ export const SessionNoDeps = Html.component({
       case "Starting":
         return h.div
           .class("screen session")
+          .attrs(courseTheme(h.props.color))
           .children(
             SessionHeader(h, h.props, null),
             h.div
@@ -518,30 +533,59 @@ export const SessionNoDeps = Html.component({
               .children("Revenir à l’accueil"),
           ),
         );
+      case "NothingToPractise":
+        return h.div
+          .class("screen screen-centered")
+          .attrs(courseTheme(h.props.color))
+          .children(
+            LoloScene(h, { scene: "nothing-to-practise" }),
+            h.h1
+              .ref(StepHeading)
+              .class("title")
+              .attr("tabindex", "-1")
+              .children("Rien à réviser\u202f!"),
+            h.p
+              .class("lead")
+              .children(
+                "Tes points faibles sont tous rattrapés. Lolo en profite pour faire la planche.",
+              ),
+            h.div
+              .class("actions")
+              .children(
+                h.button
+                  .class("button button-primary")
+                  .attr("type", "button")
+                  .on("click", SessionMessage.ClickedLeave())
+                  .children("Revenir à l’accueil"),
+              ),
+          );
       case "Playing": {
         const introduction = currentIntroduction(model);
-        return h.div.class("screen session").children(
-          SessionHeader(h, h.props, model),
-          // Rendered before it has text, so screen readers announce what lands in it.
-          h.div
-            .class("session-notice")
-            .attrs({ role: "status" })
-            .children(
-              model.replacedLostSession &&
-                h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
-            ),
-          introduction !== undefined
-            ? IntroductionCard(h, {
-                introduction,
-                heading: h.h1
-                  .ref(StepHeading)
-                  .class("step-heading")
-                  .attr("tabindex", "-1")
-                  .children(introduction.heading),
-                onContinue: SessionMessage.ClickedContinueIntroduction(),
-              })
-            : GameStep(h, model),
-        );
+        return h.div
+          .class("screen session")
+          .attrs(courseTheme(h.props.color))
+          .children(
+            SessionHeader(h, h.props, model),
+            // Rendered before it has text, so screen readers announce what lands in it.
+            h.div
+              .class("session-notice")
+              .attrs({ role: "status" })
+              .children(
+                model.replacedLostSession &&
+                  h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
+              ),
+            introduction !== undefined
+              ? IntroductionCard(h, {
+                  introduction,
+                  heading: h.h1
+                    .ref(StepHeading)
+                    .class("step-heading")
+                    .attr("tabindex", "-1")
+                    .children(introduction.heading),
+                  onContinue: SessionMessage.ClickedContinueIntroduction(),
+                })
+              : GameStep(h, model),
+          );
       }
     }
   },
@@ -830,9 +874,20 @@ const conceptName = (model: PlayingModel, conceptId: string): string =>
   model.answered?.feedback.masteryChanges.find((change) => change.conceptId === conceptId)?.name ??
   conceptId;
 
+/** Lolo's face on the banner: a cheer when a Concept is Mastered, a pout when wrong. */
+const bannerLolo = (feedback: Feedback) =>
+  feedback.verdict === "wrong"
+    ? "sad"
+    : feedback.masteryChanges.some((change) => change.became === "Mastered")
+      ? "celebrating"
+      : "happy";
+
 /**
- * The feedback under an Exercise, and the button to go on. `answerText` names
- * the correct answer in words.
+ * The feedback banner under an Exercise: once answered, a green or red pond
+ * rises from the bottom, its top a ripple of water with Lolo peeking out of it
+ * among bubbles, then a short verdict, the right answer and what it means when
+ * wrong, and the button to go on. `answerText` names the
+ * correct answer in words.
  */
 const FeedbackFooter = (
   h: Html.H<typeof SessionMessage.Type>,
@@ -841,98 +896,116 @@ const FeedbackFooter = (
 ) => {
   const feedback = model.answered?.feedback ?? null;
   const pairs = model.exercise.game._tag === "MatchPairs";
-  return (
-    // Rendered before it has text, so screen readers announce what lands in it.
-    h.div
-      .class("step-footer feedback")
-      .attrs({
-        "data-verdict": feedback?.verdict,
-        ...(feedback?.verdict === "wrong" ? tipAnchor("retry") : {}),
-      })
-      .children(
+  return h.div
+    .class("step-footer feedback")
+    .attrs({
+      "data-verdict": feedback?.verdict,
+      ...(feedback?.verdict === "wrong" ? tipAnchor("retry") : {}),
+    })
+    .children(
+      feedback !== null &&
         h.div
-          .attrs({ role: "status" })
-          .class("feedback-message")
+          .key(`lolo-${answerKey(model)}`)
+          .class("feedback-lolo")
+          .attr("aria-hidden", "true")
           .children(
-            feedback !== null &&
-              h.p.class("feedback-verdict").children(
-                Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
-                pairs
-                  ? feedback.verdict === "correct"
-                    ? "Toutes les paires du premier coup"
-                    : "Paires trouvées, avec des erreurs"
-                  : feedback.verdict === "correct"
-                    ? "Bonne réponse"
-                    : "Mauvaise réponse",
-                // Keyed, so each fly-up mounts and plays afresh.
-                feedback.xpEarned > 0 &&
-                  h.span
-                    .key(`xp-fly-${answerKey(model)}`)
-                    .class("xp-fly")
-                    .children(`+${feedback.xpEarned}\u00a0XP`),
-              ),
-            feedback?.runMilestone != null &&
-              h.p
-                .class("visually-hidden")
-                .children(
-                  `Série de ${feedback.runMilestone.run}\u00a0: +${feedback.runMilestone.bonus}\u00a0XP en bonus`,
-                ),
-            feedback !== null &&
-              feedback.verdict === "wrong" &&
-              h.p
-                .class("feedback-detail")
-                .children(
-                  pairs
-                    ? "Celles que tu as ratées reviendront à la fin de la session."
-                    : `Réponse\u00a0: ${answerText(feedback.correctAnswer)}`,
-                ),
-            feedback?.watchSpelling !== undefined &&
-              h.p
-                .class("feedback-detail")
-                .children(`Attention à l’orthographe\u00a0: ${feedback.watchSpelling}`),
-            // Under the correct answer and any spelling note. In match pairs
-            // several Concepts can be wrong, so each says which it describes.
-            ...(feedback === null ? [] : feedback.descriptions).map(({ conceptId, description }) =>
-              h.p
-                .class("feedback-description")
-                .children(
-                  pairs && h.strong.children(`${conceptName(model, conceptId)}\u00a0: `),
-                  description,
-                ),
-            ),
-            ...(feedback?.masteryChanges ?? []).map(
-              (change) =>
-                change.became !== null &&
-                h.p
-                  .class("feedback-detail feedback-status")
-                  .attr("data-became", change.became)
-                  .children(
-                    change.became === "Mastered" && Icon(h, "star"),
-                    change.became === "Mastered"
-                      ? `Maîtrise atteinte\u00a0: ${change.name}`
-                      : `À retravailler\u00a0: ${change.name}`,
-                  ),
-            ),
-            model.failedToSubmit &&
-              h.p.class("feedback-detail").children(resendHints[model.exercise.game._tag]),
+            Lolo(h, { expression: bannerLolo(feedback), size: "small" }),
+            // A few bubbles from Lolo's pond, rising beside it.
+            ...[0, 1, 2].map((i) => h.span.class("feedback-bubble").attr("style", `--i: ${i}`)),
           ),
-        feedback !== null &&
-          model.masteredBurst &&
-          MasteredBurst(h, answerKey(model), masteredNames(feedback)),
-        pairs &&
+      // Rendered before it has text, so screen readers announce what lands in it.
+      h.div
+        .attrs({ role: "status" })
+        .class("feedback-message")
+        .children(
+          feedback !== null &&
+            h.p.class("feedback-verdict").children(
+              h.span
+                .class("feedback-badge")
+                .children(Icon(h, feedback.verdict === "correct" ? "check" : "cross")),
+              feedback.verdict === "correct"
+                ? "Bravo\u202f!"
+                : pairs
+                  ? "Presque\u202f!"
+                  : "Oups\u202f!",
+              // Keyed, so each fly-up mounts and plays afresh.
+              feedback.xpEarned > 0 &&
+                h.span
+                  .key(`xp-fly-${answerKey(model)}`)
+                  .class("xp-fly")
+                  .children(`+${feedback.xpEarned}\u00a0XP`),
+            ),
+          feedback?.runMilestone != null &&
+            h.p
+              .class("visually-hidden")
+              .children(
+                `Série de ${feedback.runMilestone.run}\u00a0: +${feedback.runMilestone.bonus}\u00a0XP en bonus`,
+              ),
+          feedback !== null &&
+            pairs &&
+            h.p
+              .class("feedback-detail")
+              .children(
+                feedback.verdict === "correct"
+                  ? "Toutes les paires du premier coup."
+                  : "Celles que tu as ratées reviendront à la fin de la session.",
+              ),
+          feedback !== null &&
+            !pairs &&
+            feedback.verdict === "wrong" &&
+            h.p
+              .class("feedback-answer")
+              .children(
+                h.span.class("feedback-answer-label").children("Bonne réponse\u00a0:"),
+                " ",
+                h.strong.children(answerText(feedback.correctAnswer)),
+              ),
+          feedback?.watchSpelling !== undefined &&
+            h.p
+              .class("feedback-detail")
+              .children(`Attention à l’orthographe\u00a0: ${feedback.watchSpelling}`),
+          // Under the correct answer and any spelling note. In match pairs
+          // several Concepts can be wrong, so each says which it describes.
+          ...(feedback === null ? [] : feedback.descriptions).map(({ conceptId, description }) =>
+            h.p
+              .class("feedback-description")
+              .children(
+                pairs && h.strong.children(`${conceptName(model, conceptId)}\u00a0: `),
+                description,
+              ),
+          ),
+          ...(feedback?.masteryChanges ?? []).map(
+            (change) =>
+              change.became !== null &&
+              h.p
+                .class("feedback-detail feedback-status")
+                .attr("data-became", change.became)
+                .children(
+                  change.became === "Mastered" && Icon(h, "star"),
+                  change.became === "Mastered"
+                    ? `Maîtrise atteinte\u00a0: ${change.name}`
+                    : `À retravailler\u00a0: ${change.name}`,
+                ),
+          ),
           model.failedToSubmit &&
-          h.button
-            .class("button button-primary")
-            .attr("type", "button")
-            .on("click", SessionMessage.ClickedResendPairs())
-            .children("Renvoyer"),
-        feedback !== null &&
-          h.button
-            .ref(ContinueButton)
-            .class("button button-primary")
-            .attr("type", "button")
-            .on("click", SessionMessage.ClickedContinue())
-            .children("Continuer"),
-      )
-  );
+            h.p.class("feedback-detail").children(resendHints[model.exercise.game._tag]),
+        ),
+      feedback !== null &&
+        model.masteredBurst &&
+        MasteredBurst(h, answerKey(model), masteredNames(feedback)),
+      pairs &&
+        model.failedToSubmit &&
+        h.button
+          .class("button button-primary")
+          .attr("type", "button")
+          .on("click", SessionMessage.ClickedResendPairs())
+          .children("Renvoyer"),
+      feedback !== null &&
+        h.button
+          .ref(ContinueButton)
+          .class("button button-primary")
+          .attr("type", "button")
+          .on("click", SessionMessage.ClickedContinue())
+          .children("Continuer"),
+    );
 };

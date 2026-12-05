@@ -7,6 +7,7 @@ import {
   type History,
   history,
 } from "@vca2/course/history";
+import { historyLook } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 
 /**
@@ -114,5 +115,6 @@ export const historyCourse = (content: History): CourseShape => {
 export const historyInCatalogue: Course = {
   id: "history",
   title: "Histoire",
+  look: historyLook,
   ...historyCourse(history),
 };

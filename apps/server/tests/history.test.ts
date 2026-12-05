@@ -2,6 +2,7 @@ import type { Answer, Exercise, Face } from "@vca2/contracts";
 import { dateLabel, type History } from "@vca2/course/history";
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
+import type { Course } from "../src/Course.ts";
 import { historyCourse, historyInCatalogue } from "../src/history.ts";
 import { type Client, runScenario } from "./harness.ts";
 
@@ -60,7 +61,14 @@ const fixtureHistory: History = {
 };
 
 const courseId = "history-fixture";
-const catalogue = [{ id: courseId, title: "Histoire", ...historyCourse(fixtureHistory) }];
+const catalogue: ReadonlyArray<Course> = [
+  {
+    id: courseId,
+    title: "Histoire",
+    look: { color: "amber", icon: "hourglass" },
+    ...historyCourse(fixtureHistory),
+  },
+];
 const fixtureEvents = fixtureHistory.lessons.flatMap((lesson) => lesson.events);
 
 const textOf = (face: Face) => {
@@ -157,7 +165,9 @@ test("History is listed, in Lessons by period, and its first Session introduces 
     { courses: [historyInCatalogue] },
   );
 
-  expect(courses).toEqual([{ courseId: "history", title: "Histoire" }]);
+  expect(courses).toEqual([
+    { courseId: "history", title: "Histoire", color: "amber", icon: "hourglass" },
+  ]);
   expect(lessons).toEqual([
     "Antiquité",
     "Moyen Âge",

@@ -5,6 +5,7 @@ import {
   elements,
   familyNames,
 } from "@vca2/course/elements";
+import { elementsLook } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
@@ -133,5 +134,6 @@ export const elementsCourse = (content: Elements): CourseShape => {
 export const elementsInCatalogue: Course = {
   id: "elements",
   title: "Éléments chimiques",
+  look: elementsLook,
   ...elementsCourse(elements),
 };

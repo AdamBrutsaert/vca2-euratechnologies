@@ -7,7 +7,10 @@ import {
   type LeagueWeekResult,
 } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { LoloScene } from "../components/LoloScene.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
+import { RewardIcon } from "../components/RewardIcon.ts";
+import { formatCount } from "../rewardText.ts";
 
 /** Each Division as the Learner reads it. */
 export const divisionNames: Record<Division, string> = {
@@ -23,7 +26,6 @@ export const divisionNames: Record<Division, string> = {
   Diamond: "Diamant",
 };
 
-const count = new Intl.NumberFormat("fr-FR");
 const weekEnd = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long",
   day: "numeric",
@@ -135,7 +137,7 @@ const StandingRow = <M>(h: Html.H<M>, standing: LeagueStanding) =>
             Icon(h, standing.zone === "promotion" ? "arrow-up" : "arrow-down"),
             zoneLabels[standing.zone],
           ),
-      h.span.class("league-xp").children(`${count.format(standing.xp)} XP`),
+      h.span.class("league-xp").children(`${formatCount(standing.xp)} XP`),
     );
 
 /**
@@ -172,8 +174,13 @@ export const LeagueView = <M>(
         .class("league-empty")
         .children(
           league.lastWeek !== undefined && LastWeekView(h, league.lastWeek),
-          league.lastWeek === undefined && Lolo(h, { expression: "thinking" }),
-          h.p.class("league-week").children(weekLine(league.division, league.weekEndsAt)),
+          league.lastWeek === undefined && LoloScene(h, { scene: "league-not-started" }),
+          h.p
+            .class("league-week")
+            .children(
+              RewardIcon(h, "trophy", { division: league.division }),
+              weekLine(league.division, league.weekEndsAt),
+            ),
           h.p
             .class("lead")
             .children(
@@ -187,7 +194,12 @@ export const LeagueView = <M>(
         .class("league")
         .children(
           league.lastWeek !== undefined && LastWeekView(h, league.lastWeek),
-          h.p.class("league-week").children(weekLine(league.division, league.weekEndsAt)),
+          h.p
+            .class("league-week")
+            .children(
+              RewardIcon(h, "trophy", { division: league.division }),
+              weekLine(league.division, league.weekEndsAt),
+            ),
           h.div
             .class("league-mood")
             .children(
