@@ -1,11 +1,12 @@
 import type { ConceptProgress, CourseProgress, LessonProgress } from "@vca2/contracts";
 import { expect, test } from "vite-plus/test";
-import { searchConcepts } from "../src/search/conceptSearch.ts";
+import { type CourseWithProgress, searchConcepts } from "../src/search/conceptSearch.ts";
 
 const introduced = (conceptId: string, name: string): ConceptProgress => ({
   conceptId,
   status: "InProgress",
   name,
+  fact: { _tag: "Text", text: name },
   description: `À propos de ${name}.`,
 });
 
@@ -30,7 +31,7 @@ const progress = (lessons: ReadonlyArray<LessonProgress>): CourseProgress => ({
   xp: 0,
 });
 
-const courses = [
+const courses: ReadonlyArray<CourseWithProgress> = [
   {
     course: { courseId: "countries", title: "Pays du monde" },
     progress: progress([
@@ -57,7 +58,7 @@ const courses = [
   },
 ];
 
-const names = (query: string) => searchConcepts(courses, query).map(({ name }) => name);
+const names = (query: string) => searchConcepts(courses, query).map(({ concept }) => concept.name);
 
 test("a country's name finds all its Facts, whatever the case", () => {
   expect(names("FRANCE")).toEqual([
@@ -78,10 +79,13 @@ test("each result says its Course, Lesson, status and Description", () => {
       course: { courseId: "history", title: "Histoire" },
       lessonId: "antiquity",
       lessonTitle: "antiquity",
-      conceptId: "hammurabi",
-      name: "Code de Hammurabi",
-      status: "InProgress",
-      description: "À propos de Code de Hammurabi.",
+      concept: {
+        conceptId: "hammurabi",
+        status: "InProgress",
+        name: "Code de Hammurabi",
+        fact: { _tag: "Text", text: "Code de Hammurabi" },
+        description: "À propos de Code de Hammurabi.",
+      },
     },
   ]);
 });

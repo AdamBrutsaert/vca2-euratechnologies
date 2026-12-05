@@ -28,11 +28,11 @@ import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { LessonGraph } from "./progress/LessonGraph.ts";
 import { LessonOpening, lessonOpeningSequence } from "./progress/lessonOpening.ts";
-import { LessonPage } from "./progress/LessonPage.ts";
+import { LessonPageView } from "./progress/LessonPageView.ts";
 import { plural, playLabel, stateOf } from "./progress/lessons.ts";
 import { LessonsView, SaveLessonsView } from "./progress/lessonsView.ts";
-import { searchConcepts } from "./search/conceptSearch.ts";
-import { SearchPage } from "./search/SearchPage.ts";
+import { CourseWithProgress, searchConcepts } from "./search/conceptSearch.ts";
+import { SearchView } from "./search/SearchView.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
@@ -103,9 +103,7 @@ const LeagueState = Schema.TaggedUnion({
 /** Every Course with the Learner's progress in it, as the search screen knows them. */
 const SearchState = Schema.TaggedUnion({
   Loading: {},
-  Loaded: {
-    courses: Schema.Array(Schema.Struct({ course: CourseListing, progress: CourseProgress })),
-  },
+  Loaded: { courses: Schema.Array(CourseWithProgress) },
   FailedToLoad: {},
 });
 
@@ -210,13 +208,11 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedPlayLessonGraph: { lessonId: Schema.String },
   PickedLessonsView: { view: LessonsView },
   /** Opens the page of a Lesson of any Course: its Concepts, without starting a Session. */
-  RequestedLessonPage: { course: CourseListing, lessonId: Schema.String },
+  RequestedOpenLessonPage: { course: CourseListing, lessonId: Schema.String },
   /** The Lesson page goes back to its Course's Lessons, or to the search it was opened from. */
   ClickedBackFromLessonPage: {},
   ClickedSearch: {},
-  SucceededLoadSearch: {
-    courses: Schema.Array(Schema.Struct({ course: CourseListing, progress: CourseProgress })),
-  },
+  SucceededLoadSearch: { courses: Schema.Array(CourseWithProgress) },
   FailedLoadSearch: {},
   ClickedRetryLoadSearch: {},
   ChangedSearchQuery: { query: Schema.String },
@@ -588,7 +584,7 @@ const HomeCourseProgress = (
   const playingOpening = lessonOpening?.playing === true ? lessonOpening.lessons : null;
   return CourseProgressView(h, progress, {
     onPlay: (lessonId) => AppMessage.ClickedPlayLesson({ lessonId }),
-    onOpen: (lessonId) => AppMessage.RequestedLessonPage({ course, lessonId }),
+    onOpenLessonPage: (lessonId) => AppMessage.RequestedOpenLessonPage({ course, lessonId }),
     view: model.lessonsView,
     onPickView: (view) => AppMessage.PickedLessonsView({ view }),
     locked: {
@@ -601,8 +597,8 @@ const HomeCourseProgress = (
         props: { progress, opening: playingOpening },
         onEmit: {
           RequestedPlay: ({ lessonId }) => AppMessage.RequestedPlayLessonGraph({ lessonId }),
-          RequestedLessonPage: ({ lessonId }) =>
-            AppMessage.RequestedLessonPage({ course, lessonId }),
+          RequestedOpenLessonPage: ({ lessonId }) =>
+            AppMessage.RequestedOpenLessonPage({ course, lessonId }),
           TouchedLocked: ({ lessonId }) => AppMessage.TouchedLockedLesson({ lessonId }),
         },
       }),
@@ -734,7 +730,7 @@ export const AppNoDeps = Html.component({
     RequestedPlayLessonGraph: ($, { lessonId }) =>
       $.evolve(playLesson(lessonId)).viewTransition(sessionIn),
     // From the Course page, its progress is loaded already; from elsewhere, it may be another Course's.
-    RequestedLessonPage: ($, { course, lessonId }) => {
+    RequestedOpenLessonPage: ($, { course, lessonId }) => {
       const loaded =
         $.model.course?.courseId === course.courseId &&
         $.model.courseProgress._tag !== "FailedToLoad";
@@ -1340,7 +1336,7 @@ function LessonScreen(
               h.p.class("summary-empty").children("Cette leçon n’existe plus."),
           ),
       ),
-      ...(lesson === undefined ? [] : LessonPage(h, lesson, lessons)),
+      ...(lesson === undefined ? [] : LessonPageView(h, lesson, lessons)),
     ),
     playable &&
       h.div.class("page-footer").children(
@@ -1393,11 +1389,12 @@ function SearchScreen(h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.
           ),
       ),
       ...(search._tag === "Loaded"
-        ? SearchPage(h, {
+        ? SearchView(h, {
             query: model.searchQuery,
             found: searchConcepts(search.courses, model.searchQuery),
             onQuery: (query) => AppMessage.ChangedSearchQuery({ query }),
-            onOpen: ({ course, lessonId }) => AppMessage.RequestedLessonPage({ course, lessonId }),
+            onOpenLessonPage: ({ course, lessonId }) =>
+              AppMessage.RequestedOpenLessonPage({ course, lessonId }),
           })
         : []),
     ),

@@ -1,51 +1,41 @@
 import type { Html } from "@effect/ui/html";
-import { FaceView } from "../components/FaceView.ts";
+import { ConceptItem } from "../progress/ConceptItem.ts";
 import { plural } from "../progress/lessons.ts";
-import { statusLabels } from "../progress/LessonPage.ts";
 import type { FoundConcept } from "./conceptSearch.ts";
 
-/** One Concept found: its Fact, name, where it sits, its status and Description, and its Lesson page. */
-const FoundItem = <M>(h: Html.H<M>, found: FoundConcept, onOpen: (found: FoundConcept) => M) =>
-  h.li
-    .key(`${found.course.courseId}/${found.conceptId}`)
-    .class("concept-item")
-    .attr("data-status", found.status)
-    .children(
-      // The name says what it is, so the picture adds nothing to read out.
-      h.div
-        .class("concept-fact")
-        .children(found.fact !== undefined && FaceView(h, found.fact, { alt: "" })),
-      h.div.class("concept-text").children(
-        h.h3.class("concept-name").children(found.name),
-        h.p.class("concept-where").children(`${found.course.title} · ${found.lessonTitle}`),
-        h.p.class("concept-status").children(statusLabels[found.status]),
-        found.description !== undefined &&
-          h.p.class("concept-description").children(found.description),
-        h.button
-          .class("button button-secondary concept-open")
-          .attrs({
-            type: "button",
-            "aria-label": `Voir la leçon ${found.lessonTitle} (${found.course.title})`,
-          })
-          .on("click", onOpen(found))
-          .children("Voir la leçon"),
-      ),
-    );
+/** One Concept found: its row, with where it sits and the button to its Lesson page. */
+const FoundItem = <M>(
+  h: Html.H<M>,
+  found: FoundConcept,
+  onOpenLessonPage: (found: FoundConcept) => M,
+) =>
+  ConceptItem(h, found.concept, {
+    key: `${found.course.courseId}/${found.concept.conceptId}`,
+    where: `${found.course.title} · ${found.lessonTitle}`,
+    action: h.button
+      .class("button button-secondary concept-open")
+      .attrs({
+        type: "button",
+        "aria-label": `Voir la leçon ${found.lessonTitle} (${found.course.title})`,
+      })
+      .on("click", onOpenLessonPage(found))
+      .children("Voir la leçon"),
+  });
 
 /**
  * The search field and what it finds: the Concepts the Learner has met whose
  * name holds the query, or a word on why none does.
  */
-export const SearchPage = <M>(
+export const SearchView = <M>(
   h: Html.H<M>,
   options: {
     readonly query: string;
     readonly found: ReadonlyArray<FoundConcept>;
     readonly onQuery: (query: string) => M;
-    readonly onOpen: (found: FoundConcept) => M;
+    readonly onOpenLessonPage: (found: FoundConcept) => M;
   },
 ) => {
-  const { query, found, onQuery, onOpen } = options;
+  const { query, found, onQuery, onOpenLessonPage } = options;
   const blank = query.trim() === "";
   return [
     h.div.class("search-field").children(
@@ -80,6 +70,6 @@ export const SearchPage = <M>(
           ),
       ),
     found.length > 0 &&
-      h.ol.class("concept-list").children(...found.map((f) => FoundItem(h, f, onOpen))),
+      h.ol.class("concept-list").children(...found.map((f) => FoundItem(h, f, onOpenLessonPage))),
   ];
 };

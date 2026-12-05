@@ -825,15 +825,15 @@ const PlaceInPeriodicTableStep = (
   );
 };
 
-/**
- * The feedback under an Exercise, and the button to go on. `answerText` names
- * the correct answer in words.
- */
 /** The Concept's name as the Feedback reads it, e.g. "France (drapeau)". */
 const conceptName = (model: PlayingModel, conceptId: string): string =>
   model.answered?.feedback.masteryChanges.find((change) => change.conceptId === conceptId)?.name ??
   conceptId;
 
+/**
+ * The feedback under an Exercise, and the button to go on. `answerText` names
+ * the correct answer in words.
+ */
 const FeedbackFooter = (
   h: Html.H<typeof SessionMessage.Type>,
   model: PlayingModel,

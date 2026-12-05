@@ -50,8 +50,8 @@ export const LessonStatusLine = <M>(
 
 /** What a Lesson's card can do, each given its message: show its Concepts, and play it unless it is Locked. */
 export interface LessonActions<M> {
-  readonly onOpen?: ((lessonId: string) => M) | undefined;
-  readonly onPlay?: ((lessonId: string) => M) | undefined;
+  readonly onOpenLessonPage: (lessonId: string) => M;
+  readonly onPlay: (lessonId: string) => M;
 }
 
 /**
@@ -61,20 +61,18 @@ export interface LessonActions<M> {
 export const LessonButtons = <M>(
   h: Html.H<M>,
   lesson: LessonProgress,
-  { onOpen, onPlay }: LessonActions<M>,
+  { onOpenLessonPage, onPlay }: LessonActions<M>,
 ) => {
   const locked = stateOf(lesson) === "locked";
   const label = playLabel(lesson);
   return h.div.class("lesson-actions").children(
-    onOpen !== undefined &&
-      h.button
-        .class("button button-concepts")
-        .attr("type", "button")
-        .attr("aria-label", `Voir les concepts : ${lesson.title}`)
-        .on("click", onOpen(lesson.lessonId))
-        .children("Voir les concepts"),
-    onPlay !== undefined &&
-      !locked &&
+    h.button
+      .class("button button-concepts")
+      .attr("type", "button")
+      .attr("aria-label", `Voir les concepts : ${lesson.title}`)
+      .on("click", onOpenLessonPage(lesson.lessonId))
+      .children("Voir les concepts"),
+    !locked &&
       h.button
         .class("button button-lesson")
         .attr("type", "button")

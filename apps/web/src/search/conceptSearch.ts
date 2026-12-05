@@ -1,26 +1,19 @@
-import type {
-  CourseListing,
-  CourseProgress,
-  Face,
-  IntroducedConceptProgress,
-} from "@vca2/contracts";
+import { CourseListing, CourseProgress, type IntroducedConceptProgress } from "@vca2/contracts";
+import { Schema } from "effect";
 
 /** A Course with the Learner's progress in it, as search reads it. */
-export interface SearchedCourse {
-  readonly course: CourseListing;
-  readonly progress: CourseProgress;
-}
+export const CourseWithProgress = Schema.Struct({
+  course: CourseListing,
+  progress: CourseProgress,
+});
+export type CourseWithProgress = typeof CourseWithProgress.Type;
 
 /** A Concept the Learner has had an Introduction to, with where it sits. */
 export interface FoundConcept {
   readonly course: CourseListing;
   readonly lessonId: string;
   readonly lessonTitle: string;
-  readonly conceptId: string;
-  readonly name: string;
-  readonly fact: Face | undefined;
-  readonly status: IntroducedConceptProgress["status"];
-  readonly description: string | undefined;
+  readonly concept: IntroducedConceptProgress;
 }
 
 /** Lower case, without accents, and one kind of apostrophe: "États-Unis" reads "etats-unis". */
@@ -39,7 +32,7 @@ const normalized = (text: string) =>
  * Learner has had an Introduction to are ever offered; a blank query offers none.
  */
 export const searchConcepts = (
-  courses: ReadonlyArray<SearchedCourse>,
+  courses: ReadonlyArray<CourseWithProgress>,
   query: string,
 ): ReadonlyArray<FoundConcept> => {
   const wanted = normalized(query);
@@ -47,22 +40,8 @@ export const searchConcepts = (
   return courses.flatMap(({ course, progress }) =>
     progress.lessons.flatMap((lesson) =>
       lesson.concepts.flatMap((concept) => {
-        if (concept.status === "Unseen") return [];
-        const name = concept.name ?? concept.conceptId;
-        return normalized(name).includes(wanted)
-          ? [
-              {
-                course,
-                lessonId: lesson.lessonId,
-                lessonTitle: lesson.title,
-                conceptId: concept.conceptId,
-                name,
-                fact: concept.fact,
-                status: concept.status,
-                description: concept.description,
-              },
-            ]
-          : [];
+        if (concept.status === "Unseen" || !normalized(concept.name).includes(wanted)) return [];
+        return [{ course, lessonId: lesson.lessonId, lessonTitle: lesson.title, concept }];
       }),
     ),
   );

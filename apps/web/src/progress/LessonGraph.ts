@@ -35,13 +35,13 @@ const LessonGraphMessage = UiSchema.TaggedEnum({
   RequestedOpenLessonDialog: { triggerId: Schema.NullOr(Schema.String) },
   RequestedCloseLessonDialog: {},
   ClickedPlayLesson: { lessonId: Schema.String },
-  ClickedSeeConcepts: { lessonId: Schema.String },
+  ClickedOpenLessonPage: { lessonId: Schema.String },
 });
 
 export const LessonGraphEvents = UiSchema.TaggedEnum({
   RequestedPlay: { lessonId: Schema.String },
   /** "Voir les concepts" on a Lesson's card: its Lesson page should open. */
-  RequestedLessonPage: { lessonId: Schema.String },
+  RequestedOpenLessonPage: { lessonId: Schema.String },
   /** A Locked Lesson's card was opened: the Locked Tip explains it. */
   TouchedLocked: { lessonId: Schema.String },
 });
@@ -140,8 +140,8 @@ export const LessonGraph = Html.component({
     },
     RequestedCloseLessonDialog: ($) => $.evolve({ open: () => false }),
     ClickedPlayLesson: ($, { lessonId }) => $.emit(LessonGraphEvents.RequestedPlay({ lessonId })),
-    ClickedSeeConcepts: ($, { lessonId }) =>
-      $.emit(LessonGraphEvents.RequestedLessonPage({ lessonId })),
+    ClickedOpenLessonPage: ($, { lessonId }) =>
+      $.emit(LessonGraphEvents.RequestedOpenLessonPage({ lessonId })),
   },
   view: (h, model) => {
     const { lessons } = h.props.progress;
@@ -282,7 +282,8 @@ export const LessonGraph = Html.component({
                       ),
                     LessonMeter(h, shown, (label) => label.children("Maîtrisés")),
                     LessonFooter(h, shown, lessons, {
-                      onOpen: (lessonId) => LessonGraphMessage.ClickedSeeConcepts({ lessonId }),
+                      onOpenLessonPage: (lessonId) =>
+                        LessonGraphMessage.ClickedOpenLessonPage({ lessonId }),
                       onPlay: (lessonId) => LessonGraphMessage.ClickedPlayLesson({ lessonId }),
                     }),
                   ),

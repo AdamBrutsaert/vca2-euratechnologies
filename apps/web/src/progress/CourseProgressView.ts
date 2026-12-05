@@ -20,7 +20,7 @@ import { tipAnchor } from "../tips/tips.ts";
 export interface LessonsOnHome<M, G> {
   readonly onPlay: (lessonId: string) => M;
   /** Opens the Lesson page, which lists its Concepts; Locked Lessons too. */
-  readonly onOpen: (lessonId: string) => M;
+  readonly onOpenLessonPage: (lessonId: string) => M;
   /** The view last picked; the map falls back to the graph in a Course without one. */
   readonly view: LessonsView;
   readonly onPickView: (view: LessonsView) => M;
@@ -121,7 +121,7 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
   progress: CourseProgress,
   home: LessonsOnHome<M, G>,
 ) => {
-  const { onPlay, onOpen, locked } = home;
+  const { onPlay, onOpenLessonPage, locked } = home;
   const { offered: options, shown: view } = lessonsViewsOf(
     hasKnowledgeMap(progress.lessons),
     home.view,
@@ -197,7 +197,7 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                                 .children(...summary),
                             ]
                           : summary),
-                        LessonButtons(h, lesson, { onOpen, onPlay }),
+                        LessonButtons(h, lesson, { onOpenLessonPage, onPlay }),
                       );
                   }),
                 ),
