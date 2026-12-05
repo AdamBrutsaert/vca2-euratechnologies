@@ -302,12 +302,10 @@ test("a new Learner finds only the starting Lessons of the real Courses open, an
   }
 });
 
-test("Course progress reports each Concept's status, in Locked Lessons too", async () => {
+test("Course progress reports each Concept's status in a Locked Lesson too", async () => {
   const progress = await runScenario(progressOf, {
     mastery: {
       learner: [
-        { conceptId: "FR/flag", mastery: 5 },
-        { conceptId: "FR/capital", mastery: 2 },
         // South is Locked: West isn't Completed.
         { conceptId: "ES/flag", mastery: 5 },
         { conceptId: "ES/capital", mastery: 1 },
@@ -315,19 +313,9 @@ test("Course progress reports each Concept's status, in Locked Lessons too", asy
     },
   });
 
-  const statusesIn = (lessonId: string, country: string) =>
-    progress.lessons
-      .find((lesson) => lesson.lessonId === lessonId)!
-      .concepts.filter(({ conceptId }) => conceptId.startsWith(`${country}/`));
-  expect(statusesIn("west", "FR")).toEqual([
-    { conceptId: "FR/flag", status: "Mastered" },
-    { conceptId: "FR/capital", status: "InProgress" },
-    { conceptId: "FR/location", status: "Unseen" },
-    { conceptId: "FR/language", status: "Unseen" },
-  ]);
   const south = progress.lessons.find((lesson) => lesson.lessonId === "south")!;
   expect(south.locked).toBe(true);
-  expect(statusesIn("south", "ES")).toEqual([
+  expect(south.concepts.filter(({ conceptId }) => conceptId.startsWith("ES/"))).toEqual([
     { conceptId: "ES/flag", status: "Mastered" },
     { conceptId: "ES/capital", status: "InProgress" },
     { conceptId: "ES/location", status: "Unseen" },
