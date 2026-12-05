@@ -1,6 +1,6 @@
 # Learning
 
-An app where a **Learner** picks up **Concepts** from several **Courses** (geography, history, science…) through short, game-like **Sessions** of repeated **Exercises**, each played inside a **Lesson** they choose. A new **Concept** is introduced only after enough of the earlier ones are mastered.
+An app where a **Learner** picks up **Concepts** from several **Courses** (geography, history, science…) through short, game-like **Sessions** of repeated **Exercises**, each played inside a **Lesson** they choose among the ones not **Locked**. A **Lesson** opens once its **Prerequisites** are **Completed**, and inside it a new **Concept** is introduced only after enough of the earlier ones are mastered.
 
 ## Language
 
@@ -15,12 +15,16 @@ The kind of **Concept** the Flags & capitals **Course** uses: one attribute of o
 _Avoid_: Country (as a Concept)
 
 **Lesson**:
-An authored, themed group of **Concepts** that sit next to each other in a **Course**. The **Learner** picks one freely, in any order, and every **Session** is played inside one.
+An authored, themed group of **Concepts** that sit next to each other in a **Course**. The **Learner** picks any one that is not **Locked**, and every **Session** is played inside one.
 _Avoid_: Unit, chapter, topic
 
 **Course**:
-One subject, such as Flags & capitals: the authored, linear sequence of **Lessons**, and through them of **Concepts**. Its order is a suggestion to the **Learner** and decides the order in which a **Lesson**'s new **Concepts** are introduced.
+One subject, such as Flags & capitals: its authored **Lessons**, linked by their **Prerequisites**, and through them its **Concepts**. Its order decides the order in which a **Lesson**'s new **Concepts** are introduced.
 _Avoid_: Curriculum, path, track, subject, theme
+
+**Prerequisite**:
+A **Lesson** of the same **Course** that must be **Completed** before another one opens. A Lesson with several Prerequisites needs all of them; one with none is open from the start.
+_Avoid_: Requirement, dependency, parent
 
 ### Play
 
@@ -29,7 +33,7 @@ One sitting of play inside one **Lesson**, built from the **Learner**'s state, e
 _Avoid_: Lesson, round, quiz
 
 **Weak spots Session**:
-A **Session** across a whole **Course** rather than one **Lesson**, made only of **In progress** **Concepts**, picked by how recently they were answered wrong and how low their **Mastery** is. It has no **Introductions** and no **Reviews**.
+A **Session** across a whole **Course** rather than one **Lesson**, leaving out its **Locked** Lessons, made only of **In progress** **Concepts**, picked by how recently they were answered wrong and how low their **Mastery** is. It has no **Introductions** and no **Reviews**.
 _Avoid_: Mistakes session, practice session, catch-up
 
 **Exercise**:
@@ -53,7 +57,7 @@ An **Exercise** answered wrong and queued again at the end of the same **Session
 _Avoid_: Redo, mistake queue
 
 **Review**:
-An **Exercise** in a **Session** about a **Concept** that is already **Mastered**, there to check the Learner still remembers it. A **Session** has one **Review** from another **Lesson** of the same **Course**, so earlier **Lessons** are not forgotten.
+An **Exercise** in a **Session** about a **Concept** that is already **Mastered**, there to check the Learner still remembers it. A **Session** has one **Review** from another **Lesson** of the same **Course** that is not **Locked**, so earlier **Lessons** are not forgotten.
 _Avoid_: Refresher, practice
 
 **Introduction**:
@@ -78,6 +82,14 @@ _Avoid_: Learning, active, unlocked
 A **Concept** whose **Mastery** has reached the mastery threshold.
 _Avoid_: Learned, completed, known
 
+**Completed**:
+A **Lesson** whose **Concepts** have all been **Mastered** at the same time at least once. It stays Completed even when their **Mastery** drops later.
+_Avoid_: Finished, passed, mastered (for a Lesson)
+
+**Locked**:
+A **Lesson** whose **Prerequisites** are not all **Completed**. It cannot be played, and its **Concepts** appear in no **Session**, whatever progress the **Learner** already has on them.
+_Avoid_: Closed, unavailable
+
 **Daily goal**:
 The number of **Sessions** of any kind a **Learner** must finish in one day, on their local calendar.
 _Avoid_: Target, quota
@@ -93,7 +105,7 @@ Points a **Learner** earns by playing: for each **Exercise** answered right the 
 _Avoid_: Score, points
 
 **Achievement**:
-A one-time reward a **Learner** unlocks by reaching a milestone, such as a seven-day **Streak** or a **Lesson** fully **Mastered**.
+A one-time reward a **Learner** unlocks by reaching a milestone, such as a seven-day **Streak** or a **Lesson** **Completed**.
 _Avoid_: Badge, trophy, medal
 
 **League**:
