@@ -11,11 +11,16 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 // Sessions
 // ---------------------------------------------------------------------------
 
-/** Something the web app shows the Learner: a piece of text, a flag, or a country highlighted on a map. */
+/**
+ * Something the web app shows the Learner: a piece of text, a flag, a country
+ * highlighted on a map, or every official language of a country.
+ */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Flag: { countryCode: Schema.String },
   Map: { countryCode: Schema.String },
+  /** A country's official languages, as French names in lower case, the main one first. */
+  Languages: { names: Schema.Array(Schema.String) },
 });
 export type Face = typeof Face.Type;
 
@@ -143,8 +148,17 @@ export type Progress = typeof Progress.Type;
  */
 export const TimeZone = Schema.String;
 
+/**
+ * What a Session is built from: `Regular` introduces, practises and reviews;
+ * `WeakSpots` practises only In progress Concepts, the weakest first.
+ */
+export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
+export type SessionKind = typeof SessionKind.Type;
+
 export const StartSessionRequest = Schema.Struct({
   learnerId: Schema.String,
+  /** `Regular` when missing. */
+  kind: Schema.optionalKey(SessionKind),
   timeZone: Schema.optionalKey(TimeZone),
 });
 
@@ -250,11 +264,19 @@ export class ExerciseNotCurrent extends Schema.TaggedError<ExerciseNotCurrent>()
   { httpApiStatus: 409 },
 ) {}
 
+/** A Weak spots Session was asked for, but the Learner has no In progress Concept. */
+export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
+  "NothingInProgress",
+  { learnerId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
+      error: NothingInProgress,
     }),
   )
   .add(

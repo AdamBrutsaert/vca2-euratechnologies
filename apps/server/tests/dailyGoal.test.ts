@@ -27,7 +27,7 @@ const summaryOf = (turns: ReadonlyArray<Turn>) => {
 
 /** Plays a whole Session and keeps what its summary says about the Daily goal. */
 const finishSession = (client: Client, learnerId: string, timeZone?: string) =>
-  Effect.map(playSession(client, learnerId, undefined, timeZone), (turns) => {
+  Effect.map(playSession(client, learnerId, undefined, { timeZone }), (turns) => {
     const summary = summaryOf(turns);
     return { justMet: summary.dailyGoalJustMet, ...summary.courseProgress.dailyGoal };
   });
@@ -105,4 +105,18 @@ test("a Session finished at 23:30 counts for the Learner's local day, not the UT
 
   expect(thatEvening).toEqual({ finishedToday: 2, goal: 2, streak: 1 });
   expect(nextMorning).toEqual({ finishedToday: 0, goal: 2, streak: 1 });
+});
+
+test("a Weak spots Session counts toward the Daily goal like a regular one", async () => {
+  const dailyGoal = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        yield* playSession(client, "learner");
+        yield* playSession(client, "learner", undefined, { kind: "WeakSpots" });
+        return yield* dailyGoalOf(client, "learner");
+      }),
+    { mastery: { learner: [{ conceptId: "FR/flag", mastery: 1 }] } },
+  );
+
+  expect(dailyGoal).toEqual({ finishedToday: 2, goal: 2, streak: 1 });
 });
