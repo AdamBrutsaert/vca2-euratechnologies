@@ -6,6 +6,8 @@ import { capital, country } from "./country.ts";
  * Cyprus and the Caucasus too.
  * Jerusalem's status is disputed: Israel's capital is given as Jérusalem and
  * Palestine's as Jérusalem-Est, with Ramallah, its seat of government.
+ * Each country describes its flag, capital and location. Descriptions
+ * drafted for human review.
  */
 export const middleEast: ReadonlyArray<Lesson> = [
   {

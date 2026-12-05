@@ -196,7 +196,7 @@ export const elements: Elements = {
           "F",
           "Fluor",
           "halogen",
-          "Gaz jaune pâle, le plus réactif de tous les éléments. Sous forme de fluorures, il protège l’émail des dents dans les dentifrices.",
+          "Gaz jaune pâle, le plus réactif de tous les éléments. Ajouté aux dentifrices, il protège l’émail des dents contre les caries.",
         ],
         [
           10,
@@ -315,7 +315,7 @@ export const elements: Elements = {
           "Cr",
           "Chrome",
           "transitionMetal",
-          "Métal brillant et dur. Il rend l’acier inoxydable et donne aux pièces chromées leur éclat de miroir ; il colore aussi le rubis en rouge.",
+          "Métal brillant et dur. Il rend l’acier inoxydable et donne aux robinets et pare-chocs leur éclat de miroir ; il colore aussi le rubis en rouge.",
         ],
         [
           25,
@@ -399,7 +399,7 @@ export const elements: Elements = {
           "Kr",
           "Krypton",
           "nobleGas",
-          "Gaz inerte et rare de l’air. Il remplit certaines ampoules et isole des doubles vitrages ; la kryptonite de Superman lui doit son nom.",
+          "Gaz inerte et rare de l’air, découvert à Londres en 1898. Il remplit certaines ampoules et isole des doubles vitrages.",
         ],
       ],
     ),
@@ -1004,7 +1004,7 @@ export const elements: Elements = {
           "Ts",
           "Tennesse",
           "halogen",
-          "Élément radioactif artificiel nommé d’après le Tennessee, l’État américain dont les laboratoires ont fourni de quoi le créer.",
+          "Élément radioactif artificiel créé en 2010 en Russie, à partir d’une cible de berkélium produite dans un laboratoire américain.",
           ["Tennessine"],
         ],
         [

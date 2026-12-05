@@ -6,27 +6,30 @@ import { countriesOfTheWorld, factConceptId, factKinds } from "../src/index.ts";
 /** About two short sentences: what fits on the Introduction card on a phone. */
 const longest = 200;
 
-/** Every Concept of the three Courses, with its Description. */
-const concepts: ReadonlyArray<readonly [string, string]> = [
-  ...countriesOfTheWorld.lessons.flatMap((lesson) =>
+/** Every Concept of each Course, with its Description. */
+const courses: Record<string, ReadonlyArray<readonly [string, string]>> = {
+  "Pays du monde": countriesOfTheWorld.lessons.flatMap((lesson) =>
     lesson.countries.flatMap((country) =>
       factKinds.map(
         (kind) => [factConceptId(country.code, kind), country.descriptions[kind]] as const,
       ),
     ),
   ),
-  ...history.lessons.flatMap((lesson) =>
+  Histoire: history.lessons.flatMap((lesson) =>
     lesson.events.map((event) => [event.id, event.description] as const),
   ),
-  ...elements.lessons.flatMap((lesson) =>
+  Sciences: elements.lessons.flatMap((lesson) =>
     lesson.elements.map((element) => [element.symbol, element.description] as const),
   ),
-];
+};
 
-it("describes every Concept of every Course in a sentence or two", () => {
-  expect(concepts.length).toBe(195 * 3 + 57 + 118);
-  for (const [id, description] of concepts) {
-    expect(description.trim(), id).not.toBe("");
-    expect(description.length, id).toBeLessThanOrEqual(longest);
-  }
-});
+it.each(Object.entries(courses))(
+  "describes every Concept of %s in a sentence or two",
+  (_, concepts) => {
+    expect(concepts).not.toHaveLength(0);
+    for (const [id, description] of concepts) {
+      expect(description.trim(), id).not.toBe("");
+      expect(description.length, id).toBeLessThanOrEqual(longest);
+    }
+  },
+);

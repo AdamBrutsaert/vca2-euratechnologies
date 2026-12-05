@@ -4,6 +4,8 @@ import { capital, country } from "./country.ts";
 /**
  * Asia's Lessons, in Course order. Western Asia (Turkey, Iran, the Arabian
  * Peninsula, the Levant and the Caucasus) is in the Middle East's Lessons.
+ * Each country describes its flag, capital and location. Descriptions
+ * drafted for human review.
  */
 export const asia: ReadonlyArray<Lesson> = [
   {
@@ -23,7 +25,7 @@ export const asia: ReadonlyArray<Lesson> = [
         descriptions: {
           flag: "Un disque rouge sur fond blanc, le Hinomaru, « cercle du soleil » : le pays se voit comme celui du soleil levant, à l’est du continent.",
           capital:
-            "Son nom signifie « capitale de l’Est » ; l’ancienne Edo forme la plus grande agglomération du monde, avec environ 37 millions d’habitants.",
+            "Son nom signifie « capitale de l’Est » ; l’ancienne Edo forme l’une des plus grandes agglomérations du monde, avec environ 37 millions d’habitants.",
           location:
             "Archipel du Pacifique à l’est de l’Asie, face à la Corée et à la Chine ; il compte quatre grandes îles et des milliers d’îlots.",
         },

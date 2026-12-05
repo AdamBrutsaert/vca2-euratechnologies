@@ -21,7 +21,7 @@ export const africa: ReadonlyArray<Lesson> = [
       }),
       country("EG", "Égypte", [capital("Le Caire", "Cairo")], {
         descriptions: {
-          flag: "Rouge, blanc et noir : les couleurs panarabes, nées de la révolution de 1952 et partagées avec le Soudan, l’Irak, la Syrie et le Yémen. Au centre, l’aigle doré de Saladin.",
+          flag: "Rouge, blanc et noir : les couleurs panarabes, nées de la révolution de 1952 et partagées avec le Soudan, l’Irak et le Yémen. Au centre, l’aigle doré de Saladin.",
           capital:
             "Plus grande ville du monde arabe, sur les rives du Nil ; les pyramides de Gizeh se dressent à ses portes.",
           location:
