@@ -316,6 +316,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@vca2/course':
+        specifier: workspace:*
+        version: link:../course
       effect:
         specifier: 'catalog:'
         version: 4.2.0

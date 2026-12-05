@@ -16,7 +16,10 @@
   --lolo-cheek: oklch(0.76 0.13 15);
   --lolo-tongue: oklch(0.68 0.17 20);
   --lolo-tear: oklch(0.76 0.1 230);
-  /* Lolo's pond: a clear blue-teal, lighter than any Course solid. */
+  /* Lolo's pond: a clear blue-teal, lighter than any Course solid. Pure
+     decoration, so it is kept soft on purpose: water on page 1.2:1, its edge
+     on page 1.9:1 and on the water 1.6:1, bubble on water 1.2:1 (the bubble
+     reads by its edge, 1.9:1). Nothing is told by the pond alone. */
   --lolo-water: oklch(0.93 0.04 215);
   --lolo-water-edge: oklch(0.78 0.08 220);
   --lolo-bubble: oklch(0.99 0.01 215);

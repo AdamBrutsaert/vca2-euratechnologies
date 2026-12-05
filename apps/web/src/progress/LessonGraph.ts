@@ -4,7 +4,6 @@ import { Dialog } from "@effect/ui-kit";
 import { CourseIcon, CourseProgress, type LessonProgress } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { Icon } from "../components/Icon.ts";
-import { CourseIconView } from "../courses/courseLook.ts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { type LessonState, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { layOutLessonGraph } from "./lessonGraphLayout.ts";
@@ -135,7 +134,7 @@ const LessonRound = <M>(
             ? Icon(h, "lock")
             : state === "completed"
               ? Icon(h, "star")
-              : courseIcon !== null && CourseIconView(h, courseIcon),
+              : courseIcon !== null && Icon(h, courseIcon),
         ),
       // The lock it had, breaking: drawn only, the Lesson is open now.
       unlocking && h.span.class("lesson-node-breaking-lock").children(Icon(h, "lock")),

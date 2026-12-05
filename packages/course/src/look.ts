@@ -4,11 +4,16 @@
  * Course declares its look here, next to its content.
  */
 
-/** The named Course colours. None is green, red or coral, so a Course never reads as feedback or brand. */
-export type CourseColor = "sky" | "amber" | "violet";
+/**
+ * The named Course colours. None is green, red or coral, so a Course never
+ * reads as feedback or brand. The contract's `CourseColor` is built from this list.
+ */
+export const courseColors = ["sky", "amber", "violet"] as const;
+export type CourseColor = (typeof courseColors)[number];
 
-/** The Course icons. */
-export type CourseIcon = "globe" | "hourglass" | "flask";
+/** The Course icons. The contract's `CourseIcon` is built from this list. */
+export const courseIcons = ["globe", "hourglass", "flask"] as const;
+export type CourseIcon = (typeof courseIcons)[number];
 
 /** A Course's colour and icon. */
 export interface CourseLook {

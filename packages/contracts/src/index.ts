@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { courseColors, courseIcons } from "@vca2/course/look";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 export const HealthStatus = Schema.Struct({ status: Schema.Literal("ok") });
@@ -579,11 +580,11 @@ export const ProgressGroup = HttpApiGroup.make("progress")
  * A Course's colour, from a fixed set: the web app maps it to the Course's
  * theme tokens (`data-course-color`).
  */
-export const CourseColor = Schema.Literals(["sky", "amber", "violet"]);
+export const CourseColor = Schema.Literals(courseColors);
 export type CourseColor = typeof CourseColor.Type;
 
 /** A Course's icon, from a fixed set the web app knows how to draw. */
-export const CourseIcon = Schema.Literals(["globe", "hourglass", "flask"]);
+export const CourseIcon = Schema.Literals(courseIcons);
 export type CourseIcon = typeof CourseIcon.Type;
 
 /** A Course as the Course list shows it. */

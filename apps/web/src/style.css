@@ -94,7 +94,8 @@
   --color-border-subtle: var(--gray-200);
   --color-text: var(--gray-900);
   --color-text-secondary: var(--gray-600);
-  /* Accent is coral. On-accent on accent 4.7:1; accent on page 4.5:1. */
+  /* Accent is coral. On-accent on accent 4.7:1; accent on page 4.47:1, so
+     the accent solid is a fill, border or icon on the page, never text. */
   --color-accent-solid: var(--coral-600);
   --color-accent-solid-hover: var(--coral-700);
   /* The 3D edge under an accent button: on page 8.8:1. */
@@ -106,6 +107,8 @@
   --color-focus: var(--coral-700);
   /* The 3D edge under a secondary button is its border: on page 3.8:1. */
   --color-control-edge: var(--gray-500);
+  /* The light lip along the top of a round 3D control: decoration only. */
+  --color-button-shine: color-mix(in oklch, var(--gray-0) 25%, transparent);
   /* Success: text on its background 7.7:1, border on page 3.5:1 and on its
      background 3.2:1. Danger: text 7.5:1, border on page 4.5:1 and on its
      background 4.0:1. */
@@ -162,8 +165,10 @@
   --color-medal-obsidian-edge: var(--obsidian-900);
   --color-medal-diamond: var(--diamond-200);
   --color-medal-diamond-edge: var(--diamond-600);
-  /* A filled icon's highlight, and a muted one (no Streak yet, locked). */
+  /* A filled icon's highlight. */
   --color-icon-shine: var(--gray-0);
+  /* A reward not earned yet: a pale fill whose outline carries the shape,
+     muted edge on page 3.8:1, on white 3.9:1 and on the muted fill 3.1:1. */
   --color-icon-muted: var(--gray-200);
   --color-icon-muted-edge: var(--gray-500);
   /* Daily goal target: coral, its edge on surface 9.2:1. */
@@ -212,11 +217,12 @@
   --color-ptable-cell-border: var(--gray-500);
   --color-ptable-mini-cell: var(--gray-300);
 
-  /* Course theme: a container with `data-course-color` swaps these four (and
-     the text on the solid). Without a key they fall back to neutral grey.
-     Neutral: on-solid on solid 6.8:1, on-subtle on subtle 15.2:1, solid on
-     page 6.5:1. */
+  /* Course theme: a container with `data-course-color` swaps these (the
+     border is the one to draw on the subtle fill, 3:1 or more). Without a key
+     they fall back to neutral grey. Neutral: on-solid on solid 6.8:1,
+     on-subtle on subtle 15.2:1, solid on page 6.5:1, border on subtle 6.0:1. */
   --course-solid: var(--gray-600);
+  --course-border: var(--gray-600);
   --course-solid-edge: var(--gray-900);
   --course-subtle: var(--gray-100);
   --course-on-subtle: var(--gray-900);
@@ -262,10 +268,13 @@
 /* Course theme scales. Sky: on-solid on solid 4.6:1, on-subtle on subtle
    7.3:1, solid on page 4.4:1. Amber (dark text on a mid fill, so it doesn't
    read as XP gold or the Streak): on-solid on solid 5.4:1, on-subtle on
-   subtle 6.5:1, solid on page 3.1:1. Violet: on-solid on solid 5.5:1,
-   on-subtle on subtle 7.9:1, solid on page 5.3:1. */
+   subtle 6.5:1, solid on page 3.1:1, so its border on subtle is the dark
+   edge (6.5:1; the solid would be 2.8:1). Sky border on subtle 4.0:1.
+   Violet: on-solid on solid 5.5:1, on-subtle on subtle 7.9:1, solid on page
+   5.3:1, border on subtle 4.8:1. */
 [data-course-color="sky"] {
   --course-solid: var(--sky-600);
+  --course-border: var(--sky-600);
   --course-solid-edge: var(--sky-800);
   --course-subtle: var(--sky-100);
   --course-on-subtle: var(--sky-800);
@@ -274,6 +283,7 @@
 
 [data-course-color="amber"] {
   --course-solid: var(--amber-500);
+  --course-border: var(--amber-800);
   --course-solid-edge: var(--amber-800);
   --course-subtle: var(--amber-100);
   --course-on-subtle: var(--amber-800);
@@ -282,6 +292,7 @@
 
 [data-course-color="violet"] {
   --course-solid: var(--violet-600);
+  --course-border: var(--violet-600);
   --course-solid-edge: var(--violet-800);
   --course-subtle: var(--violet-100);
   --course-on-subtle: var(--violet-800);
@@ -976,7 +987,7 @@ button:disabled {
 }
 
 .option[data-picked] {
-  border-color: var(--course-solid);
+  border-color: var(--course-border);
   background: var(--course-subtle);
 }
 
@@ -1281,7 +1292,7 @@ button:disabled {
 }
 
 .timeline-place:hover:not(:has(:disabled)) {
-  border-color: var(--course-solid);
+  border-color: var(--course-border);
   background: var(--course-subtle);
 }
 
@@ -1302,7 +1313,7 @@ button:disabled {
 .timeline-place:has(:checked),
 .timeline-place[data-state] {
   border-style: solid;
-  border-color: var(--course-solid);
+  border-color: var(--course-border);
   background: var(--course-subtle);
 }
 
@@ -1730,7 +1741,7 @@ button:disabled {
   width: 100%;
   min-height: 4.5rem;
   padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--course-solid);
+  border: 2px solid var(--course-border);
   border-radius: var(--radius-lg);
   background: var(--course-subtle);
   box-shadow: 0 var(--press-depth) 0 var(--course-solid-edge);
@@ -2452,7 +2463,7 @@ button.lesson-badge {
   background: var(--course-solid);
   box-shadow:
     0 var(--press-depth) 0 var(--round-edge),
-    inset 0 3px 0 color-mix(in oklch, var(--gray-0) 25%, transparent);
+    inset 0 3px 0 var(--color-button-shine);
   color: var(--course-on-solid);
   transition:
     translate 100ms ease-out,
@@ -2470,7 +2481,7 @@ button.lesson-badge {
   translate: 0 var(--press-depth);
   box-shadow:
     0 0 0 var(--round-edge),
-    inset 0 3px 0 color-mix(in oklch, var(--gray-0) 25%, transparent);
+    inset 0 3px 0 var(--color-button-shine);
 }
 
 @media (hover: hover) {
@@ -3487,7 +3498,7 @@ button.lesson-badge {
 }
 
 .achievement-card-kicker {
-  color: var(--color-streak);
+  color: var(--color-streak-text);
   font: var(--text-label);
 }
 
