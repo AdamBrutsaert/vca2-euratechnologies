@@ -1,0 +1,73 @@
+import { Effect } from "effect";
+import { expect, test } from "vite-plus/test";
+import { defaultTuning } from "../src/Tuning.ts";
+import { choose, fixtureCourse, playSession, runScenario, type Turn } from "./harness.ts";
+
+/** The IDs of the Achievements the Session's summary says it unlocked. */
+const unlockedBy = (turns: ReadonlyArray<Turn>) => {
+  const last = turns[turns.length - 1]!.answered.next;
+  if (last._tag !== "Finished") throw new Error("The Session did not finish");
+  return last.summary.achievementsUnlocked.map(({ achievementId }) => achievementId);
+};
+
+test("an Achievement unlocks once, in the summary of the Session that earned it", async () => {
+  let answers = 0;
+  const { first, second, third } = await runScenario((client) =>
+    Effect.gen(function* () {
+      const first = yield* playSession(client, "learner", (exercise) =>
+        choose(exercise, ++answers !== 1),
+      );
+      const second = yield* playSession(client, "learner");
+      const third = yield* playSession(client, "learner");
+      return { first, second, third };
+    }),
+  );
+
+  expect(unlockedBy(first)).toEqual(["first-session"]);
+  expect(unlockedBy(second)).toEqual(["perfect-session"]);
+  expect(unlockedBy(third)).toEqual([]);
+});
+
+test("mastering every Concept of a Lesson unlocks its Achievement, whichever Lesson is played", async () => {
+  const south = fixtureCourse.lessons.find(({ id }) => id === "south")!;
+  const kinds = ["flag", "capital", "location", "language"];
+  const mastered = south.countries.flatMap(({ code }) =>
+    kinds.map((kind) => ({
+      conceptId: `${code}/${kind}`,
+      mastery: defaultTuning.masteryThreshold,
+    })),
+  );
+
+  const turns = await runScenario((client) => playSession(client, "learner"), {
+    mastery: { learner: mastered },
+  });
+
+  expect(unlockedBy(turns)).toContain("lesson-mastered");
+});
+
+test("the catalogue is listed with each Achievement's state, per Learner", async () => {
+  const { mine, theirs } = await runScenario((client) =>
+    Effect.gen(function* () {
+      yield* playSession(client, "learner");
+      const list = (learnerId: string) => client.achievements.list({ params: { learnerId } });
+      return { mine: yield* list("learner"), theirs: yield* list("other") };
+    }),
+  );
+
+  const unlocked = (list: typeof mine) =>
+    list.filter((achievement) => achievement.unlocked).map(({ achievementId }) => achievementId);
+  expect(mine.map(({ achievementId }) => achievementId)).toEqual([
+    "first-session",
+    "perfect-session",
+    "streak-3",
+    "streak-7",
+    "streak-30",
+    "lesson-mastered",
+    "xp-100",
+    "xp-500",
+    "mastered-50",
+  ]);
+  expect(unlocked(mine)).toEqual(["first-session", "perfect-session"]);
+  expect(theirs.every((achievement) => !achievement.unlocked)).toBe(true);
+  expect(mine.every(({ title, description }) => title !== "" && description !== "")).toBe(true);
+});

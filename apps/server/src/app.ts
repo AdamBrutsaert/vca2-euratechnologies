@@ -1,6 +1,8 @@
 import { Api } from "@vca2/contracts";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
+import { AchievementStore } from "./AchievementStore.ts";
+import { achievements, listingOf } from "./Achievements.ts";
 import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { today } from "./DailyGoal.ts";
@@ -13,7 +15,7 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs the Courses, a Progress store, a Session store and an XP store. */
+/** Needs the Courses, a Progress store, a Session store, an XP store and an Achievement store. */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",
@@ -70,6 +72,25 @@ export const CoursesLive = HttpApiBuilder.group(
   }),
 );
 
+/** Needs an Achievement store. */
+export const AchievementsLive = HttpApiBuilder.group(
+  Api,
+  "achievements",
+  Effect.fn(function* (handlers) {
+    const store = yield* AchievementStore;
+    return handlers.handle("list", ({ params }) =>
+      store.unlocked(params.learnerId).pipe(
+        Effect.map((unlocked) =>
+          achievements.map((achievement) => ({
+            ...listingOf(achievement),
+            unlocked: unlocked.has(achievement.achievementId),
+          })),
+        ),
+      ),
+    );
+  }),
+);
+
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([HealthLive, SessionsLive, ProgressLive, CoursesLive]),
+  Layer.provide([HealthLive, SessionsLive, ProgressLive, CoursesLive, AchievementsLive]),
 );
