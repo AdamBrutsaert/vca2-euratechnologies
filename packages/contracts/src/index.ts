@@ -179,6 +179,8 @@ export const Feedback = Schema.Struct({
   watchSpelling: Schema.optionalKey(Schema.String),
   /** One entry per Concept the answer scored. */
   masteryChanges: Schema.Array(MasteryChange),
+  /** The Run after this answer: Exercises answered right in a row in this Session, Retries included. */
+  run: Schema.Int,
 });
 export type Feedback = typeof Feedback.Type;
 

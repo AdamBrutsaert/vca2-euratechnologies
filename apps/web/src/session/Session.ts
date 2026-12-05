@@ -52,6 +52,8 @@ const Playing = {
   failedToSubmit: Schema.Boolean,
   /** The server lost the previous Session (e.g. on a restart), so this one replaced it. */
   replacedLostSession: Schema.Boolean,
+  /** The Run after the last answer, as the server counted it. */
+  run: Schema.Int,
   /** Right answers in a row so far, for Lolo to cheer a run. */
   rightInARow: Schema.Int,
   /** Mistakes in a row so far, for Lolo to comfort the Learner. */
@@ -253,6 +255,8 @@ export const SessionNoDeps = Html.component({
         answered: null,
         failedToSubmit: false,
         replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
+        // A new Session, even one replacing a lost Session, starts its Run from 0.
+        run: 0,
         // A replaced Session carries on the run the Learner was on.
         rightInARow: $.model._tag === "Playing" ? $.model.rightInARow : 0,
         wrongInARow: $.model._tag === "Playing" ? $.model.wrongInARow : 0,
@@ -379,6 +383,7 @@ export const SessionNoDeps = Html.component({
         ...model,
         answered,
         progress: answered.next.progress,
+        run: answered.feedback.run,
         rightInARow,
         wrongInARow,
         masteredBurst: mastered,
@@ -515,6 +520,7 @@ export const SessionNoDeps = Html.component({
                 .on("click", SessionMessage.ClickedLeave())
                 .children(Icon(h, "cross")),
               ProgressBar(h, model.progress),
+              RunMeter(h, model.run),
               MuteToggle(h, h.props.muted, SessionMessage.ClickedMute()),
             ),
           // Rendered before it has text, so screen readers announce what lands in it.
@@ -570,6 +576,23 @@ const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => 
       ),
   });
 };
+
+/** How hot the Run meter looks: from 0 (cold) to 3, at a Run of 3, 5 and 10 or more. */
+const heatOf = (run: number) => (run >= 10 ? 3 : run >= 5 ? 2 : run >= 3 ? 1 : 0);
+
+/** The Run in the Session header: a flame and a count that heat up as the Run grows. */
+const RunMeter = <M>(h: Html.H<M>, run: number) =>
+  h.div
+    .class("run-meter")
+    .attr("data-heat", String(heatOf(run)))
+    .children(
+      Icon(h, "flame"),
+      // Keyed by the Run, so the count mounts and pops each time it changes.
+      h.span.key(`run-${run}`).class("run-count").attr("aria-hidden", "true").children(String(run)),
+      h.span
+        .class("visually-hidden")
+        .children(`${run} bonne${run > 1 ? "s" : ""} réponse${run > 1 ? "s" : ""} d’affilée`),
+    );
 
 /**
  * Names a flag or map option by its number: its country would give the
