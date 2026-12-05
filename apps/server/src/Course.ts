@@ -21,6 +21,8 @@ export interface Question {
   readonly text: string;
   readonly prompt: Face;
   readonly answer: Face;
+  /** For Games where the Learner types: every name accepted, including the answer's. */
+  readonly accepted?: ReadonlyArray<string>;
 }
 
 /**

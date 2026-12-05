@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./flags": "./src/flags.ts"
+    "./flags": "./src/flags.ts",
+    "./map": "./src/map.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",

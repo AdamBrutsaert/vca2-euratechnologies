@@ -1,6 +1,8 @@
 import type { Answer, Feedback, Verdict } from "@vca2/contracts";
 import type { MatchedConcept, PlannedExercise } from "./SessionBuilder.ts";
 
+type GradedFeedback = Omit<Feedback, "masteryChanges">;
+
 /** How the answer went for one Concept. */
 export interface Score {
   readonly conceptId: string;
@@ -8,26 +10,31 @@ export interface Score {
 }
 
 export interface Graded {
-  readonly feedback: Omit<Feedback, "masteryChanges">;
+  readonly feedback: GradedFeedback;
   /** One per Concept the answer scored. */
   readonly scores: ReadonlyArray<Score>;
 }
 
 /** Checks the Learner's answer against a planned Exercise. Mastery is scored separately. */
 export const grade = (planned: PlannedExercise, answer: Answer): Graded => {
-  if (planned.matchPairs !== undefined) {
-    return gradeMatchPairs(planned, planned.matchPairs, answer);
+  if (planned.matchPairs !== undefined) return gradeMatchPairs(planned, planned.matchPairs, answer);
+  const feedback = gradeOne(planned, answer);
+  return { feedback, scores: [{ conceptId: planned.conceptId, verdict: feedback.verdict }] };
+};
+
+/** Grades an answer about a single Concept. */
+const gradeOne = (planned: PlannedExercise, answer: Answer): GradedFeedback => {
+  const { solution, correctAnswer } = planned;
+  switch (answer._tag) {
+    case "MultipleChoice": {
+      const correct = solution._tag === "MultipleChoice" && answer.optionId === solution.optionId;
+      return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
+    }
+    case "TypeAnswer":
+      return gradeTyped(planned, answer.text);
+    case "MatchPairs":
+      return { verdict: "wrong", correctAnswer, solution };
   }
-  const { solution } = planned;
-  const correct =
-    answer._tag === "MultipleChoice" &&
-    solution._tag === "MultipleChoice" &&
-    answer.optionId === solution.optionId;
-  const verdict = correct ? "correct" : "wrong";
-  return {
-    feedback: { verdict, correctAnswer: planned.correctAnswer, solution },
-    scores: [{ conceptId: planned.conceptId, verdict }],
-  };
 };
 
 /**
@@ -72,4 +79,63 @@ const gradeMatchPairs = (
     },
     scores,
   };
+};
+
+/** Names from this many letters (once normalized) forgive one typo. */
+const typoMinLength = 5;
+
+/**
+ * Accepts a typed name forgivingly: any accepted name, ignoring case,
+ * accents, hyphens, spaces, apostrophes and a leading article; and with one
+ * typo on a longer name, in which case the feedback gives the spelling to watch.
+ */
+const gradeTyped = (planned: PlannedExercise, text: string): GradedFeedback => {
+  const { solution, correctAnswer } = planned;
+  const typed = normalize(text);
+  const accepted = planned.accepted ?? [];
+  if (typed !== "" && accepted.some((name) => normalize(name) === typed)) {
+    return { verdict: "correct", correctAnswer, solution };
+  }
+  const meant = accepted.find((name) => {
+    const target = normalize(name);
+    return target.length >= typoMinLength && withinOneEdit(typed, target);
+  });
+  if (meant !== undefined) {
+    return { verdict: "correct", correctAnswer, solution, watchSpelling: meant };
+  }
+  return { verdict: "wrong", correctAnswer, solution };
+};
+
+/**
+ * Keeps only the letters and digits that tell names apart: lower case, no
+ * accents, no leading le, la, les or l', no spaces, hyphens or punctuation.
+ */
+const normalize = (name: string): string =>
+  name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
+    .replace(/[’‘`´]/g, "'")
+    .trim()
+    .replace(/^(?:(?:le|la|les)[\s-]+|l'\s*)/, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Whether one insertion, deletion, substitution or swap of neighbours turns `a` into `b`. */
+const withinOneEdit = (a: string, b: string): boolean => {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA--;
+    endB--;
+  }
+  const restA = a.slice(start, endA);
+  const restB = b.slice(start, endB);
+  if (restA.length <= 1 && restB.length <= 1) return true;
+  // Two neighbouring letters typed the other way round.
+  return restA.length === 2 && restB.length === 2 && restA[0] === restB[1] && restA[1] === restB[0];
 };

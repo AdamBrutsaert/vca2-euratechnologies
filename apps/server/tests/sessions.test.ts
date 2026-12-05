@@ -8,6 +8,7 @@ import {
   multipleChoice,
   playSession,
   read,
+  rightOptionId,
   runScenario,
 } from "./harness.ts";
 
@@ -67,8 +68,7 @@ test("each Exercise shows 4 different options, exactly one of them correct and a
   const introduced = new Set(known);
   for (const [index, { exercise, answered }] of turns.entries()) {
     for (const { conceptId } of exercise.introductions) introduced.add(conceptId);
-    // `read` finds exactly one right option.
-    const { conceptId, rightOptionId } = read(exercise);
+    const { conceptId } = read(exercise);
     expect(introduced).toContain(conceptId);
 
     const { options } = multipleChoice(exercise);
@@ -77,7 +77,8 @@ test("each Exercise shows 4 different options, exactly one of them correct and a
     expect(new Set(countries).size).toBe(4);
 
     const { feedback } = answered;
-    const right = options.find((option) => option.id === rightOptionId)!;
+    // `rightOptionId` checks that exactly one option is right.
+    const right = options.find((option) => option.id === rightOptionId(exercise))!;
     expect(feedback.correctAnswer).toEqual(right.face);
     expect(feedback.verdict).toBe(index % 2 === 0 ? "correct" : "wrong");
   }

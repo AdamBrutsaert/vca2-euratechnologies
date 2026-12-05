@@ -146,7 +146,7 @@ export const MatchPairs = Html.component({
                     .children(String(index + 1)),
                 h.span
                   .class("option-label")
-                  .children(FaceView(h, item.face, { flagAlt: `Drapeau ${index + 1}` })),
+                  .children(FaceView(h, item.face, { alt: `Drapeau ${index + 1}` })),
                 pair !== undefined &&
                   h.span
                     .class("pair-number")

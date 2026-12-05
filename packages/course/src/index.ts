@@ -13,8 +13,8 @@ import { europe } from "./content/europe.ts";
 /** ISO 3166-1 alpha-2 code, upper case, such as `"FR"`. */
 export type CountryCode = string;
 
-/** The kinds of Fact a country has. Location comes later. */
-export type FactKind = "flag" | "capital";
+/** The kinds of Fact a country has. */
+export type FactKind = "flag" | "capital" | "location";
 
 export interface Capital {
   /** French name, as shown to the Learner. */

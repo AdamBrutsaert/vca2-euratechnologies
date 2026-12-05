@@ -1,4 +1,11 @@
-import { type Answer, type AnsweredExercise, Api, type Exercise, type Face } from "@vca2/contracts";
+import {
+  type Answer,
+  type AnsweredExercise,
+  Api,
+  type Exercise,
+  type Face,
+  type Game,
+} from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
 import { Effect, Layer, Random } from "effect";
 import { HttpServer } from "effect/http";
@@ -8,7 +15,11 @@ import { Course } from "../src/Course.ts";
 import { ProgressStore, type MasteryRow } from "../src/ProgressStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 
-/** A small Course: two Lessons, seven countries, each with a flag and a capital Concept. */
+/**
+ * A small Course: three Lessons, nine countries, each with a flag and a
+ * capital Concept. The last Lesson has a name with accents and alternative
+ * names, a country with several capitals, and a capital starting with an article.
+ */
 export const fixtureCourse: FlagsAndCapitals = {
   lessons: [
     {
@@ -65,6 +76,27 @@ export const fixtureCourse: FlagsAndCapitals = {
         },
       ],
     },
+    {
+      id: "americas",
+      title: "Amériques",
+      countries: [
+        {
+          code: "US",
+          name: "États-Unis",
+          alternativeNames: ["USA", "US", "États-Unis d’Amérique"],
+          capitals: [{ name: "Washington", alternativeNames: ["Washington DC"] }],
+        },
+        {
+          code: "BO",
+          name: "Bolivie",
+          alternativeNames: [],
+          capitals: [
+            { name: "Sucre", alternativeNames: [] },
+            { name: "La Paz", alternativeNames: [] },
+          ],
+        },
+      ],
+    },
   ],
 };
 
@@ -95,8 +127,8 @@ export interface Scenario {
  * the same Progress store.
  */
 /**
- * Match pairs is off unless a scenario turns it on, so Sessions stay
- * multiple choice for the tests that read one option at a time.
+ * Match pairs is off unless a scenario turns it on, so Sessions stay made of
+ * Exercises about one Concept for the tests that read them one at a time.
  */
 const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
@@ -132,9 +164,9 @@ export const textOf = (face: Face): string => {
   return face.text;
 };
 
-/** The fixture country a Face stands for: its flag, its name or its capital. */
+/** The fixture country a Face stands for: its flag, its map, its name or its capital. */
 export const countryOf = (face: Face): string => {
-  if (face._tag === "Flag") return face.countryCode;
+  if (face._tag === "Flag" || face._tag === "Map") return face.countryCode;
   const country = fixtureCountries.find(
     (candidate) =>
       candidate.name === face.text || candidate.capitals.some(({ name }) => name === face.text),
@@ -151,49 +183,65 @@ export type Direction =
   | "flag-to-name"
   | "name-to-flag"
   | "country-to-capital"
-  | "capital-to-country";
+  | "capital-to-country"
+  | "map-to-name"
+  | "name-to-map";
 
 /** What an Exercise asks, read the way a Learner who knows the fixture Course would. */
 export interface Reading {
   readonly conceptId: string;
   readonly country: string;
   readonly direction: Direction;
-  /** The ID of the right option. */
-  readonly rightOptionId: string;
+  readonly game: Game["_tag"];
 }
 
 export const read = (exercise: Exercise): Reading => {
-  const { prompt, options } = multipleChoice(exercise);
+  const { game } = exercise;
+  // Match pairs asks about several Concepts: read it with `matchItems`.
+  if (game._tag === "MatchPairs") throw new Error("Expected an Exercise about one Concept");
+  const { prompt } = game;
   const country = countryOf(prompt);
   const direction: Direction =
     prompt._tag === "Flag"
       ? "flag-to-name"
-      : options[0]!.face._tag === "Flag"
-        ? "name-to-flag"
-        : fixtureNames.includes(prompt.text)
-          ? "country-to-capital"
-          : "capital-to-country";
-  const kind = direction === "flag-to-name" || direction === "name-to-flag" ? "flag" : "capital";
-  const right = options.filter((option) => countryOf(option.face) === country);
-  if (right.length !== 1) throw new Error(`Expected one right option, got ${right.length}`);
-  return { conceptId: `${country}/${kind}`, country, direction, rightOptionId: right[0]!.id };
+      : prompt._tag === "Map"
+        ? "map-to-name"
+        : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Flag"
+          ? "name-to-flag"
+          : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Map"
+            ? "name-to-map"
+            : fixtureNames.includes(prompt.text)
+              ? "country-to-capital"
+              : "capital-to-country";
+  const kind = {
+    "flag-to-name": "flag",
+    "name-to-flag": "flag",
+    "country-to-capital": "capital",
+    "capital-to-country": "capital",
+    "map-to-name": "location",
+    "name-to-map": "location",
+  }[direction];
+  return { conceptId: `${country}/${kind}`, country, direction, game: game._tag };
 };
 
 /** The Concept an Exercise asks about. */
 export const conceptOf = (exercise: Exercise): string => read(exercise).conceptId;
 
-/** The Game of a multiple choice Exercise. */
+/** The Exercise's multiple choice data; fails on any other Game. */
 export const multipleChoice = (exercise: Exercise) => {
-  if (exercise.game._tag !== "MultipleChoice") throw new Error(`Expected multiple choice`);
-  return exercise.game;
+  const { game } = exercise;
+  if (game._tag !== "MultipleChoice") throw new Error(`Expected multiple choice, got ${game._tag}`);
+  return game;
 };
 
-/** Picks the right option, or a wrong one. */
-export const choose = (exercise: Exercise, correct: boolean): string => {
-  const { rightOptionId } = read(exercise);
-  return multipleChoice(exercise).options.find(
-    (option) => (option.id === rightOptionId) === correct,
-  )!.id;
+/** The ID of a multiple choice Exercise's right option. */
+export const rightOptionId = (exercise: Exercise): string => {
+  const { country } = read(exercise);
+  const right = multipleChoice(exercise).options.filter(
+    (option) => countryOf(option.face) === country,
+  );
+  if (right.length !== 1) throw new Error(`Expected one right option, got ${right.length}`);
+  return right[0]!.id;
 };
 
 /** The item IDs of a match pairs Exercise, per country: its prompt side (left) and answer side (right). */
@@ -212,15 +260,28 @@ export const matchItems = (
   );
 };
 
-/** Answers any Exercise right, or wrong (in match pairs: one wrong pairing first). */
-export const answerFor = (exercise: Exercise, correct: boolean): Answer => {
-  if (exercise.game._tag === "MultipleChoice") {
-    return { _tag: "MultipleChoice", optionId: choose(exercise, correct) };
+/** Answers right, or wrong (in match pairs: one wrong pairing first), whatever the Game. */
+export const choose = (exercise: Exercise, correct: boolean): Answer => {
+  const { game } = exercise;
+  switch (game._tag) {
+    case "MultipleChoice": {
+      const right = rightOptionId(exercise);
+      const optionId = game.options.find((option) => (option.id === right) === correct)!.id;
+      return { _tag: "MultipleChoice", optionId };
+    }
+    case "TypeAnswer": {
+      const { country, direction } = read(exercise);
+      const named = fixtureCountries.find((candidate) => candidate.code === country)!;
+      const text = direction === "country-to-capital" ? named.capitals[0].name : named.name;
+      return { _tag: "TypeAnswer", text: correct ? text : "Atlantide" };
+    }
+    case "MatchPairs": {
+      const items = Object.values(matchItems(exercise));
+      const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));
+      if (!correct) attempts.unshift({ first: items[0]!.prompt, second: items[1]!.answer });
+      return { _tag: "MatchPairs", attempts };
+    }
   }
-  const items = Object.values(matchItems(exercise));
-  const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));
-  if (!correct) attempts.unshift({ first: items[0]!.prompt, second: items[1]!.answer });
-  return { _tag: "MatchPairs", attempts };
 };
 
 export interface Turn {
@@ -230,12 +291,12 @@ export interface Turn {
 
 /**
  * Starts a Session and answers every Exercise until it finishes, picking
- * the option `pick` returns (the right one by default).
+ * with what `pick` returns (the right answer by default).
  */
 export const playSession = (
   client: Client,
   learnerId: string,
-  pick: (exercise: Exercise) => string = (exercise) => choose(exercise, true),
+  pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
 ) =>
   Effect.gen(function* () {
     const started = yield* client.sessions.start({ payload: { learnerId } });
@@ -246,10 +307,7 @@ export const playSession = (
         params: { sessionId: started.sessionId },
         payload: {
           exerciseId: exercise.id,
-          answer:
-            exercise.game._tag === "MultipleChoice"
-              ? { _tag: "MultipleChoice", optionId: pick(exercise) }
-              : answerFor(exercise, true),
+          answer: pick(exercise),
         },
       });
       turns.push({ exercise, answered });
@@ -270,7 +328,7 @@ export const answerExercise = (
     params: { sessionId },
     payload: {
       exerciseId: exercise.id,
-      answer: answerFor(exercise, correct),
+      answer: choose(exercise, correct),
     },
   });
 

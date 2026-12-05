@@ -11,10 +11,11 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 // Sessions
 // ---------------------------------------------------------------------------
 
-/** Something the web app shows the Learner: a piece of text or a flag. */
+/** Something the web app shows the Learner: a piece of text, a flag, or a country highlighted on a map. */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Flag: { countryCode: Schema.String },
+  Map: { countryCode: Schema.String },
 });
 export type Face = typeof Face.Type;
 
@@ -51,6 +52,12 @@ export const Game = Schema.TaggedUnion({
     /** The correct pairing, so the client can lock pairs in or flag them instantly. */
     pairs: Schema.Array(Schema.Struct({ left: Schema.String, right: Schema.String })),
   },
+  /** A Recall Game: the Learner types the answer, a country or capital name. */
+  TypeAnswer: {
+    /** The instruction, e.g. "Quelle est la capitale de ce pays ?". */
+    question: Schema.String,
+    prompt: Face,
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -73,6 +80,7 @@ export const Answer = Schema.TaggedUnion({
   MultipleChoice: { optionId: Schema.String },
   /** Every pairing tried, in order. */
   MatchPairs: { attempts: Schema.Array(PairingAttempt) },
+  TypeAnswer: { text: Schema.String },
 });
 export type Answer = typeof Answer.Type;
 
@@ -101,6 +109,11 @@ export const Feedback = Schema.Struct({
   correctAnswer: Face,
   /** The correct answer, shaped like the Learner's answer. */
   solution: Answer,
+  /**
+   * Set when a typed answer was accepted despite a typo: the name the Learner
+   * meant, spelled right.
+   */
+  watchSpelling: Schema.optionalKey(Schema.String),
   /** One entry per Concept the answer scored. */
   masteryChanges: Schema.Array(MasteryChange),
 });
