@@ -86,7 +86,7 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
 
 let context: AudioContext | null = null;
 
-/** Plays the sound `semitones` higher than written (lower if negative). */
+/** Plays the sound `semitones` higher than written. */
 const play = (name: SoundName, semitones: number) => {
   if (typeof AudioContext === "undefined") return;
   context ??= new AudioContext();

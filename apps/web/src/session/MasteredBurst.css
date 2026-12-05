@@ -5,16 +5,17 @@
 .mastered-burst {
   --burst-star: oklch(0.8 0.16 85);
 
+  /* Centred over the feedback panel. */
   position: absolute;
-  inset-block-end: calc(100% + var(--space-3));
-  inset-inline: 0;
+  inset: 0;
   z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: max-content;
+  height: max-content;
   max-width: calc(100% - 2 * var(--space-4));
-  margin-inline: auto;
+  margin: auto;
   padding: var(--space-3) var(--space-6) var(--space-3) var(--space-3);
   border: 2px solid var(--burst-star);
   border-radius: var(--radius-md);
