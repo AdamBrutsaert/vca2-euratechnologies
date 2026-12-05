@@ -7,6 +7,7 @@ import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { Courses } from "./Course.ts";
 import { recordCompleted } from "./LessonStates.ts";
 import { ProgressStore } from "./ProgressStore.ts";
+import { TipStore } from "./TipStore.ts";
 import { XpStore } from "./XpStore.ts";
 
 /**
@@ -37,10 +38,10 @@ export interface Learner {
  * Resolves whose progress a request plays, from the device's Learner ID and
  * the signed-in Account. Signed in, it is the Account's, whatever the device;
  * the first time, the Account takes over the device's progress, and a device
- * with progress of its own is merged into it once (keeping the best of both,
- * the sum of their XP, every Achievement either unlocked and every Lesson
- * either Completed, plus those the merged Mastery completes)
- * and belongs to the Account from then on. Anonymous, it
+ * with progress or Tips seen of its own is merged into it once (keeping the
+ * best of both, the sum of their XP, every Achievement either unlocked, every
+ * Tip either saw and every Lesson either Completed, plus those the merged
+ * Mastery completes) and belongs to the Account from then on. Anonymous, it
  * is the device's, unless that Learner ID belongs to an Account.
  */
 export class CurrentLearner extends Context.Service<
@@ -59,7 +60,7 @@ export class CurrentLearner extends Context.Service<
 >()("server/CurrentLearner") {
   /**
    * Needs the current Account, the Courses and the Account, Progress, XP,
-   * Achievement and Lesson Completed stores.
+   * Achievement, Lesson Completed and Tip stores.
    */
   static readonly layer = Layer.effect(
     CurrentLearner,
@@ -70,28 +71,31 @@ export class CurrentLearner extends Context.Service<
       const xp = yield* XpStore;
       const achievements = yield* AchievementStore;
       const completed = yield* LessonCompletedStore;
+      const tips = yield* TipStore;
       const courses = yield* Courses;
 
       /**
        * Merges a device's own progress into the Account's, once. A device with
-       * no progress stays unlinked, so it can still play anonymously.
+       * no progress and no Tip seen stays unlinked, so it can still play anonymously.
        */
       const mergeDevice = Effect.fn("CurrentLearner.mergeDevice")(function* (
         accountId: string,
         deviceLearnerId: string,
         accountLearnerId: string,
       ) {
-        const [mastery, finished] = yield* Effect.all([
+        const [mastery, finished, tipsSeen] = yield* Effect.all([
           progress.read(deviceLearnerId),
           progress.finishedSessions(deviceLearnerId),
+          tips.seen(deviceLearnerId),
         ]);
-        if (mastery.length === 0 && finished.length === 0) return;
+        if (mastery.length === 0 && finished.length === 0 && tipsSeen.size === 0) return;
         // Linking first makes the merge happen once, however many requests race.
         if (yield* accounts.link(accountId, deviceLearnerId)) {
           yield* progress.merge(deviceLearnerId, accountLearnerId);
           yield* xp.merge(deviceLearnerId, accountLearnerId);
           yield* achievements.merge(deviceLearnerId, accountLearnerId);
           yield* completed.merge(deviceLearnerId, accountLearnerId);
+          yield* tips.merge(deviceLearnerId, accountLearnerId);
           // The higher Mastery of both sides may complete Lessons neither had.
           const rows = yield* progress.read(accountLearnerId);
           yield* Effect.forEach(courses.list, (course) =>
