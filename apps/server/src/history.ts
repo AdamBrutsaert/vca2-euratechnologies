@@ -2,11 +2,12 @@ import type { Introduction } from "@vca2/contracts";
 import {
   dateLabel,
   dateSpellings,
+  type HistoricalDate,
   type HistoricalEvent,
   type History,
   history,
 } from "@vca2/course/history";
-import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
+import type { Course, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 
 /**
  * The History adapter: one Concept per historical event, asking for its date
@@ -18,6 +19,14 @@ const conceptId = (event: HistoricalEvent): string => `history/${event.id}`;
 const eventName = (event: HistoricalEvent) => ({ _tag: "Text", text: event.name }) as const;
 const eventDate = (event: HistoricalEvent) =>
   ({ _tag: "Text", text: dateLabel(event.date) }) as const;
+
+/** The years a date covers: one year, or every year of a century. There is no year 0. */
+const yearsOf = (date: HistoricalDate): Years => {
+  if ("year" in date) return { from: date.year, to: date.year };
+  return date.century > 0
+    ? { from: (date.century - 1) * 100 + 1, to: date.century * 100 }
+    : { from: date.century * 100, to: (date.century + 1) * 100 - 1 };
+};
 
 const whenInstruction = "Quand cet événement a-t-il eu lieu ?";
 
@@ -62,6 +71,14 @@ const exerciseTemplates = (event: HistoricalEvent): ReadonlyArray<ExerciseTempla
     accepted: dateSpellings(event.date),
     // A date one digit or numeral off is another date.
     exact: true,
+  },
+  {
+    game: "PlaceOnTimeline",
+    key: "event-on-timeline",
+    instruction: "Place cet événement sur la frise chronologique",
+    prompt: eventName(event),
+    answer: eventDate(event),
+    years: yearsOf(event.date),
   },
 ];
 
