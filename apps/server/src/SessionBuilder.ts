@@ -28,10 +28,7 @@ export interface MatchedConcept {
  * Recall Games: the Learner produces the answer with no options shown. Every
  * other Game is a Recognition Game.
  */
-const recallGames: ReadonlySet<Game["_tag"]> = new Set([
-  "TypeAnswer",
-  "PickOnMap",
-]);
+const recallGames: ReadonlySet<Game["_tag"]> = new Set(["TypeAnswer", "PickOnMap"]);
 
 const pick = <A>(items: ReadonlyArray<A>) =>
   Random.nextIntBetween(0, items.length, { halfOpen: true }).pipe(

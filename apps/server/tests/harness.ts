@@ -205,16 +205,16 @@ export const read = (exercise: Exercise): Reading => {
     game._tag === "PickOnMap"
       ? "name-to-map"
       : prompt._tag === "Flag"
-      ? "flag-to-name"
-      : prompt._tag === "Map"
-        ? "map-to-name"
-        : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Flag"
-          ? "name-to-flag"
-          : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Map"
-            ? "name-to-map"
-            : fixtureNames.includes(prompt.text)
-              ? "country-to-capital"
-              : "capital-to-country";
+        ? "flag-to-name"
+        : prompt._tag === "Map"
+          ? "map-to-name"
+          : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Flag"
+            ? "name-to-flag"
+            : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Map"
+              ? "name-to-map"
+              : fixtureNames.includes(prompt.text)
+                ? "country-to-capital"
+                : "capital-to-country";
   const kind = {
     "flag-to-name": "flag",
     "name-to-flag": "flag",
