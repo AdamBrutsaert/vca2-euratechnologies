@@ -28,6 +28,7 @@ export const CourseProgressView = <M>(h: Html.H<M>, progress: CourseProgress) =>
         .attr("id", "course-progress-heading")
         .children("Ta progression"),
       Meter(h, {
+        key: "course",
         props: { value: progress.mastered, max: totalOf(progress), valueText: describe(progress) },
         view: (meter) =>
           meter
@@ -49,28 +50,36 @@ export const CourseProgressView = <M>(h: Html.H<M>, progress: CourseProgress) =>
       h.p
         .class("course-progress-legend")
         .children(`${progress.inProgress} en cours · ${progress.unseen} à découvrir`),
-      h.ul.class("lesson-progress").children(
-        ...progress.lessons.map((lesson) =>
-          h.li.key(lesson.lessonId).children(
-            Meter(h, {
-              props: { value: lesson.mastered, max: totalOf(lesson), valueText: describe(lesson) },
-              view: (meter) =>
-                meter
-                  .root(h.div.class("meter"))
-                  .children(
-                    h.div
-                      .class("meter-row")
-                      .children(
-                        meter.label(h.span.class("meter-label")).children(lesson.title),
-                        meter
-                          .value(h.span.class("meter-value"))
-                          .children(`${lesson.mastered} / ${totalOf(lesson)}`),
-                      ),
-                    meter
-                      .track(h.div.class("meter-track"))
-                      .children(meter.indicator(h.div.class("meter-indicator"))),
-                  ),
-            }),
+      h.details.class("lesson-details").children(
+        h.summary.class("lesson-details-toggle").children("Détail par région"),
+        h.ul.class("lesson-progress").children(
+          ...progress.lessons.map((lesson) =>
+            h.li.key(lesson.lessonId).children(
+              Meter(h, {
+                key: lesson.lessonId,
+                props: {
+                  value: lesson.mastered,
+                  max: totalOf(lesson),
+                  valueText: describe(lesson),
+                },
+                view: (meter) =>
+                  meter
+                    .root(h.div.class("meter"))
+                    .children(
+                      h.div
+                        .class("meter-row")
+                        .children(
+                          meter.label(h.span.class("meter-label")).children(lesson.title),
+                          meter
+                            .value(h.span.class("meter-value"))
+                            .children(`${lesson.mastered} / ${totalOf(lesson)}`),
+                        ),
+                      meter
+                        .track(h.div.class("meter-track"))
+                        .children(meter.indicator(h.div.class("meter-indicator"))),
+                    ),
+              }),
+            ),
           ),
         ),
       ),

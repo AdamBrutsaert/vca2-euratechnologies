@@ -99,30 +99,30 @@ export const AppNoDeps = Html.component({
       model.screen === "home" &&
         h.div.class("screen screen-page").children(
           h.div.class("page-body").children(
-            h.div
-              .class("page-intro")
-              .children(
-                h.h1
-                  .ref(ScreenTitle)
-                  .class("title")
-                  .attr("tabindex", "-1")
-                  .children("Drapeaux et capitales"),
-                h.p
-                  .class("lead")
-                  .children("Apprends les drapeaux du monde, quelques‑uns à la fois."),
-              ),
-            // Rendered before it has text, so screen readers announce what lands in it.
-            h.div
-              .class("course-progress-status")
-              .attrs({ role: "status" })
-              .children(
-                model.courseProgress._tag === "Loading" &&
-                  h.p.class("summary-empty").children("Chargement de ta progression…"),
-                model.courseProgress._tag === "FailedToLoad" &&
-                  h.p
-                    .class("summary-empty")
-                    .children("Ta progression n’a pas pu être chargée. Vérifie ta connexion."),
-              ),
+            h.div.class("page-intro").children(
+              h.h1
+                .ref(ScreenTitle)
+                .class("title")
+                .attr("tabindex", "-1")
+                .children("Drapeaux et capitales"),
+              h.p
+                .class("lead")
+                .children(
+                  "Apprends les drapeaux et les capitales du monde, quelques‑uns à la fois.",
+                ),
+              // Rendered before it has text, so screen readers announce what lands in it.
+              h.div
+                .class("course-progress-status")
+                .attrs({ role: "status" })
+                .children(
+                  model.courseProgress._tag === "Loading" &&
+                    h.p.class("summary-empty").children("Chargement de ta progression…"),
+                  model.courseProgress._tag === "FailedToLoad" &&
+                    h.p
+                      .class("summary-empty")
+                      .children("Ta progression n’a pas pu être chargée. Vérifie ta connexion."),
+                ),
+            ),
             model.courseProgress._tag === "Loaded" &&
               CourseProgressView(h, model.courseProgress.progress),
           ),

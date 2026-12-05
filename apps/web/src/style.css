@@ -597,8 +597,9 @@ button:disabled {
   text-wrap: pretty;
 }
 
-.course-progress-status:empty {
-  display: none;
+.summary-body {
+  display: grid;
+  gap: var(--space-8);
 }
 
 /* ==========================================================================
@@ -662,6 +663,19 @@ button:disabled {
   inset-block: 0;
   border-radius: inherit;
   background: var(--color-success-border);
+}
+
+/* A native disclosure: keyboard and screen reader support come with it. */
+.lesson-details-toggle {
+  width: fit-content;
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-accent-text);
+  font: var(--text-label);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-position: from-font;
+  text-decoration-thickness: from-font;
 }
 
 .lesson-progress {
