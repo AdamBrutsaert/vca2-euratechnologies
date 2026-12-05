@@ -157,6 +157,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
         ? undefined
         : planMatchPairs(
             course,
+            tuning,
             candidates,
             // Only introduced Concepts with Exercises to spare may be paired in.
             tiers[0]!.length,
@@ -172,16 +173,15 @@ export const buildSession = Effect.fn("buildSession")(function* (
         if (conceptId !== slot.conceptId) use(conceptId);
       planned.push(exercise);
     } else {
-      planned.push(yield* planExercise(course, candidates, slot, exerciseId));
+      planned.push(yield* planExercise(course, tuning, candidates, slot, exerciseId));
     }
   }
   return planned;
 });
 
-const optionCount = 4;
-
 const planExercise = Effect.fn("planExercise")(function* (
   course: CourseShape,
+  tuning: TuningShape,
   /** Concepts whose answers may be wrong options, most wanted first. */
   candidates: ReadonlyArray<string>,
   slot: Slot,
@@ -201,7 +201,7 @@ const planExercise = Effect.fn("planExercise")(function* (
   };
   switch (question.game) {
     case "MultipleChoice":
-      return yield* planMultipleChoice(course, candidates, slot, question, exercise);
+      return yield* planMultipleChoice(course, tuning, candidates, slot, question, exercise);
     case "TypeAnswer":
       return planTypeAnswer(slot, question, exercise);
     case "PickOnMap":
@@ -216,6 +216,7 @@ type ExerciseBase = Omit<Exercise, "game">;
 
 const planMultipleChoice = Effect.fn("planMultipleChoice")(function* (
   course: CourseShape,
+  { optionCount }: TuningShape,
   candidates: ReadonlyArray<string>,
   { conceptId }: Slot,
   question: Question,
@@ -280,16 +281,14 @@ const planPickOnMap = (
   };
 };
 
-const minPairs = 4;
-const maxPairs = 5;
-
 /**
- * Plans a match pairs Exercise on the slot's Concept and 3–4 other introduced
- * Concepts asked the same way, or returns undefined when there are too few.
+ * Plans a match pairs Exercise on the slot's Concept and other introduced
+ * Concepts asked the same way, as many as `matchPairsSize` allows,, or returns undefined when there are too few.
  * Each paired Concept also gets a multiple choice Exercise to come back as.
  */
 const planMatchPairs = (
   course: CourseShape,
+  tuning: TuningShape,
   /** Concepts whose answers may be wrong options, most wanted first. */
   candidates: ReadonlyArray<string>,
   /** How many of the candidates, from the start, are introduced: only they can be paired. */
@@ -305,7 +304,7 @@ const planMatchPairs = (
   if (question === undefined) return undefined;
   const chosen = [{ conceptId: slot.conceptId, question }];
   for (const otherId of candidates.slice(0, introducedCount)) {
-    if (chosen.length === maxPairs) break;
+    if (chosen.length === tuning.matchPairsSize.max) break;
     if (otherId === slot.conceptId || !canUse(otherId)) continue;
     const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
     if (other === undefined) continue;
@@ -316,10 +315,10 @@ const planMatchPairs = (
     );
     if (!clash) chosen.push({ conceptId: otherId, question: other });
   }
-  if (chosen.length < minPairs) return undefined;
+  if (chosen.length < tuning.matchPairsSize.min) return undefined;
 
   return Effect.gen(function* () {
-    const count = yield* Random.nextIntBetween(minPairs, chosen.length);
+    const count = yield* Random.nextIntBetween(tuning.matchPairsSize.min, chosen.length);
     const pairs = chosen.slice(0, count);
     const leftOrder = yield* Random.shuffle(pairs);
     const rightOrder = yield* Random.shuffle(pairs);
@@ -339,6 +338,7 @@ const planMatchPairs = (
         right: right[rightOrder.indexOf(pair)]!.id,
         retry: yield* planExercise(
           course,
+          tuning,
           candidates,
           // Comes back as a Recognition Game, like the match pairs it was missed in.
           { conceptId: pair.conceptId, introduce: false, review: false, recall: false },
