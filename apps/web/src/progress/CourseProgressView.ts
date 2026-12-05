@@ -5,7 +5,8 @@ import type { CourseProgress } from "@vca2/contracts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { describe, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { KnowledgeMapView } from "./KnowledgeMapView.ts";
-import type { LessonsView } from "./lessonsView.ts";
+import { hasKnowledgeMap } from "./knowledgeMap.ts";
+import { type LessonsView, lessonsViewsOf } from "./lessonsView.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
 /** What the Course page adds to the Lessons: a way to play them, and to see them as a graph or a map. */
@@ -13,8 +14,6 @@ export interface LessonsOnHome<M, G> {
   readonly onPlay: (lessonId: string) => M;
   /** The view last picked; the map falls back to the graph in a Course without one. */
   readonly view: LessonsView;
-  /** Whether the Course has a Knowledge map: only Flags & capitals does. */
-  readonly hasMap: boolean;
   readonly onPickView: (view: LessonsView) => M;
   /** The graph of the Lessons, drawn only while it is the view picked. */
   readonly graph: () => G;
@@ -111,10 +110,10 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
   home: LessonsOnHome<M, G>,
 ) => {
   const { onPlay, locked } = home;
-  const view = home.view === "map" && !home.hasMap ? "graph" : home.view;
-  const options: ReadonlyArray<LessonsView> = home.hasMap
-    ? ["graph", "list", "map"]
-    : ["graph", "list"];
+  const { offered: options, shown: view } = lessonsViewsOf(
+    hasKnowledgeMap(progress.lessons),
+    home.view,
+  );
   const suggestedId = suggestedLessonId(progress.lessons);
   // The Lessons Tip points at the Lesson to play next, else at the first one.
   const lessonsTipId = suggestedId ?? progress.lessons[0]?.lessonId;

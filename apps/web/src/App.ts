@@ -431,7 +431,6 @@ const HomeCourseProgress = (
   CourseProgressView(h, progress, {
     onPlay: (lessonId) => AppMessage.ClickedPlayLesson({ lessonId }),
     view: model.lessonsView,
-    hasMap: model.course?.courseId === "flags-and-capitals",
     onPickView: (view) => AppMessage.PickedLessonsView({ view }),
     locked: {
       touchedId: model.lockedLessonTouched,
