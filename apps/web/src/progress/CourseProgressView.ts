@@ -1,111 +1,10 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Meter } from "@effect/ui-kit";
-import type { ConceptCounts, CourseProgress, LessonProgress } from "@vca2/contracts";
-import { Icon } from "../components/Icon.ts";
+import type { CourseProgress } from "@vca2/contracts";
+import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
+import { describe, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import type { LessonsView } from "./lessonsView.ts";
-
-const pluralRules = new Intl.PluralRules("fr-FR");
-
-/** Picks the French form for `count`: 0 and 1 take the singular. */
-export const plural = (count: number, one: string, other: string) =>
-  pluralRules.select(count) === "one" ? one : other;
-
-export const totalOf = (counts: ConceptCounts) =>
-  counts.mastered + counts.inProgress + counts.unseen;
-
-/** "12 maîtrisés sur 195, 3 en cours", as a meter reads it out. */
-export const describe = (counts: ConceptCounts) =>
-  `${counts.mastered} ${plural(counts.mastered, "maîtrisé", "maîtrisés")} sur ${totalOf(counts)}, ${counts.inProgress} en cours`;
-
-/** What playing a Lesson does next, as its button says it. */
-export const playLabel = (lesson: LessonProgress) =>
-  lesson.mastered + lesson.inProgress === 0
-    ? "Commencer"
-    : lesson.inProgress + lesson.unseen === 0
-      ? "Réviser"
-      : "Continuer";
-
-/**
- * A Lesson's state, the one place the view reads `locked` and `completed`.
- * Locked wins: a Lesson Completed before it had Prerequisites still waits for them.
- */
-export const stateOf = (lesson: LessonProgress): "locked" | "completed" | "open" =>
-  lesson.locked ? "locked" : lesson.completed ? "completed" : "open";
-
-const titles = new Intl.ListFormat("fr-FR", { type: "conjunction" });
-
-/**
- * "Termine d’abord Ouest et Sud": the Prerequisites a Locked Lesson is still
- * waiting for, by title, in Course order.
- */
-export const waitingFor = (lesson: LessonProgress, lessons: ReadonlyArray<LessonProgress>) =>
-  `Termine d’abord ${titles.format(
-    lessons
-      .filter(
-        (other) => lesson.prerequisites.includes(other.lessonId) && stateOf(other) !== "completed",
-      )
-      .map((other) => other.title),
-  )}`;
-
-/** "2 en cours · 11 à découvrir": the Mastered ones are on the meter already. */
-export const countsLine = (counts: ConceptCounts) =>
-  `${counts.inProgress} en cours · ${counts.unseen} à découvrir`;
-
-/** The Lesson to play next: the first open one not yet Completed, in Course order. */
-export const suggestedLessonId = (lessons: ReadonlyArray<LessonProgress>) =>
-  lessons.find((lesson) => stateOf(lesson) === "open")?.lessonId;
-
-/**
- * What a Lesson's heading holds, around its `title`: a lock while it is
- * Locked, then a badge for Locked, Completed or the one to play next.
- */
-export const LessonTitle = <M, T>(
-  h: Html.H<M>,
-  lesson: LessonProgress,
-  suggested: boolean,
-  title: T,
-) => {
-  const state = stateOf(lesson);
-  return [
-    state === "locked" &&
-      h.span.class("lesson-lock").attr("aria-hidden", "true").children(Icon(h, "lock")),
-    title,
-    state === "locked" && h.span.class("lesson-badge").children("Verrouillée"),
-    state === "completed" &&
-      h.span.class("lesson-badge lesson-badge-completed").children("Terminée"),
-    suggested && h.span.class("lesson-badge").children("Conseillée"),
-  ];
-};
-
-/**
- * Under a Lesson's meter: what a Locked one waits for, or the counts and,
- * given `onPlay`, the button that starts a Session in it.
- */
-export const LessonFooter = <M>(
-  h: Html.H<M>,
-  lesson: LessonProgress,
-  lessons: ReadonlyArray<LessonProgress>,
-  onPlay?: (lessonId: string) => M,
-) => {
-  const locked = stateOf(lesson) === "locked";
-  const label = playLabel(lesson);
-  return h.div.class("lesson-footer").children(
-    locked
-      ? h.p.class("lesson-waiting").children(waitingFor(lesson, lessons))
-      : h.p.class("lesson-counts").children(countsLine(lesson)),
-    onPlay !== undefined &&
-      !locked &&
-      h.button
-        .class("button button-lesson")
-        .attr("type", "button")
-        .attr("data-review", label === "Réviser" ? "" : undefined)
-        // The visible label first, so voice control finds it by what it shows.
-        .attr("aria-label", `${label} : ${lesson.title}`)
-        .on("click", onPlay(lesson.lessonId))
-        .children(label),
-  );
-};
 
 /** What the Course page adds to the Lessons: a way to play them, and to see them as a graph. */
 export interface LessonsOnHome<M, G> {
@@ -219,41 +118,13 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                   .attr("data-state", stateOf(lesson))
                   .attr("data-suggested", suggested ? "" : undefined)
                   .children(
-                    Meter(h, {
-                      key: lesson.lessonId,
-                      props: {
-                        value: lesson.mastered,
-                        max: totalOf(lesson),
-                        valueText: describe(lesson),
-                      },
-                      view: (meter) =>
-                        meter
-                          .root(h.div.class("meter"))
-                          .children(
-                            h.div
-                              .class("meter-row")
-                              .children(
-                                h.h3
-                                  .class("lesson-title")
-                                  .children(
-                                    ...LessonTitle(
-                                      h,
-                                      lesson,
-                                      suggested,
-                                      meter
-                                        .label(h.span.class("meter-label"))
-                                        .children(lesson.title),
-                                    ),
-                                  ),
-                                meter
-                                  .value(h.span.class("meter-value"))
-                                  .children(`${lesson.mastered} / ${totalOf(lesson)}`),
-                              ),
-                            meter
-                              .track(h.div.class("meter-track"))
-                              .children(meter.indicator(h.div.class("meter-indicator"))),
-                          ),
-                    }),
+                    LessonMeter(h, lesson, (label) =>
+                      h.h3
+                        .class("lesson-title")
+                        .children(
+                          ...LessonTitle(h, lesson, suggested, label.children(lesson.title)),
+                        ),
+                    ),
                     LessonFooter(h, lesson, progress.lessons, onPlay),
                   );
               }),

@@ -61,21 +61,22 @@ export const layOutLessonGraph = (nodes: ReadonlyArray<LessonNode>): LessonGraph
   for (const node of nodes) rowOf(node.lessonId);
 
   // The Prerequisite a Lesson hangs from: its deepest, the first in Course order on a tie.
-  const parentOf = new Map<string, string>();
-  const children = new Map<string, Array<string>>(nodes.map((node) => [node.lessonId, []]));
+  const hangsFrom = new Map<string, string>();
+  const hanging = new Map<string, Array<string>>(nodes.map((node) => [node.lessonId, []]));
   for (const node of nodes) {
-    let parent: string | undefined;
+    let from: string | undefined;
     for (const id of prerequisitesOf(node)) {
       if (rows.get(id)! >= rows.get(node.lessonId)!) continue;
-      if (parent === undefined || rows.get(id)! > rows.get(parent)!) parent = id;
+      if (from === undefined || rows.get(id)! > rows.get(from)!) from = id;
     }
-    if (parent !== undefined) {
-      parentOf.set(node.lessonId, parent);
-      children.get(parent)!.push(node.lessonId);
+    if (from !== undefined) {
+      hangsFrom.set(node.lessonId, from);
+      hanging.get(from)!.push(node.lessonId);
     }
   }
 
-  // Graphs that share a Prerequisite stay together, even when they don't hang from one Lesson.
+  // Graphs that share a Prerequisite stay together, even when they don't hang from one Lesson:
+  // each Lesson points towards the first Lesson of its graph.
   const graphs = new Map<string, string>(nodes.map((node) => [node.lessonId, node.lessonId]));
   const graphOf = (id: string): string => {
     const up = graphs.get(id)!;
@@ -95,7 +96,7 @@ export const layOutLessonGraph = (nodes: ReadonlyArray<LessonNode>): LessonGraph
   }
   const roots = new Map<string, Array<string>>();
   for (const node of nodes) {
-    if (parentOf.has(node.lessonId)) continue;
+    if (hangsFrom.has(node.lessonId)) continue;
     const graph = graphOf(node.lessonId);
     roots.set(graph, [...(roots.get(graph) ?? []), node.lessonId]);
   }
@@ -103,13 +104,13 @@ export const layOutLessonGraph = (nodes: ReadonlyArray<LessonNode>): LessonGraph
   const columns = new Map<string, number>();
   let next = 0;
   const place = (id: string): number => {
-    const below = children.get(id)!;
+    const below = hanging.get(id)!;
     const column =
       below.length === 0
         ? next++
         : (() => {
-            const placed = below.map(place);
-            return (placed[0]! + placed[placed.length - 1]!) / 2;
+            const belowColumns = below.map(place);
+            return (belowColumns[0]! + belowColumns[belowColumns.length - 1]!) / 2;
           })();
     columns.set(id, column);
     return column;

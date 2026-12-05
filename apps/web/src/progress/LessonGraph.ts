@@ -1,17 +1,11 @@
 import { Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Dialog, Meter } from "@effect/ui-kit";
+import { Dialog } from "@effect/ui-kit";
 import { CourseProgress, type LessonProgress } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { Icon } from "../components/Icon.ts";
-import {
-  describe,
-  LessonFooter,
-  LessonTitle,
-  stateOf,
-  suggestedLessonId,
-  totalOf,
-} from "./CourseProgressView.ts";
+import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
+import { type LessonState, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { layOutLessonGraph } from "./lessonGraphLayout.ts";
 
 export const LessonGraphProps = Schema.Struct({ progress: CourseProgress });
@@ -61,17 +55,17 @@ const CenterSuggestedLesson = Mount.make("CenterSuggestedLesson", {}, (node: HTM
 );
 
 /** What a node says under its title: where the Lesson stands. */
-const nodeCaption = (lesson: LessonProgress, suggested: boolean) =>
-  stateOf(lesson) === "locked"
+const nodeCaption = (lesson: LessonProgress, state: LessonState, suggested: boolean) =>
+  state === "locked"
     ? "Verrouillée"
-    : stateOf(lesson) === "completed"
+    : state === "completed"
       ? "Terminée"
       : suggested
         ? "Conseillée"
-        : `${lesson.mastered} / ${totalOf(lesson)}`;
+        : `${lesson.mastered} / ${totalOf(lesson)} maîtrisés`;
 
 /** A ring filled by the share of the Lesson's Concepts Mastered, with a lock or a check in it. */
-const ProgressRing = <M>(h: Html.H<M>, lesson: LessonProgress) => {
+const ProgressRing = <M>(h: Html.H<M>, lesson: LessonProgress, state: LessonState) => {
   const total = totalOf(lesson);
   const share = total === 0 ? 0 : (lesson.mastered / total) * 100;
   return h.span
@@ -92,7 +86,7 @@ const ProgressRing = <M>(h: Html.H<M>, lesson: LessonProgress) => {
             transform: "rotate(-90 18 18)",
           }),
       ),
-      { locked: Icon(h, "lock"), completed: Icon(h, "check"), open: undefined }[stateOf(lesson)],
+      state === "locked" ? Icon(h, "lock") : state === "completed" ? Icon(h, "check") : undefined,
     );
 };
 
@@ -131,12 +125,12 @@ export const LessonGraph = Html.component({
     const height = Math.max(0, layout.rows * rowHeight - (rowHeight - nodeHeight));
     const left = (column: number) => column * columnWidth + (columnWidth - nodeWidth) / 2;
     const top = (row: number) => row * rowHeight;
-    const open = lessons.find((lesson) => lesson.lessonId === model.lessonId);
+    const shown = lessons.find((lesson) => lesson.lessonId === model.lessonId);
 
     return Dialog(h, {
       props: {
-        open: model.open && open !== undefined,
-        triggerId: open === undefined ? null : nodeId(open.lessonId),
+        open: model.open && shown !== undefined,
+        triggerId: shown === undefined ? null : nodeId(shown.lessonId),
       },
       onEmit: {
         RequestedOpen: ({ triggerId }) =>
@@ -182,6 +176,7 @@ export const LessonGraph = Html.component({
                     ...lessons.map((lesson) => {
                       const at = placed.get(lesson.lessonId)!;
                       const suggested = lesson.lessonId === suggestedId;
+                      const state = stateOf(lesson);
                       return h.li
                         .key(lesson.lessonId)
                         .class("lesson-graph-item")
@@ -192,18 +187,18 @@ export const LessonGraph = Html.component({
                               h.button
                                 .attr("id", nodeId(lesson.lessonId))
                                 .class("lesson-node")
-                                .attr("data-state", stateOf(lesson))
+                                .attr("data-state", state)
                                 .attr("data-suggested", suggested ? "" : undefined),
                             )
                             .children(
-                              ProgressRing(h, lesson),
+                              ProgressRing(h, lesson, state),
                               h.span
                                 .class("lesson-node-text")
                                 .children(
                                   h.span.class("lesson-node-title").children(lesson.title),
                                   h.span
                                     .class("lesson-node-caption")
-                                    .children(nodeCaption(lesson, suggested)),
+                                    .children(nodeCaption(lesson, state, suggested)),
                                 ),
                             ),
                         );
@@ -211,13 +206,13 @@ export const LessonGraph = Html.component({
                   ),
                 ),
             ),
-          open !== undefined &&
+          shown !== undefined &&
             dialog.portal(h.div)?.children(
               dialog.backdrop(h.div.class("dialog-backdrop")),
               dialog.viewport(h.div.class("dialog-viewport")).children(
                 dialog
                   .popup(h.div.class("lesson-dialog"))
-                  .attr("data-state", stateOf(open))
+                  .attr("data-state", stateOf(shown))
                   .children(
                     h.div
                       .class("lesson-dialog-header")
@@ -225,38 +220,15 @@ export const LessonGraph = Html.component({
                         dialog
                           .title(h.h2.class("lesson-title"))
                           .children(
-                            ...LessonTitle(h, open, open.lessonId === suggestedId, open.title),
+                            ...LessonTitle(h, shown, shown.lessonId === suggestedId, shown.title),
                           ),
                         dialog
                           .close(h.button.class("icon-button"))
                           .attr("aria-label", "Fermer")
                           .children(Icon(h, "cross")),
                       ),
-                    Meter(h, {
-                      key: open.lessonId,
-                      props: {
-                        value: open.mastered,
-                        max: totalOf(open),
-                        valueText: describe(open),
-                      },
-                      view: (meter) =>
-                        meter
-                          .root(h.div.class("meter"))
-                          .children(
-                            h.div
-                              .class("meter-row")
-                              .children(
-                                meter.label(h.span.class("meter-label")).children("Maîtrisés"),
-                                meter
-                                  .value(h.span.class("meter-value"))
-                                  .children(`${open.mastered} / ${totalOf(open)}`),
-                              ),
-                            meter
-                              .track(h.div.class("meter-track"))
-                              .children(meter.indicator(h.div.class("meter-indicator"))),
-                          ),
-                    }),
-                    LessonFooter(h, open, lessons, (lessonId) =>
+                    LessonMeter(h, shown, (label) => label.children("Maîtrisés")),
+                    LessonFooter(h, shown, lessons, (lessonId) =>
                       LessonGraphMessage.ClickedPlayLesson({ lessonId }),
                     ),
                   ),
