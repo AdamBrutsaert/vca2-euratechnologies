@@ -158,7 +158,7 @@ const masteryRows = (
     // (every Fact Mastered), deeper shades (one Fact fewer each, down to 1),
     // then warm ones (In progress, none Mastered). The rest stay Unseen, grey
     // like Locked Lessons.
-    const countries = Object.values(Arr.groupBy(mapShowcaseLesson.conceptIds, course.subject));
+    const countries = Object.values(Arr.groupBy(mapShowcaseLesson.conceptIds, course.about));
     const masteredFacts = [...Arr.makeBy(factKinds.length, (i) => factKinds.length - i), 0, 0];
     if (countries.length <= masteredFacts.length)
       return yield* Effect.die(

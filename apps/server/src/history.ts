@@ -5,14 +5,15 @@ import {
   type HistoricalDate,
   type HistoricalEvent,
   type History,
-  history,
+  historyCourses,
 } from "@vca2/course/history";
-import { historyLook } from "@vca2/course/look";
+import { history } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 
 /**
  * The History adapter: one Concept per historical event, asking for its date
- * (a year, or a century for older ones) or the event of a date.
+ * (a year, or a century for older ones) or the event of a date. Every History
+ * Course, one per period, goes through it.
  */
 
 const conceptId = (event: HistoricalEvent): string => `history/${event.id}`;
@@ -105,16 +106,20 @@ export const historyCourse = (content: History): CourseShape => {
     lessons,
     name: (id) => eventOf(id).name,
     // Each event is its own subject.
-    subject: (id) => id,
+    about: (id) => id,
     introduction: (id) => introduction(eventOf(id)),
     exerciseTemplates: (id) => exerciseTemplates(eventOf(id)),
   };
 };
 
-/** The real History Course. */
-export const historyInCatalogue: Course = {
-  id: "history",
-  title: "Histoire",
-  look: historyLook,
-  ...historyCourse(history),
-};
+/**
+ * The real History Courses, one per period, all of the Histoire Subject. Their
+ * Concept IDs don't name the Course, so progress stays with an event that
+ * moves to another Course.
+ */
+export const historyInCatalogue: ReadonlyArray<Course> = historyCourses.map((course) => ({
+  id: course.id,
+  title: course.title,
+  subject: history,
+  ...historyCourse(course),
+}));

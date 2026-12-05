@@ -1782,6 +1782,17 @@ button:disabled {
    Course list
    ========================================================================== */
 
+/* One section per Subject: its heading, then its Courses. */
+.course-subjects {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.course-subject {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .course-list {
   display: grid;
   gap: var(--space-3);

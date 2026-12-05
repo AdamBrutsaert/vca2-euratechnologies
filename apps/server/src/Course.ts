@@ -1,6 +1,6 @@
 import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/contracts";
 import { countriesOfTheWorld } from "@vca2/course";
-import { type CourseLook, countriesOfTheWorldLook } from "@vca2/course/look";
+import { geography, type Subject } from "@vca2/course/look";
 import { Context, Effect, Layer } from "effect";
 import { elementsInCatalogue } from "./elements.ts";
 import { countriesOfTheWorldCourse } from "./countriesOfTheWorld.ts";
@@ -74,10 +74,10 @@ export interface CourseShape {
   /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
   readonly name: (conceptId: string) => string;
   /**
-   * What the Concept is about, e.g. its country. Once one Concept of a
-   * subject is introduced, the subject counts as seen when choosing wrong options.
+   * What the Concept is about, e.g. its country. Once one Concept about it is
+   * introduced, it counts as seen when choosing wrong options.
    */
-  readonly subject: (conceptId: string) => string;
+  readonly about: (conceptId: string) => string;
   /** The Concept's Introduction: its Fact, subject and Description. */
   readonly introduction: (conceptId: string) => Introduction;
   /** Every way an Exercise can ask about the Concept, for any Game. */
@@ -93,15 +93,15 @@ export interface Course extends CourseShape {
   readonly id: string;
   /** As the Learner reads it, e.g. "Pays du monde". */
   readonly title: string;
-  /** Its colour and icon, as the course package declares them. */
-  readonly look: CourseLook;
+  /** Its Subject, which gives it its heading on the Course list and its look. */
+  readonly subject: Subject;
 }
 
 /** The real Pays du monde Course. */
 export const countriesOfTheWorldInCatalogue: Course = {
   id: "flags-and-capitals",
   title: "Pays du monde",
-  look: countriesOfTheWorldLook,
+  subject: geography,
   ...countriesOfTheWorldCourse(countriesOfTheWorld),
 };
 
@@ -198,6 +198,6 @@ export class Courses extends Context.Service<
   static readonly layerLive = Courses.layer([
     countriesOfTheWorldInCatalogue,
     elementsInCatalogue,
-    historyInCatalogue,
+    ...historyInCatalogue,
   ]);
 }

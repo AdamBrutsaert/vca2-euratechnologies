@@ -1,15 +1,28 @@
 import { describe, expect, it } from "vite-plus/test";
-import { dateLabel, dateSpellings, history } from "../src/history.ts";
+import { dateLabel, dateSpellings, historyCourses } from "../src/history.ts";
 
-const events = history.lessons.flatMap((lesson) => lesson.events);
+const lessons = historyCourses.flatMap((course) => course.lessons);
+const events = lessons.flatMap((lesson) => lesson.events);
 
-describe("the History Course", () => {
-  it("has unique Lesson IDs and event IDs, and a title and events in each Lesson", () => {
-    const lessonIds = history.lessons.map((lesson) => lesson.id);
-    expect(new Set(lessonIds).size).toBe(lessonIds.length);
-    for (const lesson of history.lessons) {
+describe("the History Courses", () => {
+  it("are the four school periods, in date order", () => {
+    expect(historyCourses.map((course) => course.title)).toEqual([
+      "Antiquité",
+      "Moyen Âge",
+      "Temps modernes",
+      "Époque contemporaine",
+    ]);
+  });
+
+  it("have unique Lesson IDs in each Course, event IDs unique across them, and several events in each Lesson", () => {
+    for (const course of historyCourses) {
+      const lessonIds = course.lessons.map((lesson) => lesson.id);
+      expect(new Set(lessonIds).size, course.id).toBe(lessonIds.length);
+      expect(course.lessons.length, course.id).toBeGreaterThan(1);
+    }
+    for (const lesson of lessons) {
       expect(lesson.title.trim(), lesson.id).not.toBe("");
-      expect(lesson.events.length, lesson.id).toBeGreaterThan(0);
+      expect(lesson.events.length, lesson.id).toBeGreaterThanOrEqual(6);
     }
     const eventIds = events.map((event) => event.id);
     expect(new Set(eventIds).size).toBe(eventIds.length);
@@ -40,18 +53,27 @@ describe("the History Course", () => {
       const value = "year" in date ? date.year : date.century;
       expect(Number.isInteger(value) && value !== 0, id).toBe(true);
       if ("year" in date) expect(date.year, id).toBeLessThanOrEqual(2026);
-      else expect(Math.abs(date.century), id).toBeLessThanOrEqual(30);
+      else expect(Math.abs(date.century), id).toBeLessThanOrEqual(35);
     }
   });
 
-  it("gives every event its own date, so a date points to one event", () => {
-    const labels = events.map((event) => dateLabel(event.date));
-    expect(new Set(labels).size).toBe(labels.length);
+  it("give every event of a Course its own date, so a date points to one event", () => {
+    for (const course of historyCourses) {
+      const labels = course.lessons.flatMap((lesson) =>
+        lesson.events.map((e) => dateLabel(e.date)),
+      );
+      expect(new Set(labels).size, course.id).toBe(labels.length);
+    }
   });
 
-  it("introduces events dated by a year in date order", () => {
-    const years = events.flatMap(({ date }) => ("year" in date ? [date.year] : []));
-    expect(years).toEqual(years.toSorted((a, b) => a - b));
+  it("introduce the events of a Lesson in date order", () => {
+    // A century sorts as its middle year.
+    const when = ({ date }: (typeof events)[number]) =>
+      "year" in date ? date.year : date.century * 100 - Math.sign(date.century) * 50;
+    for (const lesson of lessons) {
+      const dates = lesson.events.map(when);
+      expect(dates, lesson.id).toEqual(dates.toSorted((a, b) => a - b));
+    }
   });
 });
 

@@ -593,6 +593,11 @@ export const CourseListing = Schema.Struct({
   courseId: Schema.String,
   /** As the Learner reads it, e.g. "Pays du monde". */
   title: Schema.String,
+  /**
+   * The title of its Subject, e.g. "Géographie": the Course list shows the
+   * Courses of one Subject, next to each other, under it.
+   */
+  subject: Schema.String,
   /** The colour every screen of the Course is themed with. */
   color: CourseColor,
   /** The icon the Course is recognised by. */

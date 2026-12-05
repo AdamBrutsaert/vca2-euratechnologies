@@ -1,7 +1,7 @@
 /**
  * How each Course looks in the web app: a colour and an icon, each picked
- * from a fixed set so every Course stays within the accessible palette. A new
- * Course declares its look here, next to its content.
+ * from a fixed set so every Course stays within the accessible palette. Each
+ * Course takes the look of its Subject, declared here.
  */
 
 /**
@@ -21,11 +21,21 @@ export interface CourseLook {
   readonly icon: CourseIcon;
 }
 
-/** Pays du monde: sky blue, with a globe. */
-export const countriesOfTheWorldLook: CourseLook = { color: "sky", icon: "globe" };
+/**
+ * A school discipline that groups Courses under one heading on the Course
+ * list, every one of its Courses with its look.
+ */
+export interface Subject {
+  /** As the Learner reads it, e.g. "Histoire". */
+  readonly title: string;
+  readonly look: CourseLook;
+}
 
-/** History: amber, with an hourglass. */
-export const historyLook: CourseLook = { color: "amber", icon: "hourglass" };
+/** Géographie, such as Pays du monde: sky blue, with a globe. */
+export const geography: Subject = { title: "Géographie", look: { color: "sky", icon: "globe" } };
 
-/** The chemical elements: violet, with a flask. */
-export const elementsLook: CourseLook = { color: "violet", icon: "flask" };
+/** Histoire, one Course per period: amber, with an hourglass. */
+export const history: Subject = { title: "Histoire", look: { color: "amber", icon: "hourglass" } };
+
+/** Sciences, such as the chemical elements: violet, with a flask. */
+export const sciences: Subject = { title: "Sciences", look: { color: "violet", icon: "flask" } };

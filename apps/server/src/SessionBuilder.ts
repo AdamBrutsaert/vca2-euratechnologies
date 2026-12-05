@@ -245,8 +245,8 @@ const planSlots = Effect.fn("planSlots")(function* (
   for (const [index, slot] of slots.entries()) {
     introduced.add(slot.conceptId);
     // A subject counts as seen once any of its Concepts is introduced, e.g. a country through its flag.
-    const seenSubjects = new Set(Array.from(introduced, course.subject));
-    const seenSubject = (id: string) => seenSubjects.has(course.subject(id));
+    const seenSubjects = new Set(Array.from(introduced, course.about));
+    const seenSubject = (id: string) => seenSubjects.has(course.about(id));
     // Wrong options come first from seen subjects, then from the same Lesson, then from anywhere.
     const tiers = [
       inCourse.filter(seenSubject),

@@ -33,7 +33,13 @@ const progress = (lessons: ReadonlyArray<LessonProgress>): CourseProgress => ({
 
 const courses: ReadonlyArray<CourseWithProgress> = [
   {
-    course: { courseId: "countries", title: "Pays du monde", color: "sky", icon: "globe" },
+    course: {
+      courseId: "countries",
+      title: "Pays du monde",
+      subject: "Géographie",
+      color: "sky",
+      icon: "globe",
+    },
     progress: progress([
       lesson("europe", [
         introduced("FR/flag", "France (drapeau)"),
@@ -48,7 +54,13 @@ const courses: ReadonlyArray<CourseWithProgress> = [
     ]),
   },
   {
-    course: { courseId: "history", title: "Histoire", color: "amber", icon: "hourglass" },
+    course: {
+      courseId: "antiquity",
+      title: "Antiquité",
+      subject: "Histoire",
+      color: "amber",
+      icon: "hourglass",
+    },
     progress: progress([
       lesson("antiquity", [
         introduced("hammurabi", "Code de Hammurabi"),
@@ -76,7 +88,13 @@ test("accents are ignored, in the query and in the name", () => {
 test("each result says its Course, Lesson, status and Description", () => {
   expect(searchConcepts(courses, "hammurabi")).toEqual([
     {
-      course: { courseId: "history", title: "Histoire", color: "amber", icon: "hourglass" },
+      course: {
+        courseId: "antiquity",
+        title: "Antiquité",
+        subject: "Histoire",
+        color: "amber",
+        icon: "hourglass",
+      },
       lessonId: "antiquity",
       lessonTitle: "antiquity",
       concept: {
