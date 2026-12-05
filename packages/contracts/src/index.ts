@@ -148,8 +148,17 @@ export type Progress = typeof Progress.Type;
  */
 export const TimeZone = Schema.String;
 
+/**
+ * What a Session is built from: `Regular` introduces, practises and reviews;
+ * `WeakSpots` practises only In progress Concepts, the weakest first.
+ */
+export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
+export type SessionKind = typeof SessionKind.Type;
+
 export const StartSessionRequest = Schema.Struct({
   learnerId: Schema.String,
+  /** `Regular` when missing. */
+  kind: Schema.optionalKey(SessionKind),
   timeZone: Schema.optionalKey(TimeZone),
 });
 
@@ -182,11 +191,23 @@ export const LessonProgress = Schema.Struct({
 });
 export type LessonProgress = typeof LessonProgress.Type;
 
-/** Where a Learner stands in the whole Course, and in each Lesson. */
+/** How the Learner is doing on their Daily goal today, and their Streak. */
+export const DailyGoal = Schema.Struct({
+  /** Sessions finished today, on the Learner's local calendar; may go past the goal. */
+  finishedToday: Schema.Int,
+  /** Sessions to finish each day. */
+  goal: Schema.Int,
+  /** Consecutive days, up to today, on which the goal was met; today counts once met. */
+  streak: Schema.Int,
+});
+export type DailyGoal = typeof DailyGoal.Type;
+
+/** Where a Learner stands in the whole Course, and in each Lesson, and on their Daily goal. */
 export const CourseProgress = Schema.Struct({
   ...ConceptCounts.fields,
   /** In Course order. */
   lessons: Schema.Array(LessonProgress),
+  dailyGoal: DailyGoal,
 });
 export type CourseProgress = typeof CourseProgress.Type;
 
@@ -211,7 +232,10 @@ export const SessionSummary = Schema.Struct({
   introduced: Schema.Array(ConceptName),
   /** The Concepts that were not Mastered when the Session started and are now. */
   newlyMastered: Schema.Array(ConceptName),
+  /** Course progress and the Daily goal, this Session included. */
   courseProgress: CourseProgress,
+  /** Whether finishing this Session is what met today's Daily goal. */
+  dailyGoalJustMet: Schema.Boolean,
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
@@ -240,11 +264,19 @@ export class ExerciseNotCurrent extends Schema.TaggedError<ExerciseNotCurrent>()
   { httpApiStatus: 409 },
 ) {}
 
+/** A Weak spots Session was asked for, but the Learner has no In progress Concept. */
+export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
+  "NothingInProgress",
+  { learnerId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
+      error: NothingInProgress,
     }),
   )
   .add(

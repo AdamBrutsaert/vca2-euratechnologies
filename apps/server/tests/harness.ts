@@ -5,6 +5,7 @@ import {
   type Exercise,
   type Face,
   type Game,
+  type SessionKind,
 } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
 import { Duration, Effect, Layer, Random } from "effect";
@@ -383,16 +384,20 @@ export interface Turn {
 }
 
 /**
- * Starts a Session and answers every Exercise until it finishes, picking
- * with what `pick` returns (the right answer by default).
+ * Starts a Session of `options.kind` (Regular by default) and answers every
+ * Exercise until it finishes, picking with what `pick` returns (the right
+ * answer by default). Sends `options.timeZone` when given.
  */
 export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
+  options: { readonly kind?: SessionKind; readonly timeZone?: string | undefined } = {},
 ) =>
   Effect.gen(function* () {
-    const started = yield* client.sessions.start({ payload: { learnerId } });
+    const { kind = "Regular", timeZone } = options;
+    const zone = timeZone === undefined ? {} : { timeZone };
+    const started = yield* client.sessions.start({ payload: { learnerId, kind, ...zone } });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;
     while (turns.length < 100) {
@@ -401,6 +406,7 @@ export const playSession = (
         payload: {
           exerciseId: exercise.id,
           answer: pick(exercise),
+          ...zone,
         },
       });
       turns.push({ exercise, answered });

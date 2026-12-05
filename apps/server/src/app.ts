@@ -3,6 +3,7 @@ import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { Course } from "./Course.ts";
 import { courseProgress } from "./CourseProgress.ts";
+import { dailyGoalOn, today } from "./DailyGoal.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
 import { timeZoneOf } from "./timeZone.ts";
@@ -20,7 +21,7 @@ export const SessionsLive = HttpApiBuilder.group(
     const runner = yield* SessionRunner;
     return handlers
       .handle("start", ({ payload }) =>
-        runner.start(payload.learnerId, timeZoneOf(payload.timeZone)),
+        runner.start(payload.learnerId, payload.kind ?? "Regular", timeZoneOf(payload.timeZone)),
       )
       .handle("answer", ({ params, payload }) =>
         runner.answer(
@@ -40,11 +41,13 @@ export const ProgressLive = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const course = yield* Course;
     const store = yield* ProgressStore;
-    return handlers.handle("course", ({ params }) =>
+    return handlers.handle("course", ({ params, query }) =>
       Effect.gen(function* () {
         const { masteryThreshold } = yield* Tuning;
         const rows = yield* store.read(params.learnerId);
-        return courseProgress(course, rows, masteryThreshold);
+        const date = yield* today(timeZoneOf(query.timeZone));
+        const dailyGoal = yield* dailyGoalOn(store, params.learnerId, date);
+        return courseProgress(course, rows, masteryThreshold, dailyGoal);
       }),
     );
   }),

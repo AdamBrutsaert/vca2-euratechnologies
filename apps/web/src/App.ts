@@ -1,8 +1,9 @@
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand } from "@effect/ui/html";
-import { Api, CourseProgress, SessionSummary } from "@vca2/contracts";
+import { Api, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { browserTimeZone } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
@@ -21,6 +22,8 @@ export const AppModel = Schema.Struct({
   screen: Schema.Literals(["home", "session", "summary"]),
   /** Sessions started so far: keys the Session so each one mounts fresh. */
   sessions: Schema.Int,
+  /** The kind of the Session started last. */
+  sessionKind: SessionKind,
   courseProgress: CourseProgressState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
@@ -31,6 +34,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   FailedLoadCourseProgress: {},
   ClickedRetryLoadCourseProgress: {},
   ClickedStart: {},
+  ClickedWeakSpots: {},
   FinishedSession: { summary: SessionSummary },
   RequestedLeaveSession: {},
   ClickedBackHome: {},
@@ -71,9 +75,13 @@ export const AppNoDeps = Html.component({
   message: AppMessage,
 }).make({
   init: ($) =>
-    $.set({ screen: "home" as const, sessions: 0, courseProgress: loading, summary: null }).run(
-      LoadCourseProgress.make({ learnerId: $.props.learnerId }),
-    ),
+    $.set({
+      screen: "home" as const,
+      sessions: 0,
+      sessionKind: "Regular" as const,
+      courseProgress: loading,
+      summary: null,
+    }).run(LoadCourseProgress.make({ learnerId: $.props.learnerId })),
   update: {
     SucceededLoadCourseProgress: ($, { progress }) =>
       $.evolve({ courseProgress: () => CourseProgressState.cases.Loaded.make({ progress }) }),
@@ -83,7 +91,18 @@ export const AppNoDeps = Html.component({
       $.evolve({ courseProgress: () => loading }).run(
         LoadCourseProgress.make({ learnerId: $.props.learnerId }),
       ),
-    ClickedStart: ($) => $.evolve({ screen: () => "session" as const, sessions: (n) => n + 1 }),
+    ClickedStart: ($) =>
+      $.evolve({
+        screen: () => "session" as const,
+        sessions: (n) => n + 1,
+        sessionKind: () => "Regular" as const,
+      }),
+    ClickedWeakSpots: ($) =>
+      $.evolve({
+        screen: () => "session" as const,
+        sessions: (n) => n + 1,
+        sessionKind: () => "WeakSpots" as const,
+      }),
     // The summary carries the Course progress as the Session left it.
     FinishedSession: ($, { summary }) =>
       $.evolve({
@@ -130,28 +149,36 @@ export const AppNoDeps = Html.component({
                 ),
             ),
             model.courseProgress._tag === "Loaded" &&
+              DailyGoalView(h, model.courseProgress.progress.dailyGoal),
+            model.courseProgress._tag === "Loaded" &&
               CourseProgressView(h, model.courseProgress.progress),
           ),
-          h.div
-            .class("page-footer")
-            .children(
+          h.div.class("page-footer").children(
+            h.button
+              .class("button button-primary")
+              .attr("type", "button")
+              .on("click", AppMessage.ClickedStart())
+              .children("Commencer"),
+            // Offered only when there is something In progress to drill.
+            model.courseProgress._tag === "Loaded" &&
+              model.courseProgress.progress.inProgress > 0 &&
               h.button
-                .class("button button-primary")
+                .class("button button-secondary")
                 .attr("type", "button")
-                .on("click", AppMessage.ClickedStart())
-                .children("Commencer"),
-              model.courseProgress._tag === "FailedToLoad" &&
-                h.button
-                  .class("button button-secondary")
-                  .attr("type", "button")
-                  .on("click", AppMessage.ClickedRetryLoadCourseProgress())
-                  .children("Recharger ma progression"),
-            ),
+                .on("click", AppMessage.ClickedWeakSpots())
+                .children("Points faibles"),
+            model.courseProgress._tag === "FailedToLoad" &&
+              h.button
+                .class("button button-secondary")
+                .attr("type", "button")
+                .on("click", AppMessage.ClickedRetryLoadCourseProgress())
+                .children("Recharger ma progression"),
+          ),
         ),
       model.screen === "session" &&
         Session(h, {
           key: String(model.sessions),
-          props: { learnerId: h.props.learnerId },
+          props: { learnerId: h.props.learnerId, kind: model.sessionKind },
           onEmit: {
             Finished: ({ summary }) => AppMessage.FinishedSession({ summary }),
             RequestedLeave: () => AppMessage.RequestedLeaveSession(),
