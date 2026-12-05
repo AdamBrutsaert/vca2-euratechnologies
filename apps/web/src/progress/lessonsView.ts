@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 
 /**
  * How the Course page shows its Lessons: as the graph of their Prerequisites,
- * as a list, or, for Flags & capitals, as the Knowledge map.
+ * as a list, or, for Pays du monde, as the Knowledge map.
  */
 export const LessonsView = Schema.Literals(["graph", "list", "map"]);
 export type LessonsView = typeof LessonsView.Type;

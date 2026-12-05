@@ -26,7 +26,9 @@ test("an Achievement unlocks once, in the summary of the Session that earned it"
   // Its Retry, answered right, takes the Run to 10.
   expect(unlockedBy(first)).toEqual(["first-session", "run-10"]);
   expect(unlockedBy(second)).toEqual(["perfect-session"]);
-  expect(unlockedBy(third)).toEqual([]);
+  // None unlocks twice (the third may reach a new one, such as `xp-100`).
+  const earlier = [...unlockedBy(first), ...unlockedBy(second)];
+  expect(unlockedBy(third).filter((id) => earlier.includes(id))).toEqual([]);
 });
 
 test("a Run of 10 unlocks its Achievement, and a Run of 9 does not", async () => {

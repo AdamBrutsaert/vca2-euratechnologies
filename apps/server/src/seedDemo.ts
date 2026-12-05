@@ -1,5 +1,6 @@
 import { NodeRuntime } from "@effect/platform-node";
 import { tipIds } from "@vca2/contracts";
+import { factKinds } from "@vca2/course";
 import { hashPassword } from "better-auth/crypto";
 import { Array as Arr, Clock, Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -154,10 +155,11 @@ const masteryRows = (
     }
 
     // The map showcase Lesson's first countries, for the Knowledge map: gold
-    // (4 Facts Mastered), deeper shades (3, 2, 1), then warm ones (In
-    // progress, none Mastered). The rest stay Unseen, grey like Locked Lessons.
+    // (every Fact Mastered), deeper shades (one Fact fewer each, down to 1),
+    // then warm ones (In progress, none Mastered). The rest stay Unseen, grey
+    // like Locked Lessons.
     const countries = Object.values(Arr.groupBy(mapShowcaseLesson.conceptIds, course.subject));
-    const masteredFacts = [4, 3, 2, 1, 0, 0];
+    const masteredFacts = [...Arr.makeBy(factKinds.length, (i) => factKinds.length - i), 0, 0];
     if (countries.length <= masteredFacts.length)
       return yield* Effect.die(
         new Error(`Lesson ${mapShowcaseLesson.id} has too few countries for the demo`),

@@ -8,7 +8,6 @@ const shadeLabels: Record<CountryShade, string> = {
   started: "En cours",
   "mastered-1": "1 fait maîtrisé",
   "mastered-2": "2 faits maîtrisés",
-  "mastered-3": "3 faits maîtrisés",
   gold: "Tous les faits maîtrisés",
 };
 

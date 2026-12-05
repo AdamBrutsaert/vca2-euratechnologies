@@ -6,13 +6,7 @@ import { type CountryCode, countryOfFact } from "@vca2/course";
  * all Unseen, a warm tint once one is In progress, deeper with each Fact
  * Mastered, gold when all are. A country in a Locked Lesson stays grey.
  */
-export type CountryShade =
-  | "unseen"
-  | "started"
-  | "mastered-1"
-  | "mastered-2"
-  | "mastered-3"
-  | "gold";
+export type CountryShade = "unseen" | "started" | "mastered-1" | "mastered-2" | "gold";
 
 /** Every shade, palest first: the legend's order. */
 export const countryShades: ReadonlyArray<CountryShade> = [
@@ -20,7 +14,6 @@ export const countryShades: ReadonlyArray<CountryShade> = [
   "started",
   "mastered-1",
   "mastered-2",
-  "mastered-3",
   "gold",
 ];
 
@@ -43,13 +36,12 @@ export const hasKnowledgeMap = (lessons: ReadonlyArray<LessonProgress>): boolean
 
 const shadeOf = (mastered: number, seen: number, facts: number): CountryShade => {
   if (mastered === facts) return "gold";
-  if (mastered >= 3) return "mastered-3";
-  if (mastered === 2) return "mastered-2";
+  if (mastered >= 2) return "mastered-2";
   if (mastered === 1) return "mastered-1";
   return seen > 0 ? "started" : "unseen";
 };
 
-/** The Knowledge map of a Flags & capitals Course, from its Lessons' Concept statuses. */
+/** The Knowledge map of a Pays du monde Course, from its Lessons' Concept statuses. */
 export const knowledgeMapOf = (lessons: ReadonlyArray<LessonProgress>): KnowledgeMap => {
   const countries = lessons.flatMap((lesson) => {
     const byCountry = new Map<CountryCode, { facts: number; seen: number; mastered: number }>();
