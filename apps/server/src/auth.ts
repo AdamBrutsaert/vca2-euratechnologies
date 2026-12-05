@@ -8,7 +8,7 @@ import { CurrentAccount } from "./CurrentLearner.ts";
 import { emailSender, passwordResetEmail, type SendEmail } from "./email.ts";
 
 // Accounts with Better Auth, inside the API, on the app's own Postgres
-// (ADR 0005). Better Auth serves its own routes under `/api/auth`; the app only
+// (ADR 0006). Better Auth serves its own routes under `/api/auth`; the app only
 // asks it who a request is signed in as.
 
 /** What the app needs from Better Auth. */

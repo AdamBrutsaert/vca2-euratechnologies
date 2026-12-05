@@ -168,7 +168,7 @@ test("symbols typed in any case and names typed without accents or by another na
   expect(summary.courseProgress.dailyGoal.finishedToday).toBe(1);
 });
 
-test("a family question offers other families as its wrong options", async () => {
+test("an Exercise asking for a family offers other families as its wrong options", async () => {
   const seeded = inFixture.map(({ symbol }) => ({ conceptId: `element/${symbol}`, mastery: 1 }));
   const { turns } = await runScenario((client) => playScience(client, "learner"), {
     courses: [science],

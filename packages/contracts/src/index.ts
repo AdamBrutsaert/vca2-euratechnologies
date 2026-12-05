@@ -443,7 +443,7 @@ export const AchievementsGroup = HttpApiGroup.make("achievements").add(
 // Leagues
 // ---------------------------------------------------------------------------
 
-/** The tiers of Leagues, lowest first: every Account starts in Bronze. */
+/** The Divisions of Leagues, lowest first: every Account starts in Bronze. */
 export const divisions = [
   "Bronze",
   "Silver",

@@ -18,7 +18,7 @@ export const AchievementsView = <M>(h: Html.H<M>, achievements: ReadonlyArray<Ac
         .attr("data-unlocked", achievement.unlocked ? "" : undefined)
         .children(
           h.span
-            .class("achievement-badge")
+            .class("achievement-emblem")
             .children(Icon(h, achievement.unlocked ? "award" : "lock")),
           h.div
             .class("achievement-text")
@@ -55,7 +55,7 @@ export const AchievementsUnlockedView = <M>(
             .class("achievement")
             .attr("data-unlocked", "")
             .children(
-              h.span.class("achievement-badge").children(Icon(h, "award")),
+              h.span.class("achievement-emblem").children(Icon(h, "award")),
               h.div
                 .class("achievement-text")
                 .children(

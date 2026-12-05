@@ -51,11 +51,11 @@ export const zonesOf = (
   division: Division,
   tuning: Pick<TuningShape, "promotedPerLeague" | "demotedPerLeague">,
 ): { readonly promoted: number; readonly demoted: number } => {
-  const rank = divisions.indexOf(division);
+  const level = divisions.indexOf(division);
   const third = Math.floor(size / 3);
   return {
-    promoted: rank === divisions.length - 1 ? 0 : Math.min(tuning.promotedPerLeague, third),
-    demoted: rank === 0 ? 0 : Math.min(tuning.demotedPerLeague, third),
+    promoted: level === divisions.length - 1 ? 0 : Math.min(tuning.promotedPerLeague, third),
+    demoted: level === 0 ? 0 : Math.min(tuning.demotedPerLeague, third),
   };
 };
 
@@ -66,6 +66,10 @@ const zoneAt = (
   zones: { readonly promoted: number; readonly demoted: number },
 ): LeagueZone =>
   place <= zones.promoted ? "promotion" : place > size - zones.demoted ? "demotion" : "stay";
+
+/** The Division a settled week sends the Account to: Bronze when it has none. */
+const divisionAfterWeek = (result: Option.Option<{ readonly to: Division }>): Division =>
+  Option.match(result, { onNone: () => "Bronze" as const, onSome: ({ to }) => to });
 
 /** How moving from one Division to another reads. */
 const outcomeOf = (from: Division, to: Division): LeagueOutcome => {
@@ -102,7 +106,10 @@ export class Leagues extends Context.Service<
       const xpStore = yield* XpStore;
       const accounts = yield* AccountStore;
       const { namesOf } = yield* AccountNames;
-      /** The League's members, by XP earned in its week, most first; ties keep the order they joined in. */
+      /**
+       * The League's members, by XP earned in its week, most first, ties in the
+       * order they joined, each with their place (from 1) and zone.
+       */
       const ranking = Effect.fn("Leagues.ranking")(function* (league: League) {
         const week = weekStarting(league.week);
         const xp = yield* xpStore.earnedBetween(
@@ -110,9 +117,16 @@ export class Leagues extends Context.Service<
           week.start,
           week.end,
         );
+        const size = league.members.length;
+        const zones = zonesOf(size, league.division, yield* Tuning);
         return league.members
           .map((member) => ({ ...member, xp: xp.get(member.learnerId) ?? 0 }))
-          .sort((a, b) => b.xp - a.xp);
+          .sort((a, b) => b.xp - a.xp)
+          .map((member, index) => ({
+            ...member,
+            place: index + 1,
+            zone: zoneAt(index + 1, size, zones),
+          }));
       });
 
       /**
@@ -129,14 +143,13 @@ export class Leagues extends Context.Service<
         if (Option.isNone(league)) return Option.none();
         const { division } = league.value;
         const ranked = yield* ranking(league.value);
-        const zones = zonesOf(ranked.length, division, yield* Tuning);
         yield* store.record(
-          ranked.map((member, index) => ({
-            accountId: member.accountId,
+          ranked.map(({ accountId, place, zone }) => ({
+            accountId,
             week: lastWeek.value,
-            place: index + 1,
+            place,
             from: division,
-            to: divisionAfter(division, zoneAt(index + 1, ranked.length, zones)),
+            to: divisionAfter(division, zone),
           })),
         );
         return yield* store.resultOf(accountId, lastWeek.value);
@@ -144,9 +157,7 @@ export class Leagues extends Context.Service<
 
       /** The Division the Account's League of `week` is in: where its last League sent it, else Bronze. */
       const divisionOf = (accountId: string, week: Week): Effect.Effect<Division> =>
-        Effect.map(lastResult(accountId, week), (result) =>
-          Option.match(result, { onNone: () => "Bronze" as const, onSome: ({ to }) => to }),
-        );
+        Effect.map(lastResult(accountId, week), divisionAfterWeek);
 
       return Leagues.of({
         earned: Effect.fn("Leagues.earned")(function* (learnerId: string) {
@@ -177,10 +188,7 @@ export class Leagues extends Context.Service<
           if (Option.isNone(league)) {
             return {
               _tag: "NotJoined",
-              division: Option.match(result, {
-                onNone: () => "Bronze" as const,
-                onSome: ({ to }) => to,
-              }),
+              division: divisionAfterWeek(result),
               weekEndsAt: week.end,
               ...lastWeek,
             } as const;
@@ -188,13 +196,12 @@ export class Leagues extends Context.Service<
           const { division } = league.value;
           const ranked = yield* ranking(league.value);
           const names = yield* namesOf(ranked.map((member) => member.accountId));
-          const zones = zonesOf(ranked.length, division, yield* Tuning);
-          const standings = ranked.map((member, index): LeagueStanding => ({
-            place: index + 1,
+          const standings = ranked.map((member): LeagueStanding => ({
+            place: member.place,
             name: names.get(member.accountId) ?? "Anonyme",
             xp: member.xp,
             you: member.accountId === accountId.value,
-            zone: zoneAt(index + 1, ranked.length, zones),
+            zone: member.zone,
           }));
           return {
             _tag: "Ranked",

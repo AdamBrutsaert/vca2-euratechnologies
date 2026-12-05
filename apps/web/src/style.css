@@ -1737,7 +1737,7 @@ button:disabled {
   background: var(--color-bg-surface);
 }
 
-.achievement-badge {
+.achievement-emblem {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -1751,7 +1751,7 @@ button:disabled {
   border-color: var(--color-streak);
 }
 
-.achievement[data-unlocked] .achievement-badge {
+.achievement[data-unlocked] .achievement-emblem {
   background: var(--color-streak-bg);
   color: var(--color-streak);
 }
@@ -1777,7 +1777,7 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .summary-section .achievement .achievement-badge {
+  .summary-section .achievement .achievement-emblem {
     animation: achievement-unlocked 600ms var(--ease-overshoot) 300ms both;
   }
 }
