@@ -386,6 +386,12 @@ export class SessionRunner extends Context.Service<
           run: runOf(session).current,
           xpEarned,
           runMilestone,
+          descriptions: graded.scores
+            .filter(({ verdict }) => verdict === "wrong")
+            .map(({ conceptId }) => ({
+              conceptId,
+              description: course.introduction(conceptId).description,
+            })),
         };
         const progress = progressOf(session);
         const upcoming = session.queue[0];

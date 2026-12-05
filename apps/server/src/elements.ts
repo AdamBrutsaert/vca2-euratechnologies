@@ -9,7 +9,8 @@ import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
  * The Science adapter: each chemical element is one Concept, asked by its
- * symbol, its name, its family and its place in the periodic table.
+ * symbol, its name, its family and its place in the periodic table, and
+ * described by its Description.
  */
 
 const conceptId = (element: Element): string => `element/${element.symbol}`;
@@ -121,6 +122,7 @@ export const elementsCourse = (content: Elements): CourseShape => {
         fact: symbol(element),
         subject: name(element),
         context: cell(element),
+        description: element.description,
       };
     },
     exerciseTemplates: (id) => exerciseTemplates(elementOf(id)),

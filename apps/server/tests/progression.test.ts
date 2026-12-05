@@ -33,7 +33,7 @@ test("with 6 Concepts In progress a Session introduces none; with 5 it introduce
   expect(introducedIn(five)).toHaveLength(1);
 });
 
-test("flag and capital Concepts are introduced in the Lesson's order, each with its own Introduction, skipping those already seen", async () => {
+test("flag and capital Concepts are introduced in the Lesson's order, each with its own Introduction and Description, skipping those already seen", async () => {
   const turns = await runScenario(
     (client) => playSession(client, "learner", undefined, { lessonId: "south" }),
     {
@@ -54,6 +54,7 @@ test("flag and capital Concepts are introduced in the Lesson's order, each with 
     heading: "Nouveau drapeau",
     fact: { _tag: "Flag", countryCode: "ES" },
     subject: { _tag: "Text", text: "Espagne" },
+    description: "Le jaune et le rouge viennent des anciens royaumes de Castille et d’Aragon.",
   });
   expect(introductions.find(({ conceptId }) => conceptId === "ES/capital")).toEqual({
     conceptId: "ES/capital",
@@ -61,6 +62,7 @@ test("flag and capital Concepts are introduced in the Lesson's order, each with 
     fact: { _tag: "Text", text: "Madrid" },
     subject: { _tag: "Text", text: "Espagne" },
     context: { _tag: "Flag", countryCode: "ES" },
+    description: "Construite au centre du pays, elle abrite le musée du Prado.",
   });
   const capitalTurn = turns.find(({ exercise }) => conceptOf(exercise) === "ES/capital")!;
   expect(capitalTurn.answered.feedback.masteryChanges).toEqual([

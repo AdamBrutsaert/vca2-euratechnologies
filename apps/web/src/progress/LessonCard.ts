@@ -25,7 +25,7 @@ export const LessonTitle = <M, T>(
     title,
     state === "locked" &&
       (touchable
-        ? // Its click reaches the card's.
+        ? // Its click reaches the card's touch area.
           h.button
             .class("lesson-badge")
             .attr("type", "button")
@@ -38,24 +38,41 @@ export const LessonTitle = <M, T>(
   ];
 };
 
-/**
- * Under a Lesson's meter: what a Locked one waits for, or the counts and,
- * given `onPlay`, the button that starts a Session in it.
- */
-export const LessonFooter = <M>(
+/** Under a Lesson's meter: what a Locked one waits for, or the counts. */
+export const LessonStatusLine = <M>(
   h: Html.H<M>,
   lesson: LessonProgress,
   lessons: ReadonlyArray<LessonProgress>,
-  onPlay?: (lessonId: string) => M,
+) =>
+  stateOf(lesson) === "locked"
+    ? h.p.class("lesson-waiting").children(waitingFor(lesson, lessons))
+    : h.p.class("lesson-counts").children(countsLine(lesson));
+
+/** What a Lesson's card can do, each given its message: show its Concepts, and play it unless it is Locked. */
+export interface LessonActions<M> {
+  readonly onOpenLessonPage: (lessonId: string) => M;
+  readonly onPlay: (lessonId: string) => M;
+}
+
+/**
+ * A Lesson's buttons, side by side: "Voir les concepts", Locked or not, then
+ * the one that starts a Session in it while it isn't Locked.
+ */
+export const LessonButtons = <M>(
+  h: Html.H<M>,
+  lesson: LessonProgress,
+  { onOpenLessonPage, onPlay }: LessonActions<M>,
 ) => {
   const locked = stateOf(lesson) === "locked";
   const label = playLabel(lesson);
-  return h.div.class("lesson-footer").children(
-    locked
-      ? h.p.class("lesson-waiting").children(waitingFor(lesson, lessons))
-      : h.p.class("lesson-counts").children(countsLine(lesson)),
-    onPlay !== undefined &&
-      !locked &&
+  return h.div.class("lesson-actions").children(
+    h.button
+      .class("button button-concepts")
+      .attr("type", "button")
+      .attr("aria-label", `Voir les concepts : ${lesson.title}`)
+      .on("click", onOpenLessonPage(lesson.lessonId))
+      .children("Voir les concepts"),
+    !locked &&
       h.button
         .class("button button-lesson")
         .attr("type", "button")
@@ -66,6 +83,17 @@ export const LessonFooter = <M>(
         .children(label),
   );
 };
+
+/** Under a Lesson's meter: its status line, then its buttons. */
+export const LessonFooter = <M>(
+  h: Html.H<M>,
+  lesson: LessonProgress,
+  lessons: ReadonlyArray<LessonProgress>,
+  actions: LessonActions<M>,
+) =>
+  h.div
+    .class("lesson-footer")
+    .children(LessonStatusLine(h, lesson, lessons), LessonButtons(h, lesson, actions));
 
 /**
  * A Lesson's meter: how many of its Concepts are Mastered, named by `label`,

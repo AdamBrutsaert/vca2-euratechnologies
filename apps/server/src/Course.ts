@@ -77,6 +77,7 @@ export interface CourseShape {
    * subject is introduced, the subject counts as seen when choosing wrong options.
    */
   readonly subject: (conceptId: string) => string;
+  /** The Concept's Introduction: its Fact, subject and Description. */
   readonly introduction: (conceptId: string) => Introduction;
   /** Every way an Exercise can ask about the Concept, for any Game. */
   readonly exerciseTemplates: (conceptId: string) => ReadonlyArray<ExerciseTemplate>;

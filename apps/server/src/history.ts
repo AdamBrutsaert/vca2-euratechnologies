@@ -35,6 +35,7 @@ const introduction = (event: HistoricalEvent): Introduction => ({
   heading: "Nouvel événement",
   fact: eventDate(event),
   subject: eventName(event),
+  description: event.description,
 });
 
 const exerciseTemplates = (event: HistoricalEvent): ReadonlyArray<ExerciseTemplate> => [
