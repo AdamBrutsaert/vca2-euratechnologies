@@ -1,5 +1,5 @@
 import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
-import { Effect, Random } from "effect";
+import { Duration, Effect, Random } from "effect";
 import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 import type { TuningShape } from "./Tuning.ts";
@@ -48,6 +48,21 @@ const pickWeighted = <A>(items: ReadonlyArray<A>, weight: (item: A) => number) =
 
 const sameFace = (a: Face, b: Face) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Every answer right for a template's prompt. */
+const rightAnswers = (template: ExerciseTemplate) => template.rightAnswers ?? [template.answer];
+
+/** Whether two templates could be answered with the same Face. */
+const overlap = (a: ExerciseTemplate, b: ExerciseTemplate) =>
+  rightAnswers(a).some((face) => rightAnswers(b).some((other) => sameFace(face, other)));
+
+/** Picks a key, then one of its variants. */
+const pickTemplate = <T extends ExerciseTemplate>(templates: ReadonlyArray<T>) =>
+  Effect.gen(function* () {
+    const key = yield* pick([...new Set(templates.map((template) => template.key))]);
+    const variants = templates.filter((template) => template.key === key);
+    return variants.length === 1 ? variants[0]! : yield* pick(variants);
+  });
+
 /** One Exercise to plan: the Concept it asks about, and how. */
 interface Slot {
   readonly conceptId: string;
@@ -61,11 +76,9 @@ interface Slot {
  * Plans a Session from the Learner's Mastery rows (ADR 0001): Unseen
  * Concepts are introduced in Course order, one every other Exercise, while
  * fewer than the cap are In progress; the other Exercises practice In-progress
- * Concepts, weighted toward the lowest Mastery; and a few Reviews of Mastered Concepts are mixed in.
+ * Concepts, weighted toward the lowest Mastery; and a few Reviews of the Mastered Concepts
+ * answered longest ago are mixed in.
  * Recall Games are used only for Concepts whose Mastery has reached the unlock level.
- * Wrong options are drawn from subjects already seen first (a country any of whose
- * Facts is introduced), then from the same Lesson.
- * A share of the practice Exercises are match pairs, which pair introduced Concepts only.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
   course: CourseShape,
@@ -74,6 +87,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
 ) {
   const inCourse = course.lessons.flatMap((lesson) => lesson.conceptIds);
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
+  const lastAnsweredAt = new Map(rows.map((row) => [row.conceptId, row.lastAnsweredAt]));
   const seen = inCourse.filter((id) => masteryOf.has(id));
   const mastered = seen.filter((id) => masteryOf.get(id)! >= tuning.masteryThreshold);
   const inProgress = seen.filter((id) => masteryOf.get(id)! < tuning.masteryThreshold);
@@ -96,10 +110,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
   });
   const slots: Array<Slot> = [];
   const practiced = [...inProgress];
-  // Exercises each Concept takes part in, so none goes past `exercisesPerConcept`.
-  const uses = new Map<string, number>();
-  const use = (id: string) => uses.set(id, (uses.get(id) ?? 0) + 1);
-  const canUse = (id: string) => (uses.get(id) ?? 0) < tuning.exercisesPerConcept;
+  const { use, canUse } = exerciseCounter(tuning);
   let previous: string | undefined;
   for (let index = 0; index < tuning.sessionLength - reviewCount; index++) {
     const practicable = practiced.filter(canUse);
@@ -119,20 +130,118 @@ export const buildSession = Effect.fn("buildSession")(function* (
     previous = conceptId;
   }
 
+  // Reviews take the Mastered Concepts answered longest ago, ties in random order.
+  const reviewLine = [...(yield* Random.shuffle(mastered))].sort(
+    (a, b) => lastAnsweredAt.get(a)! - lastAnsweredAt.get(b)!,
+  );
   // With nothing left to practice, the whole Session reviews Mastered Concepts.
   const reviews =
     slots.length === 0
       ? Array.from(
           { length: tuning.sessionLength },
-          (_, index) => mastered[index % mastered.length]!,
+          (_, index) => reviewLine[index % reviewLine.length]!,
         )
-      : (yield* Random.shuffle(mastered)).slice(0, reviewCount);
+      : reviewLine.slice(0, reviewCount);
   for (const conceptId of yield* Random.shuffle(reviews)) {
     const at = yield* Random.nextIntBetween(0, slots.length);
     slots.splice(at, 0, slot(conceptId, false, true));
     use(conceptId);
   }
 
+  return yield* planSlots(course, tuning, seen, slots, { use, canUse }, () => true);
+});
+
+/**
+ * Plans a Weak spots Session: In progress Concepts only, no Introductions and
+ * no Reviews. Each Concept's priority is how far its Mastery is below the
+ * threshold, plus `weakSpotsRecencyWeight` times how recently it was answered
+ * wrong (1 just now, down to 0 at `weakSpotsRecencyWindow` or never). Concepts
+ * are taken highest priority first, ties in random order, each in up to
+ * `exercisesPerConcept` Exercises, until `sessionLength` is reached: with few
+ * In progress Concepts the Session is shorter. The Exercises go round the
+ * chosen Concepts, so the same one is not asked twice in a row.
+ * Returns an empty Session when nothing is In progress.
+ */
+export const buildWeakSpotsSession = Effect.fn("buildWeakSpotsSession")(function* (
+  course: CourseShape,
+  rows: ReadonlyArray<MasteryRow>,
+  tuning: TuningShape,
+  /** The current time, in epoch milliseconds. */
+  now: number,
+) {
+  const inCourse = new Set(course.lessons.flatMap((lesson) => lesson.conceptIds));
+  const seenRows = rows.filter((row) => inCourse.has(row.conceptId));
+  const window = Duration.toMillis(tuning.weakSpotsRecencyWindow);
+  const priority = (row: MasteryRow) => {
+    const recency =
+      row.lastWrongAt === null ? 0 : Math.max(0, 1 - (now - row.lastWrongAt) / window);
+    return tuning.masteryThreshold - row.mastery + tuning.weakSpotsRecencyWeight * recency;
+  };
+  // Shuffled first, so the stable sort leaves ties in random order.
+  const ranked = [
+    ...(yield* Random.shuffle(seenRows.filter((row) => row.mastery < tuning.masteryThreshold))),
+  ].sort((a, b) => priority(b) - priority(a));
+
+  const allotted: Array<{ readonly row: MasteryRow; left: number }> = [];
+  let planned = 0;
+  for (const row of ranked) {
+    if (planned === tuning.sessionLength) break;
+    const count = Math.min(tuning.exercisesPerConcept, tuning.sessionLength - planned);
+    allotted.push({ row, left: count });
+    planned += count;
+  }
+  const counter = exerciseCounter(tuning);
+  const slots: Array<Slot> = [];
+  while (slots.length < planned) {
+    for (const entry of allotted) {
+      if (entry.left === 0) continue;
+      entry.left--;
+      slots.push({
+        conceptId: entry.row.conceptId,
+        introduce: false,
+        review: false,
+        recall: entry.row.mastery >= tuning.recallUnlockMastery,
+      });
+      counter.use(entry.row.conceptId);
+    }
+  }
+  const weak = new Set(ranked.map((row) => row.conceptId));
+  return yield* planSlots(
+    course,
+    tuning,
+    seenRows.map((row) => row.conceptId),
+    slots,
+    counter,
+    (id) => weak.has(id),
+  );
+});
+
+/** Counts the Exercises each Concept takes part in, so none goes past `exercisesPerConcept`. */
+const exerciseCounter = (tuning: TuningShape) => {
+  const uses = new Map<string, number>();
+  return {
+    use: (id: string) => void uses.set(id, (uses.get(id) ?? 0) + 1),
+    canUse: (id: string) => (uses.get(id) ?? 0) < tuning.exercisesPerConcept,
+  };
+};
+type ExerciseCounter = ReturnType<typeof exerciseCounter>;
+
+/**
+ * Plans one Exercise per slot. Wrong options are drawn from subjects already
+ * seen first (a country any of whose Facts is introduced), then from the same
+ * Lesson. A share of the practice Exercises are match pairs, which pair
+ * introduced Concepts only, among those `pairable` allows.
+ */
+const planSlots = Effect.fn("planSlots")(function* (
+  course: CourseShape,
+  tuning: TuningShape,
+  /** The Concepts introduced before the Session. */
+  seen: ReadonlyArray<string>,
+  slots: ReadonlyArray<Slot>,
+  { use, canUse }: ExerciseCounter,
+  pairable: (conceptId: string) => boolean,
+) {
+  const inCourse = course.lessons.flatMap((lesson) => lesson.conceptIds);
   const lessonOf = new Map(
     course.lessons.flatMap((lesson) => lesson.conceptIds.map((id) => [id, lesson.id] as const)),
   );
@@ -164,7 +273,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
             tuning,
             candidates,
             // Only introduced Concepts with Exercises to spare may be paired in.
-            (id) => introduced.has(id) && canUse(id),
+            (id) => introduced.has(id) && canUse(id) && pairable(id),
             slot,
             exerciseId,
           );
@@ -190,7 +299,7 @@ const planExercise = Effect.fn("planExercise")(function* (
   slot: Slot,
   exerciseId: string,
 ) {
-  const template = yield* pick(
+  const template = yield* pickTemplate(
     course
       .exerciseTemplates(slot.conceptId)
       // Match pairs asks about several Concepts at once: it is chosen apart, in `buildSession`.
@@ -233,7 +342,9 @@ const planMultipleChoice = Effect.fn("planMultipleChoice")(function* (
     const other = course
       .exerciseTemplates(otherId)
       .find((candidate) => candidate.key === template.key);
-    if (other === undefined || sameFace(other.answer, template.answer)) continue;
+    if (other === undefined) continue;
+    // A wrong option must be wrong: not any of the prompt's right answers.
+    if (rightAnswers(template).some((face) => sameFace(face, other.answer))) continue;
     if (wrongAnswers.some((face) => sameFace(face, other.answer))) continue;
     wrongAnswers.push(other.answer);
   }
@@ -268,7 +379,7 @@ const planTypeAnswer = (
   },
   conceptId,
   correctAnswer: template.answer,
-  solution: { _tag: "TypeAnswer", text: template.answer.text },
+  solution: { _tag: "TypeAnswer", text: template.accepted[0] },
   accepted: template.accepted,
 });
 
@@ -317,9 +428,7 @@ const planMatchPairs = (
       .find((candidate) => candidate.key === template.key);
     if (other === undefined) continue;
     const clash = chosen.some(
-      (pair) =>
-        sameFace(pair.template.prompt, other.prompt) ||
-        sameFace(pair.template.answer, other.answer),
+      (pair) => sameFace(pair.template.prompt, other.prompt) || overlap(pair.template, other),
     );
     if (!clash) chosen.push({ conceptId: otherId, template: other });
   }

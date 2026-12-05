@@ -11,7 +11,7 @@ The smallest unit of knowledge a **Learner** can be introduced to, practice, and
 _Avoid_: Notion, item, card
 
 **Fact**:
-The kind of **Concept** the Flags & capitals **Course** uses: one attribute of one country: its flag, its capital, or its location. Two attributes of the same country are two separate **Concepts**.
+The kind of **Concept** the Flags & capitals **Course** uses: one attribute of one country: its flag, its capital, its location, or its official languages. Two attributes of the same country are two separate **Concepts**.
 _Avoid_: Country (as a Concept)
 
 **Lesson**:
@@ -25,8 +25,12 @@ _Avoid_: Curriculum, path, track
 ### Play
 
 **Session**:
-One sitting of play, built from the **Learner**'s state. It introduces new **Concepts**, practices the ones still being learned, and ends with a summary.
+One sitting of play, built from the **Learner**'s state, ending with a summary. A regular Session introduces new **Concepts**, practices the ones still being learned and mixes in **Reviews**.
 _Avoid_: Lesson, round, quiz
+
+**Weak spots Session**:
+A **Session** made only of **In progress** **Concepts**, picked by how recently they were answered wrong and how low their **Mastery** is. It has no **Introductions** and no **Reviews**.
+_Avoid_: Mistakes session, practice session, catch-up
 
 **Exercise**:
 A single prompt the **Learner** answers inside a **Session**, about one or more **Concepts**.
@@ -73,6 +77,14 @@ _Avoid_: Learning, active, unlocked
 **Mastered**:
 A **Concept** whose **Mastery** has reached the mastery threshold.
 _Avoid_: Learned, completed, known
+
+**Daily goal**:
+The number of **Sessions** of any kind a **Learner** must finish in one day, on their local calendar.
+_Avoid_: Target, quota
+
+**Streak**:
+The number of consecutive days, up to today, on which the **Learner** met the **Daily goal**. A day missed resets it to zero; today not met yet doesn't break it.
+_Avoid_: Combo, chain
 
 ### People
 

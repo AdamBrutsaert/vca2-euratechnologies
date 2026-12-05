@@ -58,6 +58,33 @@ describe("the Flags & capitals Course", () => {
   });
 });
 
+describe("official languages", () => {
+  it("gives every country its official languages, each with a French name", () => {
+    for (const { code, languages } of countries) {
+      expect(languages.length, code).toBeGreaterThan(0);
+      for (const language of languages) {
+        expect(language.name, code).toMatch(/^\p{Ll}[\p{L} -]*$/u);
+      }
+    }
+  });
+
+  it("makes the Course 780 Concepts: a flag, a capital, a location and languages per country", () => {
+    const withAllFourFacts = countries.filter((country) => country.languages.length > 0);
+    expect(withAllFourFacts.length * 4).toBe(780);
+  });
+
+  it("lists every language official at national level, and only those", () => {
+    const languages = (code: string) => byCode.get(code)?.languages.map(({ name }) => name);
+    expect(languages("CH")).toEqual(["allemand", "français", "italien", "romanche"]);
+    expect(languages("BE")).toEqual(["néerlandais", "français", "allemand"]);
+    expect(languages("IN")).toEqual(["hindi", "anglais"]);
+    // De facto national language, no regional co-official ones.
+    expect(languages("GB")).toEqual(["anglais"]);
+    expect(languages("US")).toEqual(["anglais"]);
+    expect(languages("ES")).toEqual(["espagnol"]);
+  });
+});
+
 describe("Africa and the Middle East", () => {
   it("has every country in scope, Palestine included", () => {
     // The 54 African UN members and the Middle East from Iran to Egypt's east,

@@ -11,11 +11,13 @@ import {
   PairingAttempt,
   Progress as SessionProgress,
   SessionSummary,
+  SessionKind,
   StartedSession,
 } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { FaceView } from "../components/FaceView.ts";
+import { FaceView, languageList } from "../components/FaceView.ts";
+import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
@@ -48,7 +50,7 @@ export const SessionModel = Schema.TaggedUnion({
 export type SessionModel = typeof SessionModel.Type;
 type PlayingModel = Extract<SessionModel, { _tag: "Playing" }>;
 
-export const SessionProps = Schema.Struct({ learnerId: Schema.String });
+export const SessionProps = Schema.Struct({ learnerId: Schema.String, kind: SessionKind });
 
 export const SessionMessage = UiSchema.TaggedEnum({
   SucceededStartSession: { started: StartedSession },
@@ -73,14 +75,14 @@ export const SessionEvents = UiSchema.TaggedEnum({
 });
 
 export class StartSession extends Command.Service<StartSession>()("session/StartSession", {
-  args: { learnerId: Schema.String },
+  args: { learnerId: Schema.String, kind: SessionKind },
   success: SessionMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
-      return ({ learnerId }) =>
-        client.sessions.start({ payload: { learnerId } }).pipe(
+      return ({ learnerId, kind }) =>
+        client.sessions.start({ payload: { learnerId, kind, timeZone: browserTimeZone() } }).pipe(
           Effect.match({
             onSuccess: (started) => SessionMessage.SucceededStartSession({ started }),
             onFailure: () => SessionMessage.FailedStartSession(),
@@ -98,16 +100,21 @@ export class SubmitAnswer extends Command.Service<SubmitAnswer>()("session/Submi
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
       return ({ sessionId, exerciseId, answer }) =>
-        client.sessions.answer({ params: { sessionId }, payload: { exerciseId, answer } }).pipe(
-          Effect.match({
-            onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
-            onFailure: (error) =>
-              // The server no longer knows this Session: only a new one can go on.
-              error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
-                ? SessionMessage.LostSession()
-                : SessionMessage.FailedSubmitAnswer(),
-          }),
-        );
+        client.sessions
+          .answer({
+            params: { sessionId },
+            payload: { exerciseId, answer, timeZone: browserTimeZone() },
+          })
+          .pipe(
+            Effect.match({
+              onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
+              onFailure: (error) =>
+                // The server no longer knows this Session: only a new one can go on.
+                error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
+                  ? SessionMessage.LostSession()
+                  : SessionMessage.FailedSubmitAnswer(),
+            }),
+          );
     }),
   );
 }
@@ -151,7 +158,7 @@ export const SessionNoDeps = Html.component({
 }).make({
   init: ($) =>
     $.set(SessionModel.cases.Starting.make({})).run(
-      StartSession.make({ learnerId: $.props.learnerId }),
+      StartSession.make({ learnerId: $.props.learnerId, kind: $.props.kind }),
     ),
   update: {
     SucceededStartSession: ($, { started }) => {
@@ -171,7 +178,7 @@ export const SessionNoDeps = Html.component({
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
     ClickedRetryStart: ($) =>
       $.set(SessionModel.cases.Starting.make({})).run(
-        StartSession.make({ learnerId: $.props.learnerId }),
+        StartSession.make({ learnerId: $.props.learnerId, kind: $.props.kind }),
       ),
     ClickedContinueIntroduction: ($) => {
       const model = playing($.model, (model) => ({
@@ -245,7 +252,7 @@ export const SessionNoDeps = Html.component({
     LostSession: ($) =>
       // Stays on screen, so the notice lands in a live region that is already there.
       $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
-        StartSession.make({ learnerId: $.props.learnerId }),
+        StartSession.make({ learnerId: $.props.learnerId, kind: $.props.kind }),
       ),
     FailedSubmitAnswer: ($) =>
       $.set(playing($.model, (model) => ({ ...model, picked: null, failedToSubmit: true }))),
@@ -346,7 +353,11 @@ export const SessionNoDeps = Html.component({
                   verdict: model.answered?.feedback.verdict ?? null,
                   onSubmit: (text) => SessionMessage.SubmittedTypedAnswer({ text }),
                   footer: FeedbackFooter(h, model, (face) =>
-                    face._tag === "Text" ? face.text : "",
+                    face._tag === "Text"
+                      ? face.text
+                      : face._tag === "Languages"
+                        ? languageList(face.names, "disjunction")
+                        : "",
                   ),
                 })
               : model.exercise.game._tag === "MatchPairs"

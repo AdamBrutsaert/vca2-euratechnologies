@@ -2,10 +2,11 @@ import { Api } from "@vca2/contracts";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { Course } from "./Course.ts";
-import { courseProgress } from "./CourseProgress.ts";
+import { progressOn } from "./CourseProgress.ts";
+import { today } from "./DailyGoal.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
-import { Tuning } from "./Tuning.ts";
+import { timeZoneOf } from "./timeZone.ts";
 
 export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
@@ -18,9 +19,16 @@ export const SessionsLive = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const runner = yield* SessionRunner;
     return handlers
-      .handle("start", ({ payload }) => runner.start(payload.learnerId))
+      .handle("start", ({ payload }) =>
+        runner.start(payload.learnerId, payload.kind ?? "Regular", timeZoneOf(payload.timeZone)),
+      )
       .handle("answer", ({ params, payload }) =>
-        runner.answer(params.sessionId, payload.exerciseId, payload.answer),
+        runner.answer(
+          params.sessionId,
+          payload.exerciseId,
+          payload.answer,
+          timeZoneOf(payload.timeZone),
+        ),
       );
   }),
 ).pipe(Layer.provide(SessionRunner.layer));
@@ -32,11 +40,10 @@ export const ProgressLive = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const course = yield* Course;
     const store = yield* ProgressStore;
-    return handlers.handle("course", ({ params }) =>
+    return handlers.handle("course", ({ params, query }) =>
       Effect.gen(function* () {
-        const { masteryThreshold } = yield* Tuning;
-        const rows = yield* store.read(params.learnerId);
-        return courseProgress(course, rows, masteryThreshold);
+        const date = yield* today(timeZoneOf(query.timeZone));
+        return yield* progressOn(course, store, params.learnerId, date);
       }),
     );
   }),

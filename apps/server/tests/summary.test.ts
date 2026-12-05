@@ -24,7 +24,7 @@ test("first-try accuracy ignores Retries: one wrong answer out of 10 is 90%", as
 
 test("Course progress counts Mastered, In progress and Unseen Concepts, overall and per Lesson", async () => {
   const progress = await runScenario(
-    (client) => client.progress.course({ params: { learnerId: "learner" } }),
+    (client) => client.progress.course({ params: { learnerId: "learner" }, query: {} }),
     {
       mastery: {
         learner: [
@@ -42,15 +42,18 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
   );
 
   expect(progress).toEqual({
-    // Three Concepts per country: its flag, its capital and its location.
+    // Four Concepts per country: its flag, its capital, its location and its
+    // languages.
     mastered: 4,
     inProgress: 3,
-    unseen: 20,
+    unseen: 29,
     lessons: [
-      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 9 },
-      { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 5 },
-      { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 6 },
+      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 13 },
+      { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 8 },
+      { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 8 },
     ],
+    // Checked in dailyGoal.test.ts.
+    dailyGoal: expect.anything(),
   });
 });
 
@@ -66,7 +69,10 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
           if (exercise.review) reviewed.add(conceptId);
           return choose(exercise, correct);
         });
-        const progress = yield* client.progress.course({ params: { learnerId: "learner" } });
+        const progress = yield* client.progress.course({
+          params: { learnerId: "learner" },
+          query: {},
+        });
         return { turns, progress };
       }),
     {
@@ -88,7 +94,7 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
   expect(summary.introduced).toEqual([
     { conceptId: "FR/capital", name: "France (capitale)" },
     { conceptId: "FR/location", name: "France (carte)" },
-    { conceptId: "DE/capital", name: "Allemagne (capitale)" },
+    { conceptId: "FR/language", name: "France (langue officielle)" },
   ]);
   expect(summary.newlyMastered).toEqual([{ conceptId: "FR/flag", name: "France (drapeau)" }]);
   expect(summary.courseProgress).toEqual(progress);

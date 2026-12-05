@@ -1,6 +1,7 @@
 import { Html } from "@effect/ui/html";
 import type { ConceptName, SessionSummary } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
 import { CourseProgressView, plural } from "../progress/CourseProgressView.ts";
 
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent" });
@@ -38,8 +39,9 @@ const ConceptList = <M>(
     );
 
 /**
- * The end of a Session: first-try accuracy, the Concepts introduced, the
- * Concepts newly Mastered and Course progress.
+ * The end of a Session: the Daily goal (celebrated when this Session met it),
+ * first-try accuracy, the Concepts introduced, the Concepts newly Mastered and
+ * Course progress.
  */
 export const SummaryView = <M>(
   h: Html.H<M>,
@@ -49,6 +51,9 @@ export const SummaryView = <M>(
   const { correct, total, accuracy } = summary.firstTry;
   return h.div.class("summary-body").children(
     h.h1.ref(title).class("title").attr("tabindex", "-1").children("Session terminée"),
+    summary.dailyGoalJustMet
+      ? DailyGoalMetView(h, summary.courseProgress.dailyGoal)
+      : DailyGoalView(h, summary.courseProgress.dailyGoal),
     h.section
       .class("summary-accuracy")
       .attr("aria-labelledby", "summary-accuracy-heading")

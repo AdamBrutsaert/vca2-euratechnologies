@@ -10,6 +10,8 @@ export default defineConfig({
       start: { command: "node --env-file-if-exists=.env src/main.ts", cache: false },
       /** Runs the pending migrations against DATABASE_URL. */
       migrate: { command: "node --env-file-if-exists=.env src/migrate.ts", cache: false },
+      /** Dev only: runs the pending migrations, then replaces the demo Learner's progress. */
+      "seed-demo": { command: "node --env-file-if-exists=.env src/seedDemo.ts", cache: false },
     },
   },
 });

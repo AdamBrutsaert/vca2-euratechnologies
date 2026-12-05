@@ -5,20 +5,23 @@ import {
   type Exercise,
   type Face,
   type Game,
+  type SessionKind,
 } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
-import { Effect, Layer, Random } from "effect";
+import { Duration, Effect, Layer, Random } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
+import { TestClock } from "effect/testing";
 import { ProgressLive, SessionsLive } from "../src/app.ts";
 import { Course } from "../src/Course.ts";
-import { ProgressStore, type MasteryRow } from "../src/ProgressStore.ts";
+import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 
 /**
- * A small Course: three Lessons, nine countries, each with a flag and a
- * capital Concept. The last Lesson has a name with accents and alternative
- * names, a country with several capitals, and a capital starting with an article.
+ * A small Course: three Lessons, nine countries, each with a flag, a capital,
+ * a location and a language Concept. The last Lesson has a name with accents and alternative names, a country with
+ * several capitals, and a capital starting with an article. Switzerland and
+ * Belgium have several languages, shared with France, Germany and Italy.
  */
 export const fixtureCourse: FlagsAndCapitals = {
   lessons: [
@@ -31,24 +34,37 @@ export const fixtureCourse: FlagsAndCapitals = {
           name: "France",
           alternativeNames: [],
           capitals: [{ name: "Paris", alternativeNames: [] }],
+          languages: [{ name: "français", alternativeNames: [] }],
         },
         {
           code: "DE",
           name: "Allemagne",
           alternativeNames: [],
           capitals: [{ name: "Berlin", alternativeNames: [] }],
+          languages: [{ name: "allemand", alternativeNames: [] }],
         },
         {
           code: "BE",
           name: "Belgique",
           alternativeNames: [],
           capitals: [{ name: "Bruxelles", alternativeNames: [] }],
+          languages: [
+            { name: "néerlandais", alternativeNames: ["flamand"] },
+            { name: "français", alternativeNames: [] },
+            { name: "allemand", alternativeNames: [] },
+          ],
         },
         {
           code: "CH",
           name: "Suisse",
           alternativeNames: [],
           capitals: [{ name: "Berne", alternativeNames: [] }],
+          languages: [
+            { name: "allemand", alternativeNames: [] },
+            { name: "français", alternativeNames: [] },
+            { name: "italien", alternativeNames: [] },
+            { name: "romanche", alternativeNames: [] },
+          ],
         },
       ],
     },
@@ -61,18 +77,21 @@ export const fixtureCourse: FlagsAndCapitals = {
           name: "Espagne",
           alternativeNames: [],
           capitals: [{ name: "Madrid", alternativeNames: [] }],
+          languages: [{ name: "espagnol", alternativeNames: ["castillan"] }],
         },
         {
           code: "IT",
           name: "Italie",
           alternativeNames: [],
           capitals: [{ name: "Rome", alternativeNames: [] }],
+          languages: [{ name: "italien", alternativeNames: [] }],
         },
         {
           code: "PT",
           name: "Portugal",
           alternativeNames: [],
           capitals: [{ name: "Lisbonne", alternativeNames: [] }],
+          languages: [{ name: "portugais", alternativeNames: [] }],
         },
       ],
     },
@@ -85,6 +104,7 @@ export const fixtureCourse: FlagsAndCapitals = {
           name: "États-Unis",
           alternativeNames: ["USA", "US", "États-Unis d’Amérique"],
           capitals: [{ name: "Washington", alternativeNames: ["Washington DC"] }],
+          languages: [{ name: "anglais", alternativeNames: [] }],
         },
         {
           code: "BO",
@@ -94,6 +114,7 @@ export const fixtureCourse: FlagsAndCapitals = {
             { name: "Sucre", alternativeNames: [] },
             { name: "La Paz", alternativeNames: [] },
           ],
+          languages: [{ name: "espagnol", alternativeNames: ["castillan"] }],
         },
       ],
     },
@@ -113,30 +134,40 @@ export const countryName = (code: string): string => {
 const makeClient = HttpApiTest.groups(Api, ["sessions", "progress"]);
 export type Client = Effect.Success<typeof makeClient>;
 
+/**
+ * When every scenario starts, on the `TestClock`: noon UTC on 15 January 2026.
+ * Move time from there with `TestClock.adjust`.
+ */
+export const scenarioStart = Date.UTC(2026, 0, 15, 12);
+
+/** The time `days` days before the scenario starts, to seed answer times with. */
+export const daysAgo = (days: number): number =>
+  scenarioStart - Duration.toMillis(Duration.days(days));
+
 export interface Scenario {
-  /** Mastery rows already stored, per Learner ID. */
-  readonly mastery?: Record<string, ReadonlyArray<MasteryRow>>;
+  /** Mastery rows already stored, per Learner ID, optionally with answer times. */
+  readonly mastery?: Record<string, ReadonlyArray<SeededRow>>;
   readonly seed?: string;
   /** Overrides some tuning numbers. */
   readonly tuning?: Partial<TuningShape>;
 }
 
 /**
- * Runs a test program against the sessions and progress API, with the fixture Course, an
- * in-memory Progress store and a seeded Random. The program may also read
- * the same Progress store.
- */
-/**
  * Match pairs is off unless a scenario turns it on, so Sessions stay made of
  * Exercises about one Concept for the tests that read them one at a time.
  */
 const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
+/**
+ * Runs a test program against the sessions and progress API, with the fixture Course, an
+ * in-memory Progress store, a seeded Random and a `TestClock` set to
+ * {@link scenarioStart}. The program may also read the same Progress store.
+ */
 export const runScenario = <A, E>(
   program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
   scenario: Scenario = {},
 ): Promise<A> =>
-  Effect.flatMap(makeClient, program).pipe(
+  Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
     Effect.provide(
       Layer.mergeAll(SessionsLive, ProgressLive, HttpServer.layerServices).pipe(
         Layer.provideMerge(
@@ -149,6 +180,7 @@ export const runScenario = <A, E>(
     ),
     Effect.provideService(Tuning, { ...harnessTuning, ...scenario.tuning }),
     Random.withSeed(scenario.seed ?? "seed"),
+    Effect.provide(TestClock.layer()),
     Effect.scoped,
     Effect.runPromise,
   );
@@ -167,13 +199,24 @@ export const textOf = (face: Face): string => {
 /** The fixture country a Face stands for: its flag, its map, its name or its capital. */
 export const countryOf = (face: Face): string => {
   if (face._tag === "Flag" || face._tag === "Map") return face.countryCode;
+  const text = textOf(face);
   const country = fixtureCountries.find(
-    (candidate) =>
-      candidate.name === face.text || candidate.capitals.some(({ name }) => name === face.text),
+    (candidate) => candidate.name === text || candidate.capitals.some(({ name }) => name === text),
   );
-  if (country === undefined) throw new Error(`No country shows as ${face.text}`);
+  if (country === undefined) throw new Error(`No country shows as ${text}`);
   return country.code;
 };
+
+/** The official languages of a fixture country, by name. */
+export const languagesOf = (code: string): ReadonlyArray<string> =>
+  fixtureCountries
+    .find((country) => country.code === code)
+    ?.languages?.map((language) => language.name) ?? [];
+
+/** Whether a Face names a language of the fixture Course. */
+const isLanguage = (face: Face): boolean =>
+  face._tag === "Text" &&
+  fixtureCountries.some((country) => languagesOf(country.code).includes(face.text));
 
 /** The Lesson a fixture country belongs to. */
 export const lessonOf = (code: string): string =>
@@ -185,7 +228,20 @@ export type Direction =
   | "country-to-capital"
   | "capital-to-country"
   | "map-to-name"
-  | "name-to-map";
+  | "name-to-map"
+  | "country-to-language"
+  | "language-to-country";
+
+const kindOf: Record<Direction, string> = {
+  "flag-to-name": "flag",
+  "name-to-flag": "flag",
+  "country-to-capital": "capital",
+  "capital-to-country": "capital",
+  "map-to-name": "location",
+  "name-to-map": "location",
+  "country-to-language": "language",
+  "language-to-country": "language",
+};
 
 /** What an Exercise asks, read the way a Learner who knows the fixture Course would. */
 export interface Reading {
@@ -195,12 +251,30 @@ export interface Reading {
   readonly game: Game["_tag"];
 }
 
+/** The ID of each option of a multiple choice Exercise that answers it right. */
+const rightOptionIds = (game: Game, direction: Direction, country: string) => {
+  if (game._tag !== "MultipleChoice") return [];
+  const right = (face: Face) => {
+    switch (direction) {
+      case "country-to-language":
+        return face._tag === "Text" && languagesOf(country).includes(face.text);
+      case "language-to-country":
+        return (
+          game.prompt._tag === "Text" && languagesOf(countryOf(face)).includes(game.prompt.text)
+        );
+      default:
+        return countryOf(face) === country;
+    }
+  };
+  return game.options.filter((option) => right(option.face)).map((option) => option.id);
+};
+
 export const read = (exercise: Exercise): Reading => {
   const { game } = exercise;
   // Match pairs asks about several Concepts: read it with `matchItems`.
   if (game._tag === "MatchPairs") throw new Error("Expected an Exercise about one Concept");
   const { prompt } = game;
-  const country = countryOf(prompt);
+  const firstOption = game._tag === "MultipleChoice" ? game.options[0]!.face : undefined;
   const direction: Direction =
     game._tag === "PickOnMap"
       ? "name-to-map"
@@ -208,22 +282,28 @@ export const read = (exercise: Exercise): Reading => {
         ? "flag-to-name"
         : prompt._tag === "Map"
           ? "map-to-name"
-          : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Flag"
-            ? "name-to-flag"
-            : game._tag === "MultipleChoice" && game.options[0]!.face._tag === "Map"
-              ? "name-to-map"
-              : fixtureNames.includes(prompt.text)
-                ? "country-to-capital"
-                : "capital-to-country";
-  const kind = {
-    "flag-to-name": "flag",
-    "name-to-flag": "flag",
-    "country-to-capital": "capital",
-    "capital-to-country": "capital",
-    "map-to-name": "location",
-    "name-to-map": "location",
-  }[direction];
-  return { conceptId: `${country}/${kind}`, country, direction, game: game._tag };
+          : isLanguage(prompt)
+            ? "language-to-country"
+            : firstOption?._tag === "Flag"
+              ? "name-to-flag"
+              : firstOption?._tag === "Map"
+                ? "name-to-map"
+                : (firstOption !== undefined && isLanguage(firstOption)) ||
+                    (game._tag === "TypeAnswer" && game.instruction.includes("langue"))
+                  ? "country-to-language"
+                  : fixtureNames.includes(textOf(prompt))
+                    ? "country-to-capital"
+                    : "capital-to-country";
+  let country: string;
+  if (direction === "language-to-country") {
+    // The country asked about is the one option where the prompt's language is official.
+    const right = rightOptionIds(game, direction, "");
+    if (right.length !== 1) throw new Error(`Expected one right option, got ${right.length}`);
+    country = countryOf(multipleChoice(exercise).options.find(({ id }) => id === right[0])!.face);
+  } else {
+    country = countryOf(prompt);
+  }
+  return { conceptId: `${country}/${kindOf[direction]}`, country, direction, game: game._tag };
 };
 
 /** The Concept an Exercise asks about. */
@@ -236,14 +316,12 @@ export const multipleChoice = (exercise: Exercise) => {
   return game;
 };
 
-/** The ID of a multiple choice Exercise's right option. */
+/** The ID of a multiple choice Exercise's right option; fails unless exactly one is right. */
 export const rightOptionId = (exercise: Exercise): string => {
-  const { country } = read(exercise);
-  const right = multipleChoice(exercise).options.filter(
-    (option) => countryOf(option.face) === country,
-  );
+  const { country, direction } = read(exercise);
+  const right = rightOptionIds(exercise.game, direction, country);
   if (right.length !== 1) throw new Error(`Expected one right option, got ${right.length}`);
-  return right[0]!.id;
+  return right[0]!;
 };
 
 /** The item IDs of a match pairs Exercise, per country: its prompt side (left) and answer side (right). */
@@ -255,9 +333,13 @@ export const matchItems = (
   return Object.fromEntries(
     left.map((item) => {
       const country = countryOf(item.face);
-      const answer = right.find((other) => countryOf(other.face) === country);
-      if (answer === undefined) throw new Error(`Nothing pairs with ${country}`);
-      return [country, { prompt: item.id, answer: answer.id }];
+      const answers = right.filter((other) =>
+        isLanguage(other.face)
+          ? languagesOf(country).includes(textOf(other.face))
+          : countryOf(other.face) === country,
+      );
+      if (answers.length !== 1) throw new Error(`${answers.length} items pair with ${country}`);
+      return [country, { prompt: item.id, answer: answers[0]!.id }];
     }),
   );
 };
@@ -274,7 +356,12 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
     case "TypeAnswer": {
       const { country, direction } = read(exercise);
       const named = fixtureCountries.find((candidate) => candidate.code === country)!;
-      const text = direction === "country-to-capital" ? named.capitals[0].name : named.name;
+      const text =
+        direction === "country-to-capital"
+          ? named.capitals[0].name
+          : direction === "country-to-language"
+            ? languagesOf(country)[0]!
+            : named.name;
       return { _tag: "TypeAnswer", text: correct ? text : "Atlantide" };
     }
     case "PickOnMap": {
@@ -297,16 +384,20 @@ export interface Turn {
 }
 
 /**
- * Starts a Session and answers every Exercise until it finishes, picking
- * with what `pick` returns (the right answer by default).
+ * Starts a Session of `options.kind` (Regular by default) and answers every
+ * Exercise until it finishes, picking with what `pick` returns (the right
+ * answer by default). Sends `options.timeZone` when given.
  */
 export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
+  options: { readonly kind?: SessionKind; readonly timeZone?: string | undefined } = {},
 ) =>
   Effect.gen(function* () {
-    const started = yield* client.sessions.start({ payload: { learnerId } });
+    const { kind = "Regular", timeZone } = options;
+    const zone = timeZone === undefined ? {} : { timeZone };
+    const started = yield* client.sessions.start({ payload: { learnerId, kind, ...zone } });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;
     while (turns.length < 100) {
@@ -315,6 +406,7 @@ export const playSession = (
         payload: {
           exerciseId: exercise.id,
           answer: pick(exercise),
+          ...zone,
         },
       });
       turns.push({ exercise, answered });

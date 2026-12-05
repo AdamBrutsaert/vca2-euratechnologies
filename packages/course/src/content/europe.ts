@@ -1,4 +1,5 @@
-import type { Capital, Country, Lesson } from "../index.ts";
+import type { Capital, CountryDraft, LessonDraft, OfficialLanguages } from "../index.ts";
+import { languages } from "./languages.ts";
 
 const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
   name,
@@ -10,14 +11,14 @@ const country = (
   name: string,
   capitals: readonly [Capital, ...Array<Capital>],
   alternativeNames: ReadonlyArray<string> = [],
-): Country => ({ code, name, alternativeNames, capitals });
+): CountryDraft => ({ code, name, alternativeNames, capitals });
 
 /**
  * Europe's Lessons, in Course order: the countries of the UN geoscheme's
  * Europe (M49), so Cyprus, Turkey and the Caucasus are left to Asia.
  * Names and capitals follow the French official short forms.
  */
-export const europe: ReadonlyArray<Lesson> = [
+export const europe: ReadonlyArray<LessonDraft> = [
   {
     id: "western-europe",
     title: "Europe de l’Ouest",
@@ -98,3 +99,97 @@ export const europe: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const {
+  albanais,
+  allemand,
+  anglais,
+  biélorusse,
+  bosnien,
+  bulgare,
+  catalan,
+  croate,
+  danois,
+  espagnol,
+  estonien,
+  finnois,
+  français,
+  grec,
+  hongrois,
+  irlandais,
+  islandais,
+  italien,
+  letton,
+  lituanien,
+  luxembourgeois,
+  macédonien,
+  maltais,
+  monténégrin,
+  néerlandais,
+  norvégien,
+  polonais,
+  portugais,
+  romanche,
+  roumain,
+  russe,
+  serbe,
+  slovaque,
+  slovène,
+  suédois,
+  tchèque,
+  ukrainien,
+} = languages;
+
+/**
+ * The official languages of Europe's countries: those official at national
+ * level, or the de facto national language where none is official de jure
+ * (Royaume-Uni, Danemark, Tchéquie). Languages official only in a region,
+ * such as Catalan in Spain or Frisian in the Netherlands, are left out.
+ */
+export const europeLanguages: OfficialLanguages = {
+  FR: [français],
+  DE: [allemand],
+  BE: [néerlandais, français, allemand],
+  CH: [allemand, français, italien, romanche],
+  NL: [néerlandais],
+  AT: [allemand],
+  LU: [luxembourgeois, français, allemand],
+  MC: [français],
+  LI: [allemand],
+  IT: [italien],
+  ES: [espagnol],
+  PT: [portugais],
+  GR: [grec],
+  MT: [maltais, anglais],
+  AD: [catalan],
+  SM: [italien],
+  // The language of Vatican City State; Latin is the Holy See's.
+  VA: [italien],
+  GB: [anglais],
+  IE: [irlandais, anglais],
+  DK: [danois],
+  SE: [suédois],
+  NO: [norvégien],
+  FI: [finnois, suédois],
+  IS: [islandais],
+  EE: [estonien],
+  LV: [letton],
+  LT: [lituanien],
+  PL: [polonais],
+  CZ: [tchèque],
+  HU: [hongrois],
+  SK: [slovaque],
+  RU: [russe],
+  UA: [ukrainien],
+  RO: [roumain],
+  BG: [bulgare],
+  BY: [biélorusse, russe],
+  MD: [roumain],
+  HR: [croate],
+  SI: [slovène],
+  RS: [serbe],
+  BA: [bosnien, croate, serbe],
+  ME: [monténégrin],
+  MK: [macédonien, albanais],
+  AL: [albanais],
+};

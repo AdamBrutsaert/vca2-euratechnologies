@@ -35,6 +35,22 @@ Run `vp run migrate` again after pulling changes that add a migration. It only r
 
 Migrations live in `src/migrations/<id>_<name>.ts` and are listed in `src/migrations.ts`. Add a new file for each schema change; never edit a migration that has already run.
 
+### Demo Learner
+
+For a live demo, `vp run seed-demo` (dev only) runs the pending migrations, then gives the demo Learner `demo-learner` in the `DATABASE_URL` database:
+
+- the Daily goal met on each of the past 12 local days, none finished today, so Home shows Streak 12 and "0/2";
+- every Fact of the Course's first 4 countries Mastered;
+- 8 In progress Concepts from the next 4 countries: three answered wrong in the last few hours (they lead a Weak spots Session), three never answered wrong (two of them at low Mastery), and two whose mistakes are older than the recency window.
+
+It writes the same tables the server uses; the app has no demo code path. Re-running it replaces the demo Learner's progress, with times counted from now. Days are counted in the machine's time zone: set `DEMO_TIME_ZONE` (e.g. `Europe/Paris`) when the demo browser is in another one. `DEMO_LEARNER_ID` picks another Learner ID.
+
+To open the app as that Learner, run this in the browser console on the web app, then reload:
+
+```js
+localStorage.setItem("vca2.learnerId", "demo-learner");
+```
+
 ### Testing against Postgres
 
 The Postgres Progress store test is skipped unless `TEST_DATABASE_URL` points to a throwaway database. It runs the migrations and writes rows for random Learner IDs. For example:

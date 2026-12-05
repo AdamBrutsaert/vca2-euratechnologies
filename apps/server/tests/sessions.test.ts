@@ -4,7 +4,6 @@ import { ProgressStore } from "../src/ProgressStore.ts";
 import {
   choose,
   conceptOf,
-  countryOf,
   multipleChoice,
   playSession,
   read,
@@ -49,7 +48,7 @@ test("giving a Concept its Introduction stores Mastery 0 for that Learner", asyn
 
   expect(before).toEqual([]);
   expect(introduced).toHaveLength(1);
-  expect(after).toEqual([{ conceptId: introduced[0], mastery: 0 }]);
+  expect(after).toEqual([expect.objectContaining({ conceptId: introduced[0], mastery: 0 })]);
 });
 
 test("each Exercise shows 4 different options, exactly one of them correct and already introduced", async () => {
@@ -72,9 +71,8 @@ test("each Exercise shows 4 different options, exactly one of them correct and a
     expect(introduced).toContain(conceptId);
 
     const { options } = multipleChoice(exercise);
-    const countries = options.map((option) => countryOf(option.face));
-    expect(countries).toHaveLength(4);
-    expect(new Set(countries).size).toBe(4);
+    expect(options).toHaveLength(4);
+    expect(new Set(options.map((option) => JSON.stringify(option.face))).size).toBe(4);
 
     const { feedback } = answered;
     // `rightOptionId` checks that exactly one option is right.

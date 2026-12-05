@@ -5,22 +5,27 @@ import {
   ExerciseNotCurrent,
   type Feedback,
   type MasteryChange,
+  NothingInProgress,
   type Progress,
   SessionNotFound,
+  type SessionKind,
   type SessionSummary,
   type StartedSession,
   type Verdict,
 } from "@vca2/contracts";
-import { Context, Effect, Layer, Ref } from "effect";
+import { Clock, Context, type DateTime, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
-import { courseProgress } from "./CourseProgress.ts";
+import { progressOn } from "./CourseProgress.ts";
+import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
-import { buildSession, type PlannedExercise } from "./SessionBuilder.ts";
+import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
 import { Tuning } from "./Tuning.ts";
 
 interface LiveSession {
   readonly learnerId: string;
+  /** The Learner's time zone, as last sent: it decides their local day. */
+  readonly timeZone: DateTime.TimeZone;
   /** The Exercises still to answer, the current one first, Retries at the end. */
   readonly queue: ReadonlyArray<PlannedExercise>;
   /** Answers given so far, Retries included. */
@@ -70,11 +75,16 @@ const comebacksOf = (planned: PlannedExercise, graded: Graded): ReadonlyArray<Pl
 export class SessionRunner extends Context.Service<
   SessionRunner,
   {
-    readonly start: (learnerId: string) => Effect.Effect<StartedSession>;
+    readonly start: (
+      learnerId: string,
+      kind: SessionKind,
+      timeZone: DateTime.TimeZone,
+    ) => Effect.Effect<StartedSession, NothingInProgress>;
     readonly answer: (
       sessionId: string,
       exerciseId: string,
       answer: Answer,
+      timeZone: DateTime.TimeZone,
     ) => Effect.Effect<AnsweredExercise, SessionNotFound | ExerciseNotCurrent>;
   }
 >()("server/SessionRunner") {
@@ -110,7 +120,7 @@ export class SessionRunner extends Context.Service<
           masteryThreshold,
           Math.max(0, previous + (verdict === "wrong" ? -1 : 1)),
         );
-        yield* store.upsert(learnerId, [{ conceptId, mastery }]);
+        yield* store.upsert(learnerId, [{ conceptId, mastery, wrong: verdict === "wrong" }]);
         const statusOf = (value: number): ConceptStatus =>
           value >= masteryThreshold ? "Mastered" : "InProgress";
         return {
@@ -122,8 +132,11 @@ export class SessionRunner extends Context.Service<
         } satisfies MasteryChange;
       });
 
+      /** Ends the Session: it counts toward the Daily goal of the Learner's local day. */
       const summarize = Effect.fn("SessionRunner.summarize")(function* (session: LiveSession) {
-        const { masteryThreshold } = yield* Tuning;
+        const { masteryThreshold, dailyGoal: goal } = yield* Tuning;
+        const date = yield* today(session.timeZone);
+        const finishedToday = yield* store.finishSession(session.learnerId, date);
         const rows = yield* store.read(session.learnerId);
         const total = session.planned.length;
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
@@ -150,19 +163,34 @@ export class SessionRunner extends Context.Service<
                 !session.masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
-          courseProgress: courseProgress(course, rows, masteryThreshold),
+          courseProgress: yield* progressOn(course, store, session.learnerId, date),
+          dailyGoalJustMet: finishedToday === goal,
         } satisfies SessionSummary;
       });
 
-      const start = Effect.fn("SessionRunner.start")(function* (learnerId: string) {
+      const start = Effect.fn("SessionRunner.start")(function* (
+        learnerId: string,
+        kind: SessionKind,
+        timeZone: DateTime.TimeZone,
+      ) {
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
-        const planned = yield* buildSession(course, rows, tuning);
+        const now = yield* Clock.currentTimeMillis;
+        const planned = yield* kind === "WeakSpots"
+          ? // A Weak spots Session needs something In progress.
+            buildWeakSpotsSession(course, rows, tuning, now).pipe(
+              Effect.filterOrFail(
+                (planned) => planned.length > 0,
+                () => new NothingInProgress({ learnerId }),
+              ),
+            )
+          : buildSession(course, rows, tuning);
         const first = planned[0];
         if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
         const session: LiveSession = {
           learnerId,
+          timeZone,
           queue: planned,
           answered: 0,
           retries: 0,
@@ -183,6 +211,7 @@ export class SessionRunner extends Context.Service<
         sessionId: string,
         exerciseId: string,
         answer: Answer,
+        timeZone: DateTime.TimeZone,
       ) {
         const tuning = yield* Tuning;
         // Grade and advance in one step, so an answer is never counted twice.
@@ -216,6 +245,7 @@ export class SessionRunner extends Context.Service<
             );
             const next: LiveSession = {
               ...session,
+              timeZone,
               firstTriesCorrect: session.firstTriesCorrect + (firstTry && !wrong ? 1 : 0),
               queue: [...rest, ...comebacks],
               answered: session.answered + 1,

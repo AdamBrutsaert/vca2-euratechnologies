@@ -11,11 +11,16 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 // Sessions
 // ---------------------------------------------------------------------------
 
-/** Something the web app shows the Learner: a piece of text, a flag, or a country highlighted on a map. */
+/**
+ * Something the web app shows the Learner: a piece of text, a flag, a country
+ * highlighted on a map, or every official language of a country.
+ */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
   Flag: { countryCode: Schema.String },
   Map: { countryCode: Schema.String },
+  /** A country's official languages, as French names in lower case, the main one first. */
+  Languages: { names: Schema.Array(Schema.String) },
 });
 export type Face = typeof Face.Type;
 
@@ -137,7 +142,25 @@ export const Progress = Schema.Struct({
 });
 export type Progress = typeof Progress.Type;
 
-export const StartSessionRequest = Schema.Struct({ learnerId: Schema.String });
+/**
+ * The Learner's IANA time zone, e.g. "Europe/Paris", which decides their local
+ * day. The server falls back to UTC when it is missing or unknown.
+ */
+export const TimeZone = Schema.String;
+
+/**
+ * What a Session is built from: `Regular` introduces, practises and reviews;
+ * `WeakSpots` practises only In progress Concepts, the weakest first.
+ */
+export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
+export type SessionKind = typeof SessionKind.Type;
+
+export const StartSessionRequest = Schema.Struct({
+  learnerId: Schema.String,
+  /** `Regular` when missing. */
+  kind: Schema.optionalKey(SessionKind),
+  timeZone: Schema.optionalKey(TimeZone),
+});
 
 export const StartedSession = Schema.Struct({
   sessionId: Schema.String,
@@ -149,6 +172,7 @@ export type StartedSession = typeof StartedSession.Type;
 export const AnswerRequest = Schema.Struct({
   exerciseId: Schema.String,
   answer: Answer,
+  timeZone: Schema.optionalKey(TimeZone),
 });
 export type AnswerRequest = typeof AnswerRequest.Type;
 
@@ -167,11 +191,23 @@ export const LessonProgress = Schema.Struct({
 });
 export type LessonProgress = typeof LessonProgress.Type;
 
-/** Where a Learner stands in the whole Course, and in each Lesson. */
+/** How the Learner is doing on their Daily goal today, and their Streak. */
+export const DailyGoal = Schema.Struct({
+  /** Sessions finished today, on the Learner's local calendar; may go past the goal. */
+  finishedToday: Schema.Int,
+  /** Sessions to finish each day. */
+  goal: Schema.Int,
+  /** Consecutive days, up to today, on which the goal was met; today counts once met. */
+  streak: Schema.Int,
+});
+export type DailyGoal = typeof DailyGoal.Type;
+
+/** Where a Learner stands in the whole Course, and in each Lesson, and on their Daily goal. */
 export const CourseProgress = Schema.Struct({
   ...ConceptCounts.fields,
   /** In Course order. */
   lessons: Schema.Array(LessonProgress),
+  dailyGoal: DailyGoal,
 });
 export type CourseProgress = typeof CourseProgress.Type;
 
@@ -196,7 +232,10 @@ export const SessionSummary = Schema.Struct({
   introduced: Schema.Array(ConceptName),
   /** The Concepts that were not Mastered when the Session started and are now. */
   newlyMastered: Schema.Array(ConceptName),
+  /** Course progress and the Daily goal, this Session included. */
   courseProgress: CourseProgress,
+  /** Whether finishing this Session is what met today's Daily goal. */
+  dailyGoalJustMet: Schema.Boolean,
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
@@ -225,11 +264,19 @@ export class ExerciseNotCurrent extends Schema.TaggedError<ExerciseNotCurrent>()
   { httpApiStatus: 409 },
 ) {}
 
+/** A Weak spots Session was asked for, but the Learner has no In progress Concept. */
+export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
+  "NothingInProgress",
+  { learnerId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
+      error: NothingInProgress,
     }),
   )
   .add(
@@ -245,6 +292,7 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
 export const ProgressGroup = HttpApiGroup.make("progress").add(
   HttpApiEndpoint.get("course", "/learners/:learnerId/progress", {
     params: { learnerId: Schema.String },
+    query: { timeZone: Schema.optionalKey(TimeZone) },
     success: CourseProgress,
   }),
 );

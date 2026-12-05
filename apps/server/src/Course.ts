@@ -20,23 +20,33 @@ interface TemplateBase<G extends Game["_tag"]> {
   /** What the Learner is asked to do, e.g. "À quel pays appartient ce drapeau ?". */
   readonly instruction: string;
   readonly prompt: Face;
+  /**
+   * Every answer that is right for the prompt, the answer's included, when
+   * there are several, such as each official language of a country. None of
+   * them is offered as a wrong option, and two Concepts whose right answers
+   * overlap are never paired in one match pairs.
+   */
+  readonly rightAnswers?: ReadonlyArray<Face>;
 }
 
 type TextFace = Extract<Face, { readonly _tag: "Text" }>;
 type MapFace = Extract<Face, { readonly _tag: "Map" }>;
+type LanguagesFace = Extract<Face, { readonly _tag: "Languages" }>;
 
 /**
  * One way an Exercise can ask about a Concept: in which Game, and from which
  * prompt to which answer. The Session builder fills in the rest, such as the
- * wrong options.
+ * wrong options. A Concept may have several templates with the same key,
+ * variants of one Exercise, such as one per official language: the key is
+ * picked first, then one of its variants.
  */
 export type ExerciseTemplate =
   | (TemplateBase<"MultipleChoice"> & { readonly answer: Face })
   | (TemplateBase<"MatchPairs"> & { readonly answer: Face })
   | (TemplateBase<"TypeAnswer"> & {
-      readonly answer: TextFace;
-      /** Every name the Learner may type, the answer's included. */
-      readonly accepted: ReadonlyArray<string>;
+      readonly answer: TextFace | LanguagesFace;
+      /** Every name the Learner may type; the first is the spelling given as the solution. */
+      readonly accepted: readonly [string, ...Array<string>];
     })
   | (TemplateBase<"PickOnMap"> & { readonly answer: MapFace });
 
