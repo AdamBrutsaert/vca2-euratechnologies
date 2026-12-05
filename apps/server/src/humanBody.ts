@@ -1,5 +1,5 @@
 import { type BodyPart, bodySystemNames, type HumanBody, humanBody } from "@vca2/course/humanBody";
-import { sciencesSubject } from "@vca2/course/look";
+import { biologyTag, sciencesTag } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
 import { indexLessons } from "./indexLessons.ts";
 
@@ -89,6 +89,6 @@ export const humanBodyCourse = (content: HumanBody): CourseShape => {
 export const humanBodyInCatalogue: Course = {
   id: "human-body",
   title: "Corps humain",
-  subject: sciencesSubject,
+  look: { icon: "heart", tags: [sciencesTag, biologyTag] },
   ...humanBodyCourse(humanBody),
 };

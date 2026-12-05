@@ -19,16 +19,31 @@ const paths = {
   award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 14l-1.5 7 5-3 5 3-1.5-7",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.2-4.2",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
-  // Course icons: a desk globe, an hourglass with its sand, a flask with bubbles.
+  // Course icons, one per Course: a desk globe, a flask with bubbles, and so on.
   globe:
     "M12 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM12 3c-2 2-3 4.3-3 7s1 5 3 7M12 3c2 2 3 4.3 3 7s-1 5-3 7M5 10h14M18.4 3.6a9 9 0 0 1-12.8 12.8M12 19v2.5M8.5 21.5h7",
-  hourglass:
-    "M6.5 3h11M6.5 21h11M7.5 3c0 4.5 4.5 6 4.5 9s-4.5 4.5-4.5 9M16.5 3c0 4.5-4.5 6-4.5 9s4.5 4.5 4.5 9M9.8 7h4.4M9.5 19c.8-1.2 1.6-1.8 2.5-1.8s1.7.6 2.5 1.8",
+  map: "M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14",
+  waves:
+    "M3 8c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0M3 13c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0M3 18c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0",
   flask:
     "M9 3h6M10 3v6l-5.2 9.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9V3M7.2 15h9.6M10.5 17.8h.01M13.5 18.5h.01",
+  heart:
+    "M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z",
+  bulb: "M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z",
+  planet:
+    "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM7.6 14.4C4.5 16.2 2.8 17.8 3.3 18.7c.8 1.4 5.6.1 10.7-2.9s8.5-6.6 7.7-8c-.4-.8-2-.8-4.2-.1",
+  mountain: "M2.5 20L9 8l3.5 6.5L15 11l6.5 9zM7.2 11.3L9 13l1.6-1.6",
+  leaf: "M6 20C5 12 9.5 5 20 4c0 10-5 15.5-13.5 15.5M6 20c2.2-4.8 5.3-8 9-10",
+  column: "M4 21h16M5.5 18h13M5 7l7-4 7 4zM8 7v11M12 7v11M16 7v11",
+  castle: "M4 21V8h2.5v2h2V8H11v2h2V8h2.5v2h2V8H20v13zM10 21v-3.5a2 2 0 0 1 4 0V21",
+  ship: "M3 16.5L5 20h14l2-3.5zM12 3v13.5M12 4.5l6 9.5h-6M11 6.5L6.5 14H11",
+  factory: "M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17zM7 18h2M12 18h2M17 18h2",
 } as const;
 
 export type IconName = keyof typeof paths;
+
+/** An icon's path in its 24×24 box, to draw it inside another SVG. */
+export const iconPath = (name: IconName): string => paths[name];
 
 /** A decorative 24×24 stroke icon in `currentColor`. Pair it with text. */
 export const Icon = <M>(h: Html.H<M>, name: IconName) =>

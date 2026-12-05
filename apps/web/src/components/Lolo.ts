@@ -1,5 +1,6 @@
 import type { Html } from "@effect/ui/html";
 import type { CourseIcon } from "@vca2/contracts";
+import { iconPath } from "./Icon.ts";
 import "./Lolo.css";
 
 /**
@@ -10,9 +11,9 @@ import "./Lolo.css";
  * `label` when Lolo alone carries meaning. The eyes blink and the gills wave in
  * CSS (`Lolo.css`), both off under `prefers-reduced-motion`.
  *
- * `prop` puts the Course's thing in Lolo's paws (a globe, an hourglass, a
- * flask), drawn in the `--course-*` tokens of the nearest `courseTheme`
- * container. Whole scenes around Lolo are in `LoloScene.ts`.
+ * `prop` puts the Course's thing in Lolo's paws (a globe, a flask, or any
+ * other Course icon on a disc), drawn in the `--course-*` tokens of the
+ * nearest `courseTheme` container. Whole scenes around Lolo are in `LoloScene.ts`.
  */
 export const loloExpressions = [
   "happy",
@@ -211,25 +212,6 @@ const Prop = <M>(h: Html.H<M>, prop: CourseIcon) => {
             .attr("d", "M62 99 Q67 96 70 100 Q68 106 63 107 Q60 104 62 99 Z"),
           h.ellipse.class("lolo-prop-line").attrs({ cx: "60", cy: "97", rx: "5.5", ry: "13" }),
         );
-    case "hourglass":
-      return h.g
-        .class("lolo-prop")
-        .attr("data-prop", prop)
-        .children(
-          h.path
-            .class("lolo-prop-glass")
-            .attr("d", "M51 86 Q51 95 60 97 Q51 99 51 108 L69 108 Q69 99 60 97 Q69 95 69 86 Z"),
-          // The sand: what's left on top, the pile below and the thread between.
-          h.path.class("lolo-prop-solid").attr("d", "M54 91 L66 91 Q65 95 60 96 Q55 95 54 91 Z"),
-          h.path.class("lolo-prop-solid").attr("d", "M53 107 Q55 101 60 100 Q65 101 67 107 Z"),
-          h.path.class("lolo-prop-sand").attr("d", "M60 96 L60 101"),
-          h.rect
-            .class("lolo-prop-edge")
-            .attrs({ x: "48", y: "83", width: "24", height: "4", rx: "2" }),
-          h.rect
-            .class("lolo-prop-edge")
-            .attrs({ x: "48", y: "107", width: "24", height: "4", rx: "2" }),
-        );
     case "flask":
       return h.g
         .class("lolo-prop")
@@ -254,6 +236,17 @@ const Prop = <M>(h: Html.H<M>, prop: CourseIcon) => {
           ].map((bubble, index) =>
             h.circle.class("lolo-prop-bubble").attrs(bubble).attr("style", `--i:${index}`),
           ),
+        );
+    // Every other Course icon: its line drawing on a disc in the Course colour.
+    default:
+      return h.g
+        .class("lolo-prop")
+        .attr("data-prop", prop)
+        .children(
+          h.circle.class("lolo-prop-solid").attrs({ cx: "60", cy: "97", r: "13" }),
+          h.path
+            .class("lolo-prop-icon")
+            .attrs({ d: iconPath(prop), transform: "translate(50.5 87.5) scale(0.79)" }),
         );
   }
 };

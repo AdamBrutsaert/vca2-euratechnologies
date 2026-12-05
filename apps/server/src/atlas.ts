@@ -14,7 +14,6 @@ import {
   whatIs,
   which,
 } from "@vca2/course/atlas";
-import { geographySubject } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
@@ -247,10 +246,10 @@ export const atlasCourse = (course: AtlasCourse): CourseShape => {
   };
 };
 
-/** Every Atlas Course of the catalogue, all of them in Géographie. */
+/** Every Atlas Course of the catalogue, all of them tagged Géographie first. */
 export const atlasInCatalogue: ReadonlyArray<Course> = atlasCourses.map((course) => ({
   id: course.id,
   title: course.title,
-  subject: geographySubject,
+  look: course.look,
   ...atlasCourse(course),
 }));

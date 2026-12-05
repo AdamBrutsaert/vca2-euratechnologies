@@ -5,7 +5,7 @@ import {
   type LivingWorld,
   livingWorld,
 } from "@vca2/course/livingWorld";
-import { sciencesSubject } from "@vca2/course/look";
+import { biologyTag, sciencesTag } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
 import { indexLessons } from "./indexLessons.ts";
 
@@ -96,6 +96,6 @@ export const livingWorldCourse = (content: LivingWorld): CourseShape => {
 export const livingWorldInCatalogue: Course = {
   id: "living-world",
   title: "Le vivant",
-  subject: sciencesSubject,
+  look: { icon: "leaf", tags: [sciencesTag, biologyTag] },
   ...livingWorldCourse(livingWorld),
 };

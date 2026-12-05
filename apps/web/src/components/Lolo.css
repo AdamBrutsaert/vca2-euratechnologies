@@ -154,9 +154,17 @@
 }
 
 /* The globe outlines itself; sand and liquid sit inside the glass. */
-.lolo-prop[data-prop="hourglass"] .lolo-prop-solid,
 .lolo-prop[data-prop="flask"] .lolo-prop-solid {
   stroke: none;
+}
+
+/* A Course icon's line drawing, on the disc, drawn at 0.79 so its 2px lines stay 1.6px. */
+.lolo-prop-icon {
+  fill: none;
+  stroke: var(--course-on-solid);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .lolo-prop-subtle {
@@ -178,11 +186,6 @@
 
 .lolo-prop-edge {
   fill: var(--course-solid-edge);
-}
-
-.lolo-prop-sand {
-  stroke: var(--course-solid);
-  stroke-width: 1.5;
 }
 
 .lolo-prop-bubble {

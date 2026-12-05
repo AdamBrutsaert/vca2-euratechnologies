@@ -1,3 +1,4 @@
+import { europeTag, geographyTag, mapsTag } from "../../look.ts";
 import { type AtlasCourse, type Seat } from "../../atlas.ts";
 import { nouns, place, seat } from "./place.ts";
 
@@ -13,6 +14,7 @@ const region = (
 export const italy: AtlasCourse = {
   id: "italy",
   title: "Italie",
+  look: { icon: "map", tags: [geographyTag, mapsTag, europeTag] },
   map: "it",
   factKinds: ["location", "capital"],
   capitalNoun: nouns.chefLieu,

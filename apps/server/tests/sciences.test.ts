@@ -172,16 +172,28 @@ const play = (
 
 const courses = cases.map(({ course }) => course);
 
-test("the Système solaire, Corps humain, La Terre, Le vivant and Savants et découvertes Courses are listed under Sciences", async () => {
+test("the Système solaire, Corps humain, La Terre, Le vivant and Savants et découvertes Courses are tagged Sciences first, each with its own icon", async () => {
   const listed = await runScenario((client) => client.courses.list(), { courses });
 
   expect(
-    listed.map(({ title, subject, color, icon }) => ({ title, subject, color, icon })),
-  ).toEqual(
-    ["Système solaire", "Corps humain", "La Terre", "Le vivant", "Savants et découvertes"].map(
-      (title) => ({ title, subject: "Sciences", color: "violet", icon: "flask" }),
-    ),
-  );
+    listed.map(({ title, tags, color, icon }) => ({
+      title,
+      tags: tags.map((tag) => tag.title),
+      color,
+      icon,
+    })),
+  ).toEqual([
+    { title: "Système solaire", tags: ["Sciences", "Espace"], color: "violet", icon: "planet" },
+    { title: "Corps humain", tags: ["Sciences", "Biologie"], color: "violet", icon: "heart" },
+    { title: "La Terre", tags: ["Sciences", "Géographie"], color: "violet", icon: "mountain" },
+    { title: "Le vivant", tags: ["Sciences", "Biologie"], color: "violet", icon: "leaf" },
+    {
+      title: "Savants et découvertes",
+      tags: ["Sciences", "Histoire", "Dates"],
+      color: "violet",
+      icon: "bulb",
+    },
+  ]);
 });
 
 describe.each(cases.map((testCase) => [testCase.course.title, testCase] as const))(

@@ -1,4 +1,4 @@
-import { sciencesSubject } from "@vca2/course/look";
+import { geographyTag, sciencesTag } from "@vca2/course/look";
 import {
   type EarthCategory,
   earthCategoryNames,
@@ -104,6 +104,6 @@ export const planetEarthCourse = (content: PlanetEarth): CourseShape => {
 export const planetEarthInCatalogue: Course = {
   id: "planet-earth",
   title: "La Terre",
-  subject: sciencesSubject,
+  look: { icon: "mountain", tags: [sciencesTag, geographyTag] },
   ...planetEarthCourse(planetEarth),
 };

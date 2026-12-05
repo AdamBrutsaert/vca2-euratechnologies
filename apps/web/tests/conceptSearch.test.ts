@@ -36,7 +36,7 @@ const courses: ReadonlyArray<CourseWithProgress> = [
     course: {
       courseId: "countries",
       title: "Pays du monde",
-      subject: "Géographie",
+      tags: [{ title: "Géographie", color: "sky" }],
       color: "sky",
       icon: "globe",
     },
@@ -57,9 +57,9 @@ const courses: ReadonlyArray<CourseWithProgress> = [
     course: {
       courseId: "antiquity",
       title: "Antiquité",
-      subject: "Histoire",
+      tags: [{ title: "Histoire", color: "amber" }],
       color: "amber",
-      icon: "hourglass",
+      icon: "column",
     },
     progress: progress([
       lesson("antiquity", [
@@ -91,9 +91,9 @@ test("each result says its Course, Lesson, status and Description", () => {
       course: {
         courseId: "antiquity",
         title: "Antiquité",
-        subject: "Histoire",
+        tags: [{ title: "Histoire", color: "amber" }],
         color: "amber",
-        icon: "hourglass",
+        icon: "column",
       },
       lessonId: "antiquity",
       lessonTitle: "antiquity",
@@ -112,4 +112,12 @@ test("Unseen Concepts are never offered, and a blank query offers nothing", () =
   expect(names("de")).toEqual(["Code de Hammurabi"]);
   expect(searchConcepts(courses, "DE/flag")).toEqual([]);
   expect(searchConcepts(courses, "   ")).toEqual([]);
+});
+
+test("a Concept is found whatever the Courses' titles, and the Tags picked keep only their Courses' Concepts", () => {
+  const found = (tags: ReadonlyArray<string>) =>
+    searchConcepts(courses, "ham", tags).map(({ concept }) => concept.name);
+  expect(found([])).toEqual(["Code de Hammurabi"]);
+  expect(found(["Histoire"])).toEqual(["Code de Hammurabi"]);
+  expect(found(["Géographie"])).toEqual([]);
 });

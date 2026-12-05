@@ -596,7 +596,7 @@ export const ProgressGroup = HttpApiGroup.make("progress")
 // ---------------------------------------------------------------------------
 
 /**
- * A Course's colour, from a fixed set: the web app maps it to the Course's
+ * A Course's or a Tag's colour, from a fixed set: the web app maps it to
  * theme tokens (`data-course-color`).
  */
 export const CourseColor = Schema.Literals(courseColors);
@@ -606,18 +606,23 @@ export type CourseColor = typeof CourseColor.Type;
 export const CourseIcon = Schema.Literals(courseIcons);
 export type CourseIcon = typeof CourseIcon.Type;
 
+/** A label grouping Courses across the catalogue, which the Learner filters the Course list by. */
+export const CourseTag = Schema.Struct({
+  /** As the Learner reads it, e.g. "Histoire"; unique among Tags. */
+  title: Schema.String,
+  color: CourseColor,
+});
+export type CourseTag = typeof CourseTag.Type;
+
 /** A Course as the Course list shows it. */
 export const CourseListing = Schema.Struct({
   /** Stable, e.g. "flags-and-capitals": what starting a Session and reading progress take. */
   courseId: Schema.String,
   /** As the Learner reads it, e.g. "Pays du monde". */
   title: Schema.String,
-  /**
-   * The title of its Subject, e.g. "Géographie": the Course list shows the
-   * Courses of one Subject, next to each other, under it.
-   */
-  subject: Schema.String,
-  /** The colour every screen of the Course is themed with. */
+  /** Its Tags, its main Tag first: what the Course list filters by. */
+  tags: Schema.NonEmptyArray(CourseTag),
+  /** The colour every screen of the Course is themed with: its main Tag's. */
   color: CourseColor,
   /** The icon the Course is recognised by. */
   icon: CourseIcon,

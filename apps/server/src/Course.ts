@@ -1,6 +1,6 @@
 import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/contracts";
 import { countriesOfTheWorld } from "@vca2/course";
-import { geographySubject, type Subject } from "@vca2/course/look";
+import { type CourseLook, flagsTag, geographyTag, mapsTag } from "@vca2/course/look";
 import { Context, Effect, Layer } from "effect";
 import { atlasInCatalogue } from "./atlas.ts";
 import { elementsInCatalogue } from "./elements.ts";
@@ -102,15 +102,15 @@ export interface Course extends CourseShape {
   readonly id: string;
   /** As the Learner reads it, e.g. "Pays du monde". */
   readonly title: string;
-  /** Its Subject, which gives it its heading on the Course list and its look. */
-  readonly subject: Subject;
+  /** Its icon and its Tags, the first of which gives it its colour. */
+  readonly look: CourseLook;
 }
 
 /** The real Pays du monde Course. */
 export const countriesOfTheWorldInCatalogue: Course = {
   id: "flags-and-capitals",
   title: "Pays du monde",
-  subject: geographySubject,
+  look: { icon: "globe", tags: [geographyTag, mapsTag, flagsTag] },
   ...countriesOfTheWorldCourse(countriesOfTheWorld),
 };
 

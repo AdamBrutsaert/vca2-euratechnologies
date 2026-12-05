@@ -7,7 +7,7 @@ import {
   type History,
   historyCourses,
 } from "@vca2/course/history";
-import { historySubject } from "@vca2/course/look";
+import { datesTag, historyTag } from "@vca2/course/look";
 import type { Course, CourseShape, ExerciseTemplate, Years } from "./Course.ts";
 
 /**
@@ -113,13 +113,13 @@ export const historyCourse = (content: History): CourseShape => {
 };
 
 /**
- * The real History Courses, one per period, all of the Histoire Subject. Their
+ * The real History Courses, one per period, all tagged Histoire and Dates. Their
  * Concept IDs don't name the Course, so progress stays with an event that
  * moves to another Course.
  */
 export const historyInCatalogue: ReadonlyArray<Course> = historyCourses.map((course) => ({
   id: course.id,
   title: course.title,
-  subject: historySubject,
+  look: { icon: course.icon, tags: [historyTag, datesTag] },
   ...historyCourse(course),
 }));

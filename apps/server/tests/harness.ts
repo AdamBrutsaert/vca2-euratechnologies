@@ -174,7 +174,7 @@ export const fixtureCourseId = "flags-and-capitals";
 export const fixtureCatalogueCourse: Course = {
   id: fixtureCourseId,
   title: "Pays du monde",
-  subject: { title: "Géographie", look: { color: "sky", icon: "globe" } },
+  look: { icon: "globe", tags: [{ title: "Géographie", color: "sky" }] },
   ...countriesOfTheWorldCourse(fixtureCourse),
 };
 

@@ -1,3 +1,4 @@
+import { europeTag, franceTag, geographyTag, mapsTag } from "../../look.ts";
 import { type AtlasCourse, type Seat } from "../../atlas.ts";
 import { nouns, place } from "./place.ts";
 
@@ -24,6 +25,7 @@ const departement = (
 export const departements: AtlasCourse = {
   id: "fr-departements",
   title: "Départements français",
+  look: { icon: "map", tags: [geographyTag, mapsTag, franceTag, europeTag] },
   map: "fr-departements",
   factKinds: ["location", "number", "capital"],
   capitalNoun: nouns.prefecture,

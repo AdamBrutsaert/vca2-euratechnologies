@@ -5,6 +5,7 @@
  * review. Each Course's content lives in `content/history`.
  */
 
+import type { CourseIcon } from "./look.ts";
 import { antiquity } from "./content/history/antiquity.ts";
 import { contemporary } from "./content/history/contemporary.ts";
 import { earlyModern } from "./content/history/early-modern.ts";
@@ -46,12 +47,14 @@ export interface History {
   readonly lessons: ReadonlyArray<HistoryLesson>;
 }
 
-/** One period of history, such as the Antiquité, as a Course of the Histoire Subject. */
+/** One period of history, such as the Antiquité, as a Course tagged Histoire. */
 export interface HistoryCourse extends History {
   /** The Course ID, stable, such as `"antiquity"`. */
   readonly id: string;
   /** French, as the Learner reads it, such as "Antiquité". */
   readonly title: string;
+  /** What the Course is recognised by, such as a column for the Antiquité. */
+  readonly icon: CourseIcon;
 }
 
 const romanNumerals: ReadonlyArray<readonly [number, string]> = [
