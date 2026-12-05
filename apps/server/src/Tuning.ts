@@ -17,6 +17,8 @@ export interface TuningShape {
   readonly recallUnlockMastery: number;
   /** Reviews of Mastered Concepts per Session, when there are any. */
   readonly reviewsPerSession: { readonly min: number; readonly max: number };
+  /** Share of practice Exercises played as match pairs, when enough introduced Concepts can be paired. */
+  readonly matchPairsShare: number;
 }
 
 export const defaultTuning: TuningShape = {
@@ -26,6 +28,7 @@ export const defaultTuning: TuningShape = {
   inProgressCap: 6,
   recallUnlockMastery: 2,
   reviewsPerSession: { min: 1, max: 2 },
+  matchPairsShare: 0.25,
 };
 
 /** Defaults to {@link defaultTuning}; provide another value to override it. */

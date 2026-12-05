@@ -1,7 +1,13 @@
 import type { Exercise, Progress } from "@vca2/contracts";
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { answerExercise, conceptOf, runScenario, storedMastery } from "./harness.ts";
+import {
+  answerExercise,
+  conceptOf,
+  multipleChoice,
+  runScenario,
+  storedMastery,
+} from "./harness.ts";
 
 const everyFlag = ["FR", "DE", "BE", "CH", "ES", "IT", "PT"];
 
@@ -61,7 +67,7 @@ test("a wrong Exercise comes back after the remaining ones until it is answered 
   expect(turns).toHaveLength(12);
   const [retry, secondRetry] = [turns[10]!.exercise, turns[11]!.exercise];
   for (const comeback of [retry, secondRetry]) {
-    expect(comeback.game.prompt).toEqual(turns[0]!.exercise.game.prompt);
+    expect(multipleChoice(comeback).prompt).toEqual(multipleChoice(turns[0]!.exercise).prompt);
     expect(comeback.introductions).toEqual([]);
   }
   // The progress counts the Retries still to come.

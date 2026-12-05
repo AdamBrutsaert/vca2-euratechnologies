@@ -42,6 +42,16 @@ export const Game = Schema.TaggedUnion({
     prompt: Face,
     options: Schema.Array(Option),
   },
+  MatchPairs: {
+    /** The instruction, e.g. "Associe chaque drapeau à son pays". */
+    question: Schema.String,
+    /** The prompt side of each pair, e.g. the flags. */
+    left: Schema.Array(Option),
+    /** The answer side of each pair, e.g. the country names, in another order. */
+    right: Schema.Array(Option),
+    /** The correct pairing, so the client can lock pairs in or flag them instantly. */
+    pairs: Schema.Array(Schema.Struct({ left: Schema.String, right: Schema.String })),
+  },
   /** A Recall Game: the Learner types the answer, a country or capital name. */
   TypeAnswer: {
     /** The instruction, e.g. "Quelle est la capitale de ce pays ?". */
@@ -61,9 +71,15 @@ export const Exercise = Schema.Struct({
 });
 export type Exercise = typeof Exercise.Type;
 
+/** One pairing tried in match pairs: the item tapped first (the prompt side), then the one tapped second. */
+export const PairingAttempt = Schema.Struct({ first: Schema.String, second: Schema.String });
+export type PairingAttempt = typeof PairingAttempt.Type;
+
 /** What the Learner did, shaped by the Game. */
 export const Answer = Schema.TaggedUnion({
   MultipleChoice: { optionId: Schema.String },
+  /** Every pairing tried, in order. */
+  MatchPairs: { attempts: Schema.Array(PairingAttempt) },
   TypeAnswer: { text: Schema.String },
 });
 export type Answer = typeof Answer.Type;
@@ -89,7 +105,7 @@ export type MasteryChange = typeof MasteryChange.Type;
 
 export const Feedback = Schema.Struct({
   verdict: Verdict,
-  /** The correct answer, as the Learner should read it. */
+  /** The correct answer, as the Learner should read it. In match pairs, the answer side of the Exercise's main Concept: the pairing itself is in `solution`. */
   correctAnswer: Face,
   /** The correct answer, shaped like the Learner's answer. */
   solution: Answer,
