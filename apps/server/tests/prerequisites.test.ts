@@ -9,6 +9,7 @@ import {
   answerExercise,
   conceptOf,
   daysAgo,
+  descriptionOf,
   fixtureCourseId,
   flagOf,
   playSession,
@@ -302,7 +303,7 @@ test("a new Learner finds only the starting Lessons of the real Courses open, an
   }
 });
 
-test("Course progress reports each Concept's status in a Locked Lesson too", async () => {
+test("Course progress gives each introduced Concept its name, Fact and Description, and an Unseen one only its status, in a Locked Lesson too", async () => {
   const progress = await runScenario(progressOf, {
     mastery: {
       learner: [
@@ -316,8 +317,20 @@ test("Course progress reports each Concept's status in a Locked Lesson too", asy
   const south = progress.lessons.find((lesson) => lesson.lessonId === "south")!;
   expect(south.locked).toBe(true);
   expect(south.concepts.filter(({ conceptId }) => conceptId.startsWith("ES/"))).toEqual([
-    { conceptId: "ES/flag", status: "Mastered" },
-    { conceptId: "ES/capital", status: "InProgress" },
+    {
+      conceptId: "ES/flag",
+      status: "Mastered",
+      name: "Espagne (drapeau)",
+      fact: { _tag: "Flag", countryCode: "ES" },
+      description: descriptionOf("ES/flag"),
+    },
+    {
+      conceptId: "ES/capital",
+      status: "InProgress",
+      name: "Espagne (capitale)",
+      fact: { _tag: "Text", text: "Madrid" },
+      description: descriptionOf("ES/capital"),
+    },
     { conceptId: "ES/location", status: "Unseen" },
   ]);
 });

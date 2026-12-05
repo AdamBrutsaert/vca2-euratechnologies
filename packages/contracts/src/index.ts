@@ -275,10 +275,31 @@ export type ConceptCounts = typeof ConceptCounts.Type;
 export const ConceptProgressStatus = Schema.Literals(["Unseen", ...ConceptStatus.literals]);
 export type ConceptProgressStatus = typeof ConceptProgressStatus.Type;
 
-export const ConceptProgress = Schema.Struct({
+/** A Concept the Learner hasn't had an Introduction to: only its ID, so nothing spoils it. */
+export const UnseenConceptProgress = Schema.Struct({
   conceptId: Schema.String,
-  status: ConceptProgressStatus,
+  status: Schema.Literal("Unseen"),
 });
+export type UnseenConceptProgress = typeof UnseenConceptProgress.Type;
+
+/**
+ * A Concept the Learner has had an Introduction to, with what they can read
+ * about it again. The server always sends its name, Fact and Description.
+ */
+export const IntroducedConceptProgress = Schema.Struct({
+  conceptId: Schema.String,
+  status: ConceptStatus,
+  /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
+  name: Schema.optionalKey(Schema.String),
+  /** The Fact its Introduction shows, e.g. the flag. */
+  fact: Schema.optionalKey(Face),
+  /** A sentence or two that gives the Concept meaning. */
+  description: Schema.optionalKey(Schema.String),
+});
+export type IntroducedConceptProgress = typeof IntroducedConceptProgress.Type;
+
+/** Where the Learner stands on one Concept; only an introduced one carries its name, Fact and Description. */
+export const ConceptProgress = Schema.Union([UnseenConceptProgress, IntroducedConceptProgress]);
 export type ConceptProgress = typeof ConceptProgress.Type;
 
 export const LessonProgress = Schema.Struct({

@@ -1,4 +1,4 @@
-import type { ConceptProgressStatus, CourseProgress } from "@vca2/contracts";
+import type { ConceptProgress, ConceptProgressStatus, CourseProgress } from "@vca2/contracts";
 import { Effect } from "effect";
 import type { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import type { Course, CourseShape } from "./Course.ts";
@@ -28,10 +28,17 @@ const lessonsProgress = (
     return conceptStatusOf(mastery, { masteryThreshold });
   };
   const lessons = course.lessons.map((lesson) => {
-    const concepts = lesson.conceptIds.map((conceptId) => ({
-      conceptId,
-      status: statusOf(conceptId),
-    }));
+    const concepts = lesson.conceptIds.map((conceptId): ConceptProgress => {
+      const status = statusOf(conceptId);
+      if (status === "Unseen") return { conceptId, status };
+      return {
+        conceptId,
+        status,
+        name: course.name(conceptId),
+        fact: course.introduction(conceptId).fact,
+        description: course.description(conceptId),
+      };
+    });
     const countOf = (status: ConceptProgressStatus) =>
       concepts.filter((concept) => concept.status === status).length;
     return {
