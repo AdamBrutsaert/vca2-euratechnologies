@@ -367,9 +367,12 @@ button:disabled {
   stroke-linejoin: round;
 }
 
+/* As thick on a small option as on the large prompt. */
 .map-marker {
   fill: none;
   stroke: var(--color-map-highlight);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
 }
 
 .introduction {

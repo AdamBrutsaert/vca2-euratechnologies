@@ -45,7 +45,6 @@ export const MapView = <M>(
           cx: round(marker.cx),
           cy: round(marker.cy),
           r: round(marker.r),
-          "stroke-width": round(width / 130),
         }),
     );
 };
