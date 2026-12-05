@@ -47,15 +47,17 @@ Migrations live in `src/migrations/<id>_<name>.ts` and are listed in `src/migrat
 
 ### Demo Learner
 
-For a live demo, `vp run seed-demo` (dev only) runs the pending migrations, then gives the demo Learner `demo-learner` in the `DATABASE_URL` database:
+For a live demo, `vp run seed-demo` (dev only) runs the pending migrations, then sets up the demo Learner `demo-learner` in the `DATABASE_URL` database so that one Session played in the near-Completed Lesson sets off every beat:
 
-- the Daily goal met on each of the past 12 local days, none finished today, so Home shows Streak 12 and "0/2";
-- every Fact of the Course's first 4 countries Mastered;
-- 8 In progress Concepts from the next 4 countries: three answered wrong in the last few hours (they lead a Weak spots Session), three never answered wrong (two of them at low Mastery), and two whose mistakes are older than the recency window.
+- the Daily goal met on each of the past 6 local days and today one Session short, so the Session meets it and makes the Streak 7;
+- a Lesson with no Prerequisite that is the only Prerequisite of another (picked from the Course graph, today « Asie de l’Est »): every Concept Mastered but one, which is one right answer from Mastered and the Lesson's only Concept In progress, so the Session practices it, Completes the Lesson and opens the next;
+- the demo Account (`demo@curio.test`, password `demo-curio`), owning `demo-learner`, in this week's full Bronze League of seeded Accounts, just below the promotion zone by less than the XP for finishing a Session;
+- every Achievement unlocked but `streak-7` and `lesson-mastered`, and every Tip seen;
+- a mix of gold, deeper, warm and grey countries for the Knowledge map.
 
-It writes the same tables the server uses; the app has no demo code path. Re-running it replaces the demo Learner's progress, with times counted from now. Days are counted in the machine's time zone: set `DEMO_TIME_ZONE` (e.g. `Europe/Paris`) when the demo browser is in another one. `DEMO_LEARNER_ID` picks another Learner ID.
+Its numbers come from `Tuning`. It writes the same tables the server uses; the app has no demo code path. Re-running it replaces the demo state, with times counted from now. Days are counted in the machine's time zone: set `DEMO_TIME_ZONE` (e.g. `Europe/Paris`) when the demo browser is in another one. `DEMO_LEARNER_ID`, `DEMO_EMAIL` and `DEMO_PASSWORD` change the defaults.
 
-To open the app as that Learner, run this in the browser console on the web app, then reload:
+To open the app signed in as the demo Account, run this in the browser console on the web app, reload, then sign in with the e-mail and password above:
 
 ```js
 localStorage.setItem("vca2.learnerId", "demo-learner");
