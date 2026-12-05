@@ -1207,6 +1207,13 @@ button:disabled {
   color: var(--color-danger-text);
 }
 
+/* The meaning of what was missed, read in the body colour, apart from the verdict. */
+.feedback-description {
+  font: var(--text-body);
+  color: var(--color-text);
+  text-wrap: pretty;
+}
+
 .feedback-status {
   display: flex;
   align-items: center;

@@ -829,6 +829,11 @@ const PlaceInPeriodicTableStep = (
  * The feedback under an Exercise, and the button to go on. `answerText` names
  * the correct answer in words.
  */
+/** The Concept's name as the Feedback reads it, e.g. "France (drapeau)". */
+const conceptName = (model: PlayingModel, conceptId: string): string =>
+  model.answered?.feedback.masteryChanges.find((change) => change.conceptId === conceptId)?.name ??
+  conceptId;
+
 const FeedbackFooter = (
   h: Html.H<typeof SessionMessage.Type>,
   model: PlayingModel,
@@ -885,6 +890,16 @@ const FeedbackFooter = (
               h.p
                 .class("feedback-detail")
                 .children(`Attention à l’orthographe\u00a0: ${feedback.watchSpelling}`),
+            // Under the correct answer and any spelling note. In match pairs
+            // several Concepts can be wrong, so each says which it describes.
+            ...(feedback === null ? [] : feedback.descriptions).map(({ conceptId, description }) =>
+              h.p
+                .class("feedback-description")
+                .children(
+                  pairs && h.strong.children(`${conceptName(model, conceptId)}\u00a0: `),
+                  description,
+                ),
+            ),
             ...(feedback?.masteryChanges ?? []).map(
               (change) =>
                 change.became !== null &&
