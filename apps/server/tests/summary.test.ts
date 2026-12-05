@@ -24,7 +24,7 @@ test("first-try accuracy ignores Retries: one wrong answer out of 10 is 90%", as
 
 test("Course progress counts Mastered, In progress and Unseen Concepts, overall and per Lesson", async () => {
   const progress = await runScenario(
-    (client) => client.progress.course({ params: { learnerId: "learner" } }),
+    (client) => client.progress.course({ params: { learnerId: "learner" }, query: {} }),
     {
       mastery: {
         learner: [
@@ -66,7 +66,10 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
           if (exercise.review) reviewed.add(conceptId);
           return choose(exercise, correct);
         });
-        const progress = yield* client.progress.course({ params: { learnerId: "learner" } });
+        const progress = yield* client.progress.course({
+          params: { learnerId: "learner" },
+          query: {},
+        });
         return { turns, progress };
       }),
     {

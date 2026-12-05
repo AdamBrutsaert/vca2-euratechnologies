@@ -137,7 +137,16 @@ export const Progress = Schema.Struct({
 });
 export type Progress = typeof Progress.Type;
 
-export const StartSessionRequest = Schema.Struct({ learnerId: Schema.String });
+/**
+ * The Learner's IANA time zone, e.g. "Europe/Paris", which decides their local
+ * day. The server falls back to UTC when it is missing or unknown.
+ */
+export const TimeZone = Schema.String;
+
+export const StartSessionRequest = Schema.Struct({
+  learnerId: Schema.String,
+  timeZone: Schema.optionalKey(TimeZone),
+});
 
 export const StartedSession = Schema.Struct({
   sessionId: Schema.String,
@@ -149,6 +158,7 @@ export type StartedSession = typeof StartedSession.Type;
 export const AnswerRequest = Schema.Struct({
   exerciseId: Schema.String,
   answer: Answer,
+  timeZone: Schema.optionalKey(TimeZone),
 });
 export type AnswerRequest = typeof AnswerRequest.Type;
 
@@ -245,6 +255,7 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
 export const ProgressGroup = HttpApiGroup.make("progress").add(
   HttpApiEndpoint.get("course", "/learners/:learnerId/progress", {
     params: { learnerId: Schema.String },
+    query: { timeZone: Schema.optionalKey(TimeZone) },
     success: CourseProgress,
   }),
 );
