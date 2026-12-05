@@ -5,6 +5,7 @@ import {
   type CourseNotFound,
   ExerciseNotCurrent,
   type Feedback,
+  LessonNotFound,
   type MasteryChange,
   NothingInProgress,
   type Progress,
@@ -53,6 +54,8 @@ const comebacksOf = (planned: PlannedExercise, graded: Graded): ReadonlyArray<Pl
 export interface SessionRequest {
   readonly learnerId: string;
   readonly courseId: string;
+  /** The Lesson a Regular Session is played in; a Weak spots Session ignores it. */
+  readonly lessonId: string | undefined;
   readonly kind: SessionKind;
   readonly timeZone: DateTime.TimeZone;
 }
@@ -66,7 +69,7 @@ export class SessionRunner extends Context.Service<
   {
     readonly start: (
       request: SessionRequest,
-    ) => Effect.Effect<StartedSession, CourseNotFound | NothingInProgress>;
+    ) => Effect.Effect<StartedSession, CourseNotFound | LessonNotFound | NothingInProgress>;
     readonly answer: (
       sessionId: string,
       exerciseId: string,
@@ -162,14 +165,22 @@ export class SessionRunner extends Context.Service<
       const start = Effect.fn("SessionRunner.start")(function* ({
         learnerId,
         courseId,
+        lessonId,
         kind,
         timeZone,
       }: SessionRequest) {
         const course = yield* courses.get(courseId);
+        const lesson = course.lessons.find(({ id }) => id === lessonId);
+        // A Lesson ID, when given, must be the Course's; a Regular Session needs one.
+        if (lesson === undefined && (lessonId !== undefined || kind === "Regular")) {
+          return yield* new LessonNotFound(
+            lessonId === undefined ? { courseId } : { courseId, lessonId },
+          );
+        }
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
         const now = yield* Clock.currentTimeMillis;
-        const planned = yield* kind === "WeakSpots"
+        const planned = yield* kind === "WeakSpots" || lesson === undefined
           ? // A Weak spots Session needs something In progress.
             buildWeakSpotsSession(course, rows, tuning, now).pipe(
               Effect.filterOrFail(
@@ -177,13 +188,14 @@ export class SessionRunner extends Context.Service<
                 () => new NothingInProgress({ learnerId }),
               ),
             )
-          : buildSession(course, rows, tuning);
+          : buildSession(course, lesson, rows, tuning);
         const first = planned[0];
         if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
         const session: LiveSession = {
           learnerId,
           courseId: course.id,
+          ...(kind === "Regular" && lesson !== undefined ? { lessonId: lesson.id } : {}),
           timeZone: DateTime.zoneToString(timeZone),
           queue: planned,
           answered: 0,

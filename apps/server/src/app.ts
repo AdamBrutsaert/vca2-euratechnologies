@@ -23,6 +23,7 @@ export const SessionsLive = HttpApiBuilder.group(
         runner.start({
           learnerId: payload.learnerId,
           courseId: payload.courseId,
+          lessonId: payload.lessonId,
           kind: payload.kind ?? "Regular",
           timeZone: timeZoneOf(payload.timeZone),
         }),
