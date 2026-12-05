@@ -1,3 +1,4 @@
+import { americasTag, geographyTag, mapsTag } from "../../look.ts";
 import { type AtlasCourse, type Noun, type Seat } from "../../atlas.ts";
 import { nouns, place, seat } from "./place.ts";
 
@@ -21,6 +22,7 @@ const state = division(nouns.state);
 export const brazil: AtlasCourse = {
   id: "brazil",
   title: "Brésil",
+  look: { icon: "map", tags: [geographyTag, mapsTag, americasTag] },
   map: "br",
   factKinds: ["location", "capital"],
   capitalNoun: nouns.capital,

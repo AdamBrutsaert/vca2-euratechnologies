@@ -1,3 +1,4 @@
+import { americasTag, geographyTag, mapsTag } from "../../look.ts";
 import { type AtlasCourse } from "../../atlas.ts";
 import { nouns, place } from "./place.ts";
 
@@ -17,6 +18,7 @@ const state = (
 export const unitedStates: AtlasCourse = {
   id: "us-states",
   title: "États-Unis",
+  look: { icon: "map", tags: [geographyTag, mapsTag, americasTag] },
   map: "us",
   factKinds: ["location", "capital"],
   capitalNoun: nouns.capital,

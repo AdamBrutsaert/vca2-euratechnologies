@@ -1,3 +1,4 @@
+import { geographyTag, mapsTag, oceaniaTag } from "../../look.ts";
 import { type AtlasCourse, type Noun, type Seat } from "../../atlas.ts";
 import { nouns, place, seat } from "./place.ts";
 
@@ -19,6 +20,7 @@ const territory = division(nouns.territory);
 export const australia: AtlasCourse = {
   id: "australia",
   title: "Australie",
+  look: { icon: "map", tags: [geographyTag, mapsTag, oceaniaTag] },
   map: "au",
   factKinds: ["location", "capital"],
   capitalNoun: nouns.capital,

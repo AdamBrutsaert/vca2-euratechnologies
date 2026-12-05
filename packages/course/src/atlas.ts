@@ -9,6 +9,7 @@
  * in its own file under `content/atlas/`.
  */
 
+import type { CourseLook } from "./look.ts";
 import { departements } from "./content/atlas/departements.ts";
 import { australia } from "./content/atlas/australia.ts";
 import { brazil } from "./content/atlas/brazil.ts";
@@ -102,6 +103,8 @@ export interface AtlasCourse {
   readonly id: string;
   /** As the Learner reads it, e.g. "Départements français". */
   readonly title: string;
+  /** Its icon and Tags, Géographie first. */
+  readonly look: CourseLook;
   readonly map: MapId;
   /** The Facts each Place has, in the order they are introduced. */
   readonly factKinds: ReadonlyArray<AtlasFactKind>;

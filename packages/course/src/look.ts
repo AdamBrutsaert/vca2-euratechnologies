@@ -15,6 +15,8 @@ export type CourseColor = (typeof courseColors)[number];
 /** The Course icons. The contract's `CourseIcon` is built from this list. */
 export const courseIcons = [
   "globe",
+  "map",
+  "waves",
   "flask",
   "heart",
   "bulb",
@@ -49,6 +51,10 @@ export const flagsTag: Tag = { title: "Drapeaux", color: "magenta" };
 export const chemistryTag: Tag = { title: "Chimie", color: "magenta" };
 export const biologyTag: Tag = { title: "Biologie", color: "teal" };
 export const spaceTag: Tag = { title: "Espace", color: "sky" };
+export const franceTag: Tag = { title: "France", color: "violet" };
+export const europeTag: Tag = { title: "Europe", color: "amber" };
+export const americasTag: Tag = { title: "Amériques", color: "magenta" };
+export const oceaniaTag: Tag = { title: "Océanie", color: "brown" };
 
 /**
  * A Course's look and Tags: its own icon, and its Tags, the first being its

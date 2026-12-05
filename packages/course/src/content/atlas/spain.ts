@@ -1,3 +1,4 @@
+import { europeTag, geographyTag, mapsTag } from "../../look.ts";
 import { type AtlasCourse, type Seat } from "../../atlas.ts";
 import { nouns, place, seat } from "./place.ts";
 
@@ -16,6 +17,7 @@ const community = (
 export const spain: AtlasCourse = {
   id: "spain",
   title: "Espagne",
+  look: { icon: "map", tags: [geographyTag, mapsTag, europeTag] },
   map: "es",
   factKinds: ["location", "capital"],
   capitalNoun: nouns.capital,

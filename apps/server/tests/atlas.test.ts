@@ -19,7 +19,7 @@ test("the Atlas Courses are listed under Géographie, and a département is firs
     { courses: atlasInCatalogue },
   );
 
-  expect(courses.map(({ title, subject }) => [title, subject])).toEqual(
+  expect(courses.map(({ title, tags }) => [title, tags[0].title])).toEqual(
     [
       "Départements français",
       "Régions de France",

@@ -1,3 +1,4 @@
+import { geographyTag, mapsTag } from "../../look.ts";
 import { type AtlasCourse, type Noun } from "../../atlas.ts";
 import { nouns, place } from "./place.ts";
 
@@ -17,6 +18,7 @@ const feature = (
 export const physical: AtlasCourse = {
   id: "physical",
   title: "Fleuves, montagnes et mers",
+  look: { icon: "waves", tags: [geographyTag, mapsTag] },
   map: "physical",
   factKinds: ["location"],
   placesNoun: nouns.place,
