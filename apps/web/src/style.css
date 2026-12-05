@@ -203,6 +203,88 @@ button:disabled {
   text-align: center;
 }
 
+/* --- Screen changes, through View Transitions --------------------------------
+   The app tags each screen change (see screenTransitions.ts): `forward` slides
+   the new screen in from the right, `back` from the left, `session-in` slides
+   the Session in and grows the Lesson card picked into its header. Without the
+   API, or under reduced motion, the screens swap at once. */
+
+:root:active-view-transition-type(session-in) :is(.lesson-card, .lesson-dialog, .session-header) {
+  view-transition-name: var(--lesson-transition, none);
+  view-transition-class: lesson-card;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*) {
+    animation-duration: 320ms;
+    animation-timing-function: var(--ease-out);
+  }
+
+  :root:active-view-transition-type(forward)::view-transition-old(root) {
+    animation: 320ms var(--ease-out) both screen-out-left;
+  }
+  :root:active-view-transition-type(forward)::view-transition-new(root) {
+    animation: 320ms var(--ease-out) both screen-in-right;
+  }
+  :root:active-view-transition-type(back)::view-transition-old(root) {
+    animation: 320ms var(--ease-out) both screen-out-right;
+  }
+  :root:active-view-transition-type(back)::view-transition-new(root) {
+    animation: 320ms var(--ease-out) both screen-in-left;
+  }
+  :root:active-view-transition-type(session-in)::view-transition-old(root) {
+    animation: 400ms var(--ease-out) both screen-fade-out;
+  }
+  :root:active-view-transition-type(session-in)::view-transition-new(root) {
+    animation: 400ms var(--ease-out) both session-slide-in;
+  }
+  :root:active-view-transition-type(session-in)::view-transition-group(*.lesson-card) {
+    animation-duration: 400ms;
+  }
+  /* The card and the header differ in shape: each keeps its own, cross-faded. */
+  ::view-transition-old(*.lesson-card),
+  ::view-transition-new(*.lesson-card) {
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+@keyframes screen-out-left {
+  to {
+    opacity: 0;
+    translate: -12% 0;
+  }
+}
+@keyframes screen-out-right {
+  to {
+    opacity: 0;
+    translate: 12% 0;
+  }
+}
+@keyframes screen-in-right {
+  from {
+    opacity: 0;
+    translate: 12% 0;
+  }
+}
+@keyframes screen-in-left {
+  from {
+    opacity: 0;
+    translate: -12% 0;
+  }
+}
+@keyframes screen-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes session-slide-in {
+  from {
+    translate: 100% 0;
+  }
+}
+
 .title {
   font: var(--text-title);
   letter-spacing: -0.01em;

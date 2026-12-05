@@ -7,6 +7,7 @@ import { Icon } from "../components/Icon.ts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { type LessonState, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { layOutLessonGraph } from "./lessonGraphLayout.ts";
+import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
 export const LessonGraphProps = Schema.Struct({ progress: CourseProgress });
@@ -226,6 +227,8 @@ export const LessonGraph = Html.component({
                 dialog
                   .popup(h.div.class("lesson-dialog"))
                   .attr("data-state", stateOf(shown))
+                  // The card a Session played from here grows into the Session's header.
+                  .style(lessonTransition(shown.lessonId))
                   // The Locked Tip points at a Locked Lesson's card, which says what it waits for.
                   .attrs(stateOf(shown) === "locked" ? tipAnchor("locked") : {})
                   .children(
