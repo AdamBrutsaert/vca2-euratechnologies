@@ -7,9 +7,14 @@ import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { browserTimeZone } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
+import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
 
-export const AppProps = Schema.Struct({ learnerId: Schema.String });
+export const AppProps = Schema.Struct({
+  learnerId: Schema.String,
+  /** Whether sounds were muted on this device when the app opened. */
+  muted: Schema.Boolean,
+});
 
 /** The Learner's Course progress as the Home screen knows it. */
 const CourseProgressState = Schema.TaggedUnion({
@@ -27,6 +32,7 @@ export const AppModel = Schema.Struct({
   courseProgress: CourseProgressState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
+  muted: Schema.Boolean,
 });
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -38,6 +44,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   FinishedSession: { summary: SessionSummary },
   RequestedLeaveSession: {},
   ClickedBackHome: {},
+  ToggledMute: {},
 });
 
 export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
@@ -81,6 +88,7 @@ export const AppNoDeps = Html.component({
       sessionKind: "Regular" as const,
       courseProgress: loading,
       summary: null,
+      muted: $.props.muted,
     }).run(LoadCourseProgress.make({ learnerId: $.props.learnerId })),
   update: {
     SucceededLoadCourseProgress: ($, { progress }) =>
@@ -110,7 +118,10 @@ export const AppNoDeps = Html.component({
         summary: () => summary,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
-      }).run(focusTitle),
+      }).run(
+        focusTitle,
+        ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
+      ),
     // The answers given so far moved Mastery, so the progress shown is stale.
     RequestedLeaveSession: ($) =>
       $.evolve({ screen: () => "home" as const, courseProgress: () => loading }).run(
@@ -118,12 +129,19 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId }),
       ),
     ClickedBackHome: ($) => $.evolve({ screen: () => "home" as const }).run(focusTitle),
+    ToggledMute: ($) => {
+      const muted = !$.model.muted;
+      return $.evolve({ muted: () => muted }).run(SaveMuted.make({ muted }));
+    },
   },
   view: (h, model) =>
     h.main.class("shell").children(
       model.screen === "home" &&
         h.div.class("screen screen-page").children(
           h.div.class("page-body").children(
+            h.div
+              .class("page-toolbar")
+              .children(MuteToggle(h, model.muted, AppMessage.ToggledMute())),
             h.div.class("page-intro").children(
               h.h1
                 .ref(ScreenTitle)
@@ -178,8 +196,9 @@ export const AppNoDeps = Html.component({
       model.screen === "session" &&
         Session(h, {
           key: String(model.sessions),
-          props: { learnerId: h.props.learnerId, kind: model.sessionKind },
+          props: { learnerId: h.props.learnerId, kind: model.sessionKind, muted: model.muted },
           onEmit: {
+            ToggledMute: () => AppMessage.ToggledMute(),
             Finished: ({ summary }) => AppMessage.FinishedSession({ summary }),
             RequestedLeave: () => AppMessage.RequestedLeaveSession(),
           },
@@ -208,4 +227,6 @@ export const AppNoDeps = Html.component({
     ),
 });
 
-export const App = AppNoDeps.pipe(Component.provide([LoadCourseProgress.layer]));
+export const App = AppNoDeps.pipe(
+  Component.provide([LoadCourseProgress.layer, PlaySound.layer, SaveMuted.layer]),
+);

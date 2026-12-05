@@ -3,11 +3,12 @@ import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { App } from "./App.ts";
 import { loadLearnerId } from "./learner.ts";
+import { loadMuted } from "./sound.ts";
 import "./style.css";
 
 const Main = BrowserHost.mount(
   App,
-  { learnerId: loadLearnerId() },
+  { learnerId: loadLearnerId(), muted: loadMuted() },
   document.getElementById("app")!,
 ).pipe(Layer.provide(FetchHttpClient.layer));
 
