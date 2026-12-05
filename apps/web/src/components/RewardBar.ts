@@ -1,8 +1,6 @@
 import type { Html } from "@effect/ui/html";
-import { plural } from "../progress/lessons.ts";
+import { formatCount, streakDays } from "../rewardText.ts";
 import { RewardIcon } from "./RewardIcon.ts";
-
-const count = new Intl.NumberFormat("fr-FR");
 
 /**
  * The Streak and XP total, large and in colour, for a page's toolbar: each
@@ -25,9 +23,7 @@ export const RewardBar = <M>(
           .children(
             RewardIcon(h, "flame", { muted: rewards.streak === 0 }),
             h.span.class("reward-bar-value").children(String(rewards.streak)),
-            h.span
-              .class("visually-hidden")
-              .children(plural(rewards.streak, " jour de série", " jours de série")),
+            h.span.class("visually-hidden").children(` ${streakDays(rewards.streak)}`),
           ),
       rewards.xp !== null &&
         h.li
@@ -35,7 +31,7 @@ export const RewardBar = <M>(
           .attr("data-reward", "xp")
           .children(
             RewardIcon(h, "bolt"),
-            h.span.class("reward-bar-value").children(count.format(rewards.xp)),
+            h.span.class("reward-bar-value").children(formatCount(rewards.xp)),
             h.span.class("reward-bar-unit").children(" XP"),
           ),
     );

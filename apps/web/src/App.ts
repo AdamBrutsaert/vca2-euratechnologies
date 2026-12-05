@@ -21,7 +21,7 @@ import { Account, AccountState, loadAccount, ResetLink } from "./account/Account
 import { CourseListView } from "./courses/CourseListView.ts";
 import { CourseBadge, courseTheme } from "./courses/courseLook.ts";
 import { Icon } from "./components/Icon.ts";
-import { Lolo } from "./components/Lolo.ts";
+import { Lolo, type LoloExpression } from "./components/Lolo.ts";
 import { greetingScene, LoloScene } from "./components/LoloScene.ts";
 import { RewardBar } from "./components/RewardBar.ts";
 import { RewardIcon } from "./components/RewardIcon.ts";
@@ -173,12 +173,17 @@ export const AppModel = Schema.Struct({
   lessonOpening: Schema.NullOr(LessonOpeningState),
   /** The Locked Lesson touched last: the Locked Tip points at it. */
   lockedLessonTouched: Schema.NullOr(Schema.String),
+  /**
+   * The Learner's League this week. Loaded at start for the toolbar's trophy,
+   * so a last week's result the API tells only once is kept until the League
+   * screen has shown it.
+   */
   league: LeagueState,
   /**
-   * The Division of the Account's League, for the toolbar's trophy; null until
-   * known, or without an Account.
+   * The XP total heard at start, from the first Course's progress, for the
+   * toolbar until a Course's progress is loaded (it then carries the total).
    */
-  division: Schema.NullOr(Division),
+  startingXp: Schema.NullOr(Schema.Int),
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
   /**
@@ -208,6 +213,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   PickedCourse: { course: CourseListing },
   ClickedAllCourses: {},
   SucceededLoadCourseProgress: { progress: CourseProgress },
+  /** The XP total for the toolbar at start: null when it couldn't be read. */
+  LoadedStartingXp: { xp: Schema.NullOr(Schema.Int) },
   FailedLoadCourseProgress: {},
   ClickedRetryLoadCourseProgress: {},
   SucceededLoadDailyGoal: { dailyGoal: DailyGoal },
@@ -383,6 +390,33 @@ export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
   );
 }
 
+/**
+ * Reads the XP total from a Course's progress (every Course's carries the
+ * total), for the toolbar before any Course page is opened.
+ */
+export class LoadStartingXp extends Command.Service<LoadStartingXp>()("app/LoadStartingXp", {
+  args: { learnerId: Schema.String, courseId: Schema.String },
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId, courseId }) =>
+        client.progress
+          .course({
+            params: { learnerId, courseId },
+            query: { timeZone: browserTimeZone() },
+          })
+          .pipe(
+            Effect.match({
+              onSuccess: ({ xp }) => AppMessage.LoadedStartingXp({ xp }),
+              onFailure: () => AppMessage.LoadedStartingXp({ xp: null }),
+            }),
+          );
+    }),
+  );
+}
+
 export class LoadDailyGoal extends Command.Service<LoadDailyGoal>()("app/LoadDailyGoal", {
   args: { learnerId: Schema.String },
   success: AppMessage,
@@ -531,6 +565,41 @@ const loadingAchievements = AchievementsState.cases.Loading.make({});
 const loadingLeague = LeagueState.cases.Loading.make({});
 const loadingSearch = SearchState.cases.Loading.make({});
 
+/** The Division of the Account's League, once known: none without an Account. */
+const divisionOf = (league: typeof LeagueState.Type): Division | null =>
+  league._tag === "Loaded" && league.league._tag !== "NoAccount" ? league.league.division : null;
+
+/**
+ * A fresh League, still carrying the last week's result an earlier load was
+ * told (the API tells it once) until the League screen has shown it.
+ */
+const keepingLastWeek = (known: typeof LeagueState.Type, fresh: LeagueStatus): LeagueStatus =>
+  fresh._tag === "NoAccount" ||
+  fresh.lastWeek !== undefined ||
+  known._tag !== "Loaded" ||
+  known.league._tag === "NoAccount" ||
+  known.league.lastWeek === undefined
+    ? fresh
+    : { ...fresh, lastWeek: known.league.lastWeek };
+
+/** The League once the League screen has shown its last week's result. */
+const withoutLastWeek = (league: typeof LeagueState.Type): typeof LeagueState.Type => {
+  if (league._tag !== "Loaded" || league.league._tag === "NoAccount") return league;
+  const { lastWeek: _shown, ...rest } = league.league;
+  return LeagueState.cases.Loaded.make({ league: rest });
+};
+
+/** Lolo's face over a screen's data: thinking while it loads, shocked if it failed. */
+const loloWhileLoading = (
+  state: { readonly _tag: "Loading" | "Loaded" | "FailedToLoad" },
+  loaded: LoloExpression,
+): LoloExpression =>
+  state._tag === "Loading" ? "thinking" : state._tag === "FailedToLoad" ? "shocked" : loaded;
+
+/** Whether any Achievement is unlocked yet. */
+const anyUnlocked = (achievements: ReadonlyArray<{ readonly unlocked: boolean }>) =>
+  achievements.some(({ unlocked }) => unlocked);
+
 /** The Weak spots button is offered when the Course has Concepts In progress to drill. */
 const offersWeakSpots = (progress: typeof CourseProgressState.Type) =>
   progress._tag === "Loaded" && progress.progress.inProgress > 0;
@@ -566,35 +635,39 @@ const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
 const PageRewards = (h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.Type) =>
   RewardBar(h, {
     streak: model.dailyGoal?.streak ?? null,
-    xp: model.courseProgress._tag === "Loaded" ? model.courseProgress.progress.xp : null,
+    xp:
+      model.courseProgress._tag === "Loaded" ? model.courseProgress.progress.xp : model.startingXp,
   });
 
 /**
  * What every main screen's toolbar ends with, in the same order: search, Achievements,
  * League (its trophy coloured by Division), sound.
  */
-const PageButtons = (h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.Type) => [
-  h.button
-    .class("icon-button")
-    .attrs({ type: "button", "aria-label": "Chercher un concept" })
-    .on("click", AppMessage.ClickedSearch())
-    .children(Icon(h, "search")),
-  h.button
-    .class("icon-button")
-    .attrs({ type: "button", "aria-label": "Mes succès" })
-    .on("click", AppMessage.ClickedAchievements())
-    .children(Icon(h, "award")),
-  h.button
-    .class("league-button")
-    .attr("type", "button")
-    .on("click", AppMessage.ClickedLeague())
-    .children(
-      RewardIcon(h, "trophy", { division: model.division ?? undefined }),
-      model.division !== null && h.span.class("visually-hidden").children("Ligue "),
-      model.division === null ? "Ligue" : divisionNames[model.division],
-    ),
-  MuteToggle(h, model.muted, AppMessage.ToggledMute()),
-];
+const PageButtons = (h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.Type) => {
+  const division = divisionOf(model.league);
+  return [
+    h.button
+      .class("icon-button")
+      .attrs({ type: "button", "aria-label": "Chercher un concept" })
+      .on("click", AppMessage.ClickedSearch())
+      .children(Icon(h, "search")),
+    h.button
+      .class("icon-button")
+      .attrs({ type: "button", "aria-label": "Mes succès" })
+      .on("click", AppMessage.ClickedAchievements())
+      .children(Icon(h, "award")),
+    h.button
+      .class("league-button")
+      .attr("type", "button")
+      .on("click", AppMessage.ClickedLeague())
+      .children(
+        RewardIcon(h, "trophy", { division: division ?? undefined }),
+        division !== null && h.span.class("visually-hidden").children("Ligue "),
+        division === null ? "Ligue" : divisionNames[division],
+      ),
+    MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+  ];
+};
 
 /** The Course progress on the Course page: each Lesson playable, as a graph or a list. */
 const HomeCourseProgress = (
@@ -685,7 +758,7 @@ export const AppNoDeps = Html.component({
       lessonOpening: null,
       lockedLessonTouched: null,
       league: loadingLeague,
-      division: null,
+      startingXp: null,
       summary: null,
       achievementCards: [],
       streakWentUp: false,
@@ -708,8 +781,15 @@ export const AppNoDeps = Html.component({
       ),
     ),
   update: {
-    SucceededLoadCourses: ($, { courses }) =>
-      $.evolve({ courses: () => CoursesState.cases.Loaded.make({ courses }) }),
+    SucceededLoadCourses: ($, { courses }) => {
+      const [first] = courses;
+      return $.evolve({ courses: () => CoursesState.cases.Loaded.make({ courses }) }).run(
+        ...(first === undefined || $.model.courseProgress._tag === "Loaded"
+          ? []
+          : [LoadStartingXp.make({ learnerId: $.props.learnerId, courseId: first.courseId })]),
+      );
+    },
+    LoadedStartingXp: ($, { xp }) => $.evolve({ startingXp: () => xp }),
     FailedLoadCourses: ($) => $.evolve({ courses: () => CoursesState.cases.FailedToLoad.make({}) }),
     ClickedRetryLoadCourses: ($) =>
       $.evolve({ courses: () => loadingCourses }).run(LoadCourses.make({})),
@@ -830,7 +910,6 @@ export const AppNoDeps = Html.component({
         achievementCards: () => cards,
         streakWentUp: () => summary.dailyGoalJustMet,
         dailyGoal: () => summary.courseProgress.dailyGoal,
-        division: (division) => summary.league?.division ?? division,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
         tips: (tips) =>
@@ -897,7 +976,11 @@ export const AppNoDeps = Html.component({
       $.evolve({ screen: () => "account" as const, ...leaveCoursePage }).viewTransition(forward),
     // Signing in or out may change whose Daily goal it is.
     LeftAccount: ($) =>
-      $.evolve({ screen: () => "courses" as const, resetLink: () => null })
+      $.evolve({
+        screen: () => "courses" as const,
+        resetLink: () => null,
+        league: () => loadingLeague,
+      })
         .run(focusTitle, LoadDailyGoal.make({ learnerId: $.props.learnerId }), LoadLeague.make({}))
         .viewTransition(back),
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
@@ -906,15 +989,16 @@ export const AppNoDeps = Html.component({
         screen: () => "league" as const,
         backFromPage: backFrom($.model),
         ...leaveCoursePage,
-        league: () => loadingLeague,
+        // What is known shows at once, a last week's result with it, while it refreshes.
+        league: (league) => (league._tag === "Loaded" ? league : loadingLeague),
         tips: (tips) => requestTips(tips, screenTips("league", $.model.courseProgress)),
       })
         .run(focusTitle, LoadLeague.make({}))
         .viewTransition(forward),
     SucceededLoadLeague: ($, { league }) =>
       $.evolve({
-        league: () => LeagueState.cases.Loaded.make({ league }),
-        division: () => (league._tag === "NoAccount" ? null : league.division),
+        league: (known) =>
+          LeagueState.cases.Loaded.make({ league: keepingLastWeek(known, league) }),
       }),
     FailedLoadLeague: ($) => $.evolve({ league: () => LeagueState.cases.FailedToLoad.make({}) }),
     ClickedRetryLoadLeague: ($) =>
@@ -975,6 +1059,8 @@ export const AppNoDeps = Html.component({
     ClickedBackFromPage: ($) =>
       $.evolve({
         screen: () => $.model.backFromPage,
+        // The League screen has told last week's result: it isn't told again.
+        league: (league) => ($.model.screen === "league" ? withoutLastWeek(league) : league),
         tips: (tips) => requestTips(tips, screenTips($.model.backFromPage, $.model.courseProgress)),
       })
         .run(focusTitle)
@@ -1053,9 +1139,7 @@ export const AppNoDeps = Html.component({
             h.div.class("page-intro").children(
               model.courses._tag === "Loaded"
                 ? LoloScene(h, { scene: greetingScene(model.dailyGoal), size: "large" })
-                : Lolo(h, {
-                    expression: model.courses._tag === "Loading" ? "thinking" : "shocked",
-                  }),
+                : Lolo(h, { expression: loloWhileLoading(model.courses, "happy") }),
               h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Curio"),
               h.p
                 .class("lead")
@@ -1112,12 +1196,7 @@ export const AppNoDeps = Html.component({
               ),
             h.div.class("page-intro").children(
               Lolo(h, {
-                expression:
-                  model.courseProgress._tag === "Loading"
-                    ? "thinking"
-                    : model.courseProgress._tag === "FailedToLoad"
-                      ? "shocked"
-                      : "happy",
+                expression: loloWhileLoading(model.courseProgress, "happy"),
                 prop: model.course.icon,
               }),
               h.h1
@@ -1173,19 +1252,15 @@ export const AppNoDeps = Html.component({
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
-              .children(BackLink(h, model), MuteToggle(h, model.muted, AppMessage.ToggledMute())),
+              .children(
+                BackLink(h, model),
+                PageRewards(h, model),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
             h.div.class("page-intro").children(
-              model.achievements._tag === "Loaded" &&
-                !model.achievements.achievements.some(({ unlocked }) => unlocked)
+              model.achievements._tag === "Loaded" && !anyUnlocked(model.achievements.achievements)
                 ? LoloScene(h, { scene: "no-achievements" })
-                : Lolo(h, {
-                    expression:
-                      model.achievements._tag === "Loading"
-                        ? "thinking"
-                        : model.achievements._tag === "FailedToLoad"
-                          ? "shocked"
-                          : "celebrating",
-                  }),
+                : Lolo(h, { expression: loloWhileLoading(model.achievements, "celebrating") }),
               h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Mes succès"),
               h.div
                 .class("course-progress-status")
@@ -1200,7 +1275,7 @@ export const AppNoDeps = Html.component({
                   model.achievements._tag === "Loaded" &&
                     h.p.class("lead").children(unlockedCount(model.achievements.achievements)),
                   model.achievements._tag === "Loaded" &&
-                    !model.achievements.achievements.some(({ unlocked }) => unlocked) &&
+                    !anyUnlocked(model.achievements.achievements) &&
                     h.p.children(
                       "Termine une session pour décrocher ton premier succès. Lolo a déjà préparé le socle.",
                     ),
@@ -1255,7 +1330,11 @@ export const AppNoDeps = Html.component({
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
-              .children(BackLink(h, model), MuteToggle(h, model.muted, AppMessage.ToggledMute())),
+              .children(
+                BackLink(h, model),
+                PageRewards(h, model),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
             h.h1
               .ref(ScreenTitle)
               .class("title")
@@ -1485,6 +1564,7 @@ export const App = AppNoDeps.pipe(
     LoadAchievements.layer,
     LoadAccount.layer,
     LoadLeague.layer,
+    LoadStartingXp.layer,
     LoadSearch.layer,
     StartAsNewDevice.layer,
     PickLoloLines.layer,

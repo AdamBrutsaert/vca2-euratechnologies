@@ -31,11 +31,31 @@ const pictograms: Record<
   },
 };
 
-/** Each Achievement's badge, by ID: its colour, pictogram and the number it counts, if any. */
-const badges: Record<
-  string,
-  { readonly tone: Tone; readonly pictogram: Pictogram; readonly count?: string }
-> = {
+/** How a badge looks: its colour, pictogram and the number it counts, if any. */
+interface Badge {
+  readonly tone: Tone;
+  readonly pictogram: Pictogram;
+  readonly count?: string;
+}
+
+/**
+ * The Achievement IDs the server's catalogue has today (apps/server/src/Achievements.ts).
+ * The contract types an ID as a plain string, so the badge narrows it here.
+ */
+type KnownAchievementId =
+  | "first-session"
+  | "perfect-session"
+  | "run-10"
+  | "streak-3"
+  | "streak-7"
+  | "streak-30"
+  | "lesson-mastered"
+  | "xp-100"
+  | "xp-500"
+  | "mastered-50";
+
+/** Each known Achievement's badge, by ID: every known ID must have one. */
+const badges: Record<KnownAchievementId, Badge> = {
   "first-session": { tone: "coral", pictogram: "flag" },
   "perfect-session": { tone: "amber", pictogram: "star" },
   "run-10": { tone: "sky", pictogram: "run", count: "10" },
@@ -48,8 +68,14 @@ const badges: Record<
   "mastered-50": { tone: "teal", pictogram: "book", count: "50" },
 };
 
-/** For an Achievement the web app doesn't know yet. */
-const fallback = { tone: "coral", pictogram: "medal" } as const;
+const isKnown = (achievementId: string): achievementId is KnownAchievementId =>
+  Object.hasOwn(badges, achievementId);
+
+/**
+ * For an Achievement a newer server added that this web app doesn't know yet:
+ * a plain medal, so it still shows rather than breaking the grid.
+ */
+const fallback: Badge = { tone: "coral", pictogram: "medal" };
 
 /**
  * An Achievement's round badge: a coloured disc with its own pictogram, and
@@ -57,7 +83,7 @@ const fallback = { tone: "coral", pictogram: "medal" } as const;
  * stylesheet. Decorative: the Achievement's title sits next to it.
  */
 export const AchievementBadge = <M>(h: Html.H<M>, achievementId: string) => {
-  const { tone, pictogram, count } = badges[achievementId] ?? fallback;
+  const { tone, pictogram, count } = isKnown(achievementId) ? badges[achievementId] : fallback;
   const art = pictograms[pictogram];
   // With a ribbon, the pictogram shrinks a little and rises to make room.
   const placed = count === undefined ? "translate(12 12)" : "translate(13.2 8.6) scale(0.9)";

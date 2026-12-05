@@ -2,8 +2,7 @@ import type { Html } from "@effect/ui/html";
 import type { SessionSummary } from "@vca2/contracts";
 import { CountUp } from "../components/CountUp.ts";
 import { RewardIcon } from "../components/RewardIcon.ts";
-
-const count = new Intl.NumberFormat("fr-FR");
+import { formatCount } from "../rewardText.ts";
 
 /** Lolo's word on the XP of a Session: a perfect one earns its bonus. */
 const remarkFor = (summary: SessionSummary): string =>
@@ -20,13 +19,13 @@ export const XpEarnedView = <M>(h: Html.H<M>, summary: SessionSummary) =>
       h.h2.class("section-heading").attr("id", "xp-earned-heading").children("XP gagnés"),
       h.p
         .class("xp-earned-value")
-        .children(RewardIcon(h, "bolt"), `+${count.format(summary.xpEarned)} XP`),
+        .children(RewardIcon(h, "bolt"), `+${formatCount(summary.xpEarned)} XP`),
       h.p.class("xp-earned-detail").children(
         `${remarkFor(summary)} Total : `,
         CountUp(h, {
           from: summary.courseProgress.xp - summary.xpEarned,
           to: summary.courseProgress.xp,
-          label: count.format(summary.courseProgress.xp),
+          label: formatCount(summary.courseProgress.xp),
         }),
         " XP.",
       ),

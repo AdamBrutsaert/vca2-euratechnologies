@@ -2,18 +2,21 @@ import type { Html } from "@effect/ui/html";
 import type { DailyGoal } from "@vca2/contracts";
 import { RewardIcon } from "../components/RewardIcon.ts";
 import { plural } from "../progress/lessons.ts";
-
-const streakText = (streak: number) => plural(streak, "jour de série", "jours de série");
+import { streakDays } from "../rewardText.ts";
 
 /**
- * The Streak flame. When `celebrate` is set (the Streak just went up), it grows
- * and bursts once, as it mounts.
+ * The Streak flame: lit while there is a Streak, grey without one. When
+ * `celebrate` is set (the Streak just went up), it grows and bursts once, as
+ * it mounts.
  */
-const StreakFlame = <M>(h: Html.H<M>, celebrate: boolean, lit = true) =>
+const StreakFlame = <M>(
+  h: Html.H<M>,
+  flame: { readonly lit: boolean; readonly celebrate: boolean },
+) =>
   h.span
     .class("streak-flame")
-    .attr("data-celebrate", celebrate ? "" : undefined)
-    .children(RewardIcon(h, "flame", { muted: !lit }));
+    .attr("data-celebrate", flame.celebrate ? "" : undefined)
+    .children(RewardIcon(h, "flame", { muted: !flame.lit }));
 
 /**
  * The Streak, with its flame, and today's Sessions out of the Daily goal ("1/2").
@@ -33,13 +36,12 @@ export const DailyGoalView = <M>(
         .class("streak")
         .attr("data-active", dailyGoal.streak > 0 ? "" : undefined)
         .children(
-          StreakFlame(
-            h,
-            options.streakWentUp === true && dailyGoal.streak > 0,
-            dailyGoal.streak > 0,
-          ),
+          StreakFlame(h, {
+            lit: dailyGoal.streak > 0,
+            celebrate: options.streakWentUp === true && dailyGoal.streak > 0,
+          }),
           h.span.class("streak-count").children(String(dailyGoal.streak)),
-          h.span.class("streak-label").children(streakText(dailyGoal.streak)),
+          h.span.class("streak-label").children(streakDays(dailyGoal.streak)),
         ),
       h.p
         .class("daily-goal-progress")
@@ -63,7 +65,7 @@ export const DailyGoalMetView = <M>(h: Html.H<M>, dailyGoal: DailyGoal) =>
     .class("daily-goal-met")
     .attr("aria-labelledby", "daily-goal-met-heading")
     .children(
-      StreakFlame(h, true),
+      StreakFlame(h, { lit: true, celebrate: true }),
       h.div
         .class("daily-goal-met-text")
         .children(
