@@ -7,7 +7,13 @@
  */
 
 import { africa, middleEast } from "./content/africaAndMiddleEast.ts";
-import { americas, americasLanguages, asia, oceania } from "./content/americasAsiaOceania.ts";
+import {
+  americas,
+  americasLanguages,
+  asia,
+  asiaLanguages,
+  oceania,
+} from "./content/americasAsiaOceania.ts";
 import { europe, europeLanguages } from "./content/europe.ts";
 
 /** ISO 3166-1 alpha-2 code, upper case, such as `"FR"`. */
@@ -64,7 +70,11 @@ export interface FlagsAndCapitals {
 }
 
 /** Languages are filled in region by region; a country not listed yet has no language Fact. */
-const officialLanguages: OfficialLanguages = { ...europeLanguages, ...americasLanguages };
+const officialLanguages: OfficialLanguages = {
+  ...europeLanguages,
+  ...americasLanguages,
+  ...asiaLanguages,
+};
 
 const withLanguages = (lesson: Lesson): Lesson => ({
   ...lesson,

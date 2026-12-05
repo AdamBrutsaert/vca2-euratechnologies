@@ -105,6 +105,7 @@ const {
   néerlandais,
   portugais,
   quechua,
+  russe,
 } = languages;
 
 /**
@@ -218,6 +219,76 @@ export const asia: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const {
+  bengali,
+  birman,
+  chinois,
+  cingalais,
+  coréen,
+  dari,
+  divehi,
+  dzongkha,
+  filipino,
+  hindi,
+  indonésien,
+  japonais,
+  kazakh,
+  khmer,
+  kirghiz,
+  lao,
+  malais,
+  mongol,
+  népalais,
+  ourdou,
+  ouzbek,
+  pachto,
+  tadjik,
+  tamoul,
+  tétoum,
+  thaï,
+  turkmène,
+  vietnamien,
+} = languages;
+
+/**
+ * The official languages of Asia's countries: those official at national
+ * level, or the de facto national language where none is official de jure
+ * (Japon). Languages official only in a state or province, such as India's
+ * scheduled languages, are left out.
+ */
+export const asiaLanguages: OfficialLanguages = {
+  CN: [chinois],
+  JP: [japonais],
+  KR: [coréen],
+  KP: [coréen],
+  MN: [mongol],
+  TH: [thaï],
+  VN: [vietnamien],
+  ID: [indonésien],
+  PH: [filipino, anglais],
+  MY: [malais],
+  SG: [anglais, malais, chinois, tamoul],
+  KH: [khmer],
+  LA: [lao],
+  MM: [birman],
+  BN: [malais],
+  TL: [tétoum, portugais],
+  IN: [hindi, anglais],
+  PK: [ourdou, anglais],
+  BD: [bengali],
+  LK: [cingalais, tamoul],
+  NP: [népalais],
+  BT: [dzongkha],
+  MV: [divehi],
+  AF: [pachto, dari],
+  // Russian is "officially used on a par with" Kazakh.
+  KZ: [kazakh, russe],
+  UZ: [ouzbek],
+  TM: [turkmène],
+  KG: [kirghiz, russe],
+  TJ: [tadjik],
+};
 
 /** Oceania's Lessons, in Course order. */
 export const oceania: ReadonlyArray<Lesson> = [
