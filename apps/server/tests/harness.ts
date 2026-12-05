@@ -7,7 +7,7 @@ import {
   type Game,
   type SessionKind,
 } from "@vca2/contracts";
-import type { CountriesOfTheWorld } from "@vca2/course";
+import type { CountriesOfTheWorld, FactKind } from "@vca2/course";
 import { Context, Duration, Effect, Layer, Option, Random, Ref } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
@@ -185,6 +185,16 @@ export const countryName = (code: string): string => {
   const country = fixtureCountries.find((candidate) => candidate.code === code);
   if (country === undefined) throw new Error(`No country ${code} in the fixture Course`);
   return country.name;
+};
+
+/** A Concept's Description in the fixture Course, e.g. `descriptionOf("FR/flag")`. */
+export const descriptionOf = (conceptId: string): string => {
+  const [code, kind] = conceptId.split("/") as [string, FactKind];
+  const description = fixtureCountries.find((country) => country.code === code)?.descriptions?.[
+    kind
+  ];
+  if (description === undefined) throw new Error(`No Description for ${conceptId}`);
+  return description;
 };
 
 const makeClient = HttpApiTest.groups(Api, [

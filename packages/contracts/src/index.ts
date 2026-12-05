@@ -188,6 +188,13 @@ export type Grading = typeof Grading.Type;
 export const RunMilestone = Schema.Struct({ run: Schema.Int, bonus: Schema.Int });
 export type RunMilestone = typeof RunMilestone.Type;
 
+/** A Concept's Description, shown in the Feedback when the answer got that Concept wrong. */
+export const ConceptDescription = Schema.Struct({
+  conceptId: Schema.String,
+  description: Schema.String,
+});
+export type ConceptDescription = typeof ConceptDescription.Type;
+
 export const Feedback = Schema.Struct({
   ...Grading.fields,
   /** One entry per Concept the answer scored. */
@@ -198,6 +205,13 @@ export const Feedback = Schema.Struct({
   xpEarned: Schema.Int,
   /** The Run milestone this answer reached, e.g. 5, with the bonus XP it earned; null when it reached none. */
   runMilestone: Schema.NullOr(RunMilestone),
+  /**
+   * The Descriptions of the Concepts the answer got wrong, in the order they
+   * were scored: the Exercise's own Concept, or in match pairs those whose
+   * pairs were wrong. Empty after a right answer. A Concept without a
+   * Description is left out.
+   */
+  descriptions: Schema.Array(ConceptDescription),
 });
 export type Feedback = typeof Feedback.Type;
 
