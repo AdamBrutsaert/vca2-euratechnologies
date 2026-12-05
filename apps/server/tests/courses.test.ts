@@ -1,6 +1,7 @@
 import type { CountriesOfTheWorld } from "@vca2/course";
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
+import type { Course } from "../src/Course.ts";
 import { countriesOfTheWorldCourse } from "../src/countriesOfTheWorld.ts";
 import { fixtureCatalogueCourse, fixtureCourseId, runScenario } from "./harness.ts";
 
@@ -28,17 +29,22 @@ const islands: CountriesOfTheWorld = {
   ],
 };
 
-const catalogue = [
+const catalogue: ReadonlyArray<Course> = [
   fixtureCatalogueCourse,
-  { id: "islands", title: "Îles", ...countriesOfTheWorldCourse(islands) },
+  {
+    id: "islands",
+    title: "Îles",
+    look: { color: "violet", icon: "flask" },
+    ...countriesOfTheWorldCourse(islands),
+  },
 ];
 
-test("the Course list gives each Course's ID and title, in catalogue order", async () => {
+test("the Course list gives each Course's ID, title, colour and icon, in catalogue order", async () => {
   const courses = await runScenario((client) => client.courses.list(), { courses: catalogue });
 
   expect(courses).toEqual([
-    { courseId: fixtureCourseId, title: "Pays du monde" },
-    { courseId: "islands", title: "Îles" },
+    { courseId: fixtureCourseId, title: "Pays du monde", color: "sky", icon: "globe" },
+    { courseId: "islands", title: "Îles", color: "violet", icon: "flask" },
   ]);
 });
 

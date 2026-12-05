@@ -8,6 +8,7 @@
     "./elements": "./src/elements.ts",
     "./flags": "./src/flags.ts",
     "./history": "./src/history.ts",
+    "./look": "./src/look.ts",
     "./map": "./src/map.ts"
   },
   "devDependencies": {
