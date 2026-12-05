@@ -60,11 +60,11 @@ const answerRight = (exercise: Exercise): Answer => {
   return { _tag: "MultipleChoice", optionId: options[0]!.id };
 };
 
-/** Plays one Session of the Science fixture to its end, answering everything right. */
-const playScience = (client: Client, learnerId: string) =>
+/** Plays one Session of the Science fixture to its end, in a Lesson ("light" by default), answering everything right. */
+const playScience = (client: Client, learnerId: string, lessonId = "light") =>
   Effect.gen(function* () {
     const started = yield* client.sessions.start({
-      payload: { learnerId, courseId: science.id },
+      payload: { learnerId, courseId: science.id, lessonId },
     });
     const turns: Array<{ exercise: Exercise; answered: AnsweredExercise }> = [];
     let exercise = started.exercise;

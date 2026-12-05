@@ -178,9 +178,18 @@ export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
 export type SessionKind = typeof SessionKind.Type;
 
 export const StartSessionRequest = Schema.Struct({
+  /**
+   * The device's Learner ID. Whose progress is played is the signed-in
+   * Account's, if any (see {@link LearnerBelongsToAccount}); else this one's.
+   */
   learnerId: Schema.String,
   /** The Course to play: a Course ID from the Course list. */
   courseId: Schema.String,
+  /**
+   * The Lesson of the Course to play (ADR 0004): required for a `Regular`
+   * Session. A `WeakSpots` Session draws from the whole Course, whatever it says.
+   */
+  lessonId: Schema.optionalKey(Schema.String),
   /** `Regular` when missing. */
   kind: Schema.optionalKey(SessionKind),
   timeZone: Schema.optionalKey(TimeZone),
@@ -226,12 +235,17 @@ export const DailyGoal = Schema.Struct({
 });
 export type DailyGoal = typeof DailyGoal.Type;
 
-/** Where a Learner stands in the whole Course, and in each Lesson, and on their Daily goal. */
+/**
+ * Where a Learner stands in the whole Course, and in each Lesson; and, across
+ * Courses, on their Daily goal and XP.
+ */
 export const CourseProgress = Schema.Struct({
   ...ConceptCounts.fields,
   /** In Course order. */
   lessons: Schema.Array(LessonProgress),
   dailyGoal: DailyGoal,
+  /** Every XP the Learner has earned, in every Course; never decreases. */
+  xp: Schema.Int,
 });
 export type CourseProgress = typeof CourseProgress.Type;
 
@@ -256,10 +270,12 @@ export const SessionSummary = Schema.Struct({
   introduced: Schema.Array(ConceptName),
   /** The Concepts that were not Mastered when the Session started and are now. */
   newlyMastered: Schema.Array(ConceptName),
-  /** Course progress and the Daily goal, this Session included. */
+  /** Course progress, the Daily goal and the XP total, this Session included. */
   courseProgress: CourseProgress,
   /** Whether finishing this Session is what met today's Daily goal. */
   dailyGoalJustMet: Schema.Boolean,
+  /** XP this Session earned: per Exercise right the first time, plus the finishing and perfect bonuses. */
+  xpEarned: Schema.Int,
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
@@ -302,12 +318,32 @@ export class CourseNotFound extends Schema.TaggedError<CourseNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+/**
+ * The Course has no Lesson with this Lesson ID, or a Regular Session was asked
+ * for without one (`lessonId` missing).
+ */
+export class LessonNotFound extends Schema.TaggedError<LessonNotFound>()(
+  "LessonNotFound",
+  { courseId: Schema.String, lessonId: Schema.optionalKey(Schema.String) },
+  { httpApiStatus: 404 },
+) {}
+
+/**
+ * This Learner ID's progress belongs to an Account: it can only be reached by
+ * signing in to that Account. The device should make itself a new Learner ID.
+ */
+export class LearnerBelongsToAccount extends Schema.TaggedError<LearnerBelongsToAccount>()(
+  "LearnerBelongsToAccount",
+  { learnerId: Schema.String },
+  { httpApiStatus: 403 },
+) {}
+
 export const SessionsGroup = HttpApiGroup.make("sessions")
   .add(
     HttpApiEndpoint.post("start", "/", {
       payload: StartSessionRequest,
       success: StartedSession,
-      error: [CourseNotFound, NothingInProgress],
+      error: [CourseNotFound, LessonNotFound, NothingInProgress, LearnerBelongsToAccount],
     }),
   )
   .add(
@@ -321,11 +357,15 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   .prefix("/sessions");
 
 export const ProgressGroup = HttpApiGroup.make("progress").add(
+  /**
+   * `learnerId` is the device's Learner ID: when signed in, the progress read
+   * is the Account's, whichever device asks.
+   */
   HttpApiEndpoint.get("course", "/learners/:learnerId/courses/:courseId/progress", {
     params: { learnerId: Schema.String, courseId: Schema.String },
     query: { timeZone: Schema.optionalKey(TimeZone) },
     success: CourseProgress,
-    error: CourseNotFound,
+    error: [CourseNotFound, LearnerBelongsToAccount],
   }),
 );
 

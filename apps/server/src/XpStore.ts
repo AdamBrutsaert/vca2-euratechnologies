@@ -1,0 +1,76 @@
+import { Clock, Context, Effect, Layer, Ref } from "effect";
+import { SqlClient } from "effect/sql";
+
+/** XP a Learner earned at one moment, e.g. at the end of a Session. */
+export interface XpEarning {
+  readonly amount: number;
+  /** When it was earned, in epoch milliseconds. */
+  readonly earnedAt: number;
+}
+
+/**
+ * Keeps every XP earning of each Learner, with when it was earned (from
+ * `Clock`), so XP never decreases and can be summed over any period.
+ */
+export class XpStore extends Context.Service<
+  XpStore,
+  {
+    /** Records XP earned now by a Learner. */
+    readonly credit: (learnerId: string, amount: number) => Effect.Effect<void>;
+    /** Every XP the Learner ever earned, summed; 0 when none. */
+    readonly total: (learnerId: string) => Effect.Effect<number>;
+  }
+>()("server/XpStore") {
+  /** Keeps earnings in memory, starting from none. */
+  static readonly layerMemory = Layer.effect(
+    XpStore,
+    Effect.gen(function* () {
+      const earnings = yield* Ref.make(new Map<string, ReadonlyArray<XpEarning>>());
+      return XpStore.of({
+        credit: (learnerId, amount) =>
+          Effect.flatMap(Clock.currentTimeMillis, (earnedAt) =>
+            Ref.update(earnings, (all) =>
+              new Map(all).set(learnerId, [...(all.get(learnerId) ?? []), { amount, earnedAt }]),
+            ),
+          ),
+        total: (learnerId) =>
+          Ref.get(earnings).pipe(
+            Effect.map((all) =>
+              (all.get(learnerId) ?? []).reduce((sum, earning) => sum + earning.amount, 0),
+            ),
+          ),
+      });
+    }),
+  );
+
+  /**
+   * Keeps earnings in the `xp_earned` table of a migrated Postgres database
+   * (see `migrations.ts`). Database failures are defects.
+   */
+  static readonly layerPostgres = Layer.effect(
+    XpStore,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return XpStore.of({
+        credit: (learnerId, amount) =>
+          Effect.flatMap(
+            Clock.currentTimeMillis,
+            (millis) => sql`
+              INSERT INTO xp_earned (learner_id, amount, earned_at)
+              VALUES (${learnerId}, ${amount}, ${new Date(millis)})
+            `,
+          ).pipe(Effect.asVoid, Effect.orDie),
+        total: (learnerId) =>
+          sql<{ readonly total: number | string }>`
+            SELECT COALESCE(SUM(amount), 0) AS total
+            FROM xp_earned
+            WHERE learner_id = ${learnerId}
+          `.pipe(
+            // SUM of integers comes back as a bigint, i.e. a string.
+            Effect.map((rows) => Number(rows[0]!.total)),
+            Effect.orDie,
+          ),
+      });
+    }),
+  );
+}

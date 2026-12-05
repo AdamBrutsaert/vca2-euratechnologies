@@ -82,10 +82,12 @@ const answerRight = (exercise: Exercise): Answer => {
   }
 };
 
-/** Plays a Session in the fixture History Course, answering with `pick` (right by default). */
+/** Plays a Session in the fixture's "ancient" Lesson, answering with `pick` (right by default). */
 const play = (client: Client, pick: (exercise: Exercise) => Answer = answerRight) =>
   Effect.gen(function* () {
-    const started = yield* client.sessions.start({ payload: { learnerId: "learner", courseId } });
+    const started = yield* client.sessions.start({
+      payload: { learnerId: "learner", courseId, lessonId: "ancient" },
+    });
     const exercises: Array<Exercise> = [];
     let exercise = started.exercise;
     for (;;) {
@@ -108,7 +110,7 @@ test("History is listed, in Lessons by period, and its first Session introduces 
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: "history" },
+          payload: { learnerId: "learner", courseId: "history", lessonId: "antiquity" },
         });
         const progress = yield* client.progress.course({
           params: { learnerId: "learner", courseId: "history" },
@@ -154,7 +156,10 @@ test("a History Session asks events and dates in multiple choice, match pairs, t
   expect(summary.courseProgress.dailyGoal.finishedToday).toBe(1);
 });
 
-/** Types each text into the first type the answer Exercise about `eventId`, and gives the verdicts. */
+/**
+ * Types each text into the first type the answer Exercise about `eventId`, in
+ * a Session of the "ancient" Lesson, and gives the verdicts.
+ */
 const typeDates = (eventId: string, texts: ReadonlyArray<string>) =>
   Promise.all(
     texts.map((text) =>
@@ -162,7 +167,7 @@ const typeDates = (eventId: string, texts: ReadonlyArray<string>) =>
         (client) =>
           Effect.gen(function* () {
             const started = yield* client.sessions.start({
-              payload: { learnerId: "learner", courseId },
+              payload: { learnerId: "learner", courseId, lessonId: "ancient" },
             });
             let exercise = started.exercise;
             for (;;) {
@@ -220,7 +225,7 @@ const placeOnTimeline = (position: (game: TimelineGame) => number) =>
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId },
+          payload: { learnerId: "learner", courseId, lessonId: "ancient" },
         });
         let exercise = started.exercise;
         for (;;) {
