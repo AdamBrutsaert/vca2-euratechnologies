@@ -1,4 +1,5 @@
-import type { Capital, Country, Lesson } from "../index.ts";
+import type { Capital, Country, Lesson, OfficialLanguages } from "../index.ts";
+import { languages } from "./languages.ts";
 
 /** A capital, with the other names a Learner may type for it. */
 const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
@@ -74,6 +75,36 @@ export const middleEast: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const { arabe, arménien, azéri, géorgien, grec, hébreu, kurde, persan, turc } = languages;
+
+/**
+ * The official languages of the Middle East's countries: those official at
+ * national level. Languages official only in a region, such as Abkhaz in
+ * Georgia, are left out.
+ */
+export const middleEastLanguages: OfficialLanguages = {
+  SA: [arabe],
+  AE: [arabe],
+  QA: [arabe],
+  KW: [arabe],
+  OM: [arabe],
+  BH: [arabe],
+  YE: [arabe],
+  TR: [turc],
+  // Arabic has had a "special status", no longer official, since 2018.
+  IL: [hébreu],
+  PS: [arabe],
+  LB: [arabe],
+  JO: [arabe],
+  SY: [arabe],
+  IQ: [arabe, kurde],
+  IR: [persan],
+  CY: [grec, turc],
+  GE: [géorgien],
+  AM: [arménien],
+  AZ: [azéri],
+};
 
 /** Africa's Lessons, in Course order. */
 export const africa: ReadonlyArray<Lesson> = [
