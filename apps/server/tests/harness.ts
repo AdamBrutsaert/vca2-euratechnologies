@@ -190,11 +190,9 @@ export const countryName = (code: string): string => {
 /** A Concept's Description in the fixture Course, e.g. `descriptionOf("FR/flag")`. */
 export const descriptionOf = (conceptId: string): string => {
   const [code, kind] = conceptId.split("/") as [string, FactKind];
-  const description = fixtureCountries.find((country) => country.code === code)?.descriptions?.[
-    kind
-  ];
-  if (description === undefined) throw new Error(`No Description for ${conceptId}`);
-  return description;
+  const country = fixtureCountries.find((candidate) => candidate.code === code);
+  if (country === undefined) throw new Error(`No country ${code} in the fixture Course`);
+  return country.descriptions[kind];
 };
 
 const makeClient = HttpApiTest.groups(Api, [

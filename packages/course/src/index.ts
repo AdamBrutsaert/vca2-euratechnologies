@@ -44,9 +44,8 @@ export interface Country {
   /**
    * The Description of each of its Facts: why the flag looks the way it does,
    * something memorable about the capital, a way to place the country.
-   * Optional until every region has its Descriptions.
    */
-  readonly descriptions?: Readonly<Record<FactKind, string>>;
+  readonly descriptions: Readonly<Record<FactKind, string>>;
 }
 
 export interface Lesson {

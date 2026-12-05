@@ -39,11 +39,8 @@ export const Introduction = Schema.Struct({
    * flag beside its capital. Absent when the Fact is that picture already.
    */
   context: Schema.optionalKey(Face),
-  /**
-   * A sentence or two that gives the Concept meaning, shown under the Fact.
-   * Absent while some Courses don't give their Descriptions yet.
-   */
-  description: Schema.optionalKey(Schema.String),
+  /** A sentence or two that gives the Concept meaning, shown under the Fact. */
+  description: Schema.String,
 });
 export type Introduction = typeof Introduction.Type;
 
@@ -208,8 +205,7 @@ export const Feedback = Schema.Struct({
   /**
    * The Descriptions of the Concepts the answer got wrong, in the order they
    * were scored: the Exercise's own Concept, or in match pairs those whose
-   * pairs were wrong. Empty after a right answer. A Concept without a
-   * Description is left out.
+   * pairs were wrong. Empty after a right answer.
    */
   descriptions: Schema.Array(ConceptDescription),
 });

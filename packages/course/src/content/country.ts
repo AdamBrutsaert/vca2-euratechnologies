@@ -18,13 +18,13 @@ export const country = (
     /** Other names a Learner may type for it, such as `"USA"`. */
     readonly alternativeNames?: ReadonlyArray<string>;
     /** The Description of its flag, its capital and its location. */
-    readonly descriptions?: Readonly<Record<FactKind, string>>;
-  } = {},
+    readonly descriptions: Readonly<Record<FactKind, string>>;
+  },
 ): Country => ({
   code,
   name,
   alternativeNames: more.alternativeNames ?? [],
   capitals:
     typeof capitals === "string" ? [capital(capitals)] : "name" in capitals ? [capitals] : capitals,
-  ...(more.descriptions === undefined ? {} : { descriptions: more.descriptions }),
+  descriptions: more.descriptions,
 });

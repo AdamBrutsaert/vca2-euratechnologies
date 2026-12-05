@@ -30,7 +30,7 @@ const yearsOf = (date: HistoricalDate): Years => {
 
 const whenInstruction = "Quand cet événement a-t-il eu lieu ?";
 
-const introduction = (event: HistoricalEvent): Introduction => ({
+const introduction = (event: HistoricalEvent): Omit<Introduction, "description"> => ({
   conceptId: conceptId(event),
   heading: "Nouvel événement",
   fact: eventDate(event),

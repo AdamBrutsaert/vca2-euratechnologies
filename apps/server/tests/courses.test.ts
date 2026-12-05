@@ -16,12 +16,22 @@ const islands: CountriesOfTheWorld = {
           name: "Islande",
           alternativeNames: [],
           capitals: [{ name: "Reykjavik", alternativeNames: [] }],
+          descriptions: {
+            flag: "Une croix nordique rouge bordée de blanc sur fond bleu.",
+            capital: "La capitale la plus au nord du monde.",
+            location: "Une île volcanique de l’Atlantique Nord, sous le cercle polaire.",
+          },
         },
         {
           code: "MT",
           name: "Malte",
           alternativeNames: [],
           capitals: [{ name: "La Valette", alternativeNames: [] }],
+          descriptions: {
+            flag: "Blanc et rouge, avec la croix de George dans un coin.",
+            capital: "Une ville fortifiée bâtie par les chevaliers de Saint-Jean.",
+            location: "Un archipel au milieu de la Méditerranée, au sud de la Sicile.",
+          },
         },
       ],
     },

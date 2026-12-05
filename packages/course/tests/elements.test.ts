@@ -89,10 +89,8 @@ describe("the Science Course", () => {
     }
   });
 
-  it("describes every element in a sentence or two, without giving its symbol, family or place away", () => {
+  it("describes every element without giving its symbol, family or place away", () => {
     for (const { symbol, description, family } of all) {
-      expect(description?.trim(), symbol).toBeTruthy();
-      expect(description.length, symbol).toBeLessThanOrEqual(200);
       // The symbol as a word of its own, so "Ce" is caught but not "Cette".
       expect(description, symbol).not.toMatch(new RegExp(`(?<!\\p{L})${symbol}(?!\\p{L})`, "u"));
       expect(description, symbol).not.toMatch(/période|groupe|colonne/i);

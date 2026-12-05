@@ -77,12 +77,10 @@ export interface CourseShape {
    * subject is introduced, the subject counts as seen when choosing wrong options.
    */
   readonly subject: (conceptId: string) => string;
-  readonly introduction: (conceptId: string) => Introduction;
-  /**
-   * The Concept's Description, shown with its Introduction. Absent, or
-   * undefined for a Concept, while the Course doesn't give them all yet.
-   */
-  readonly description?: (conceptId: string) => string | undefined;
+  /** The Concept's Introduction, but for its Description. */
+  readonly introduction: (conceptId: string) => Omit<Introduction, "description">;
+  /** The Concept's Description, shown with its Introduction. */
+  readonly description: (conceptId: string) => string;
   /** Every way an Exercise can ask about the Concept, for any Game. */
   readonly exerciseTemplates: (conceptId: string) => ReadonlyArray<ExerciseTemplate>;
 }

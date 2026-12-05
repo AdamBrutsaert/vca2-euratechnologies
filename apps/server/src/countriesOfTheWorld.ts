@@ -17,7 +17,7 @@ import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 interface FactKindAdapter {
   /** How the Fact kind is named after the country, as in "France (drapeau)". */
   readonly name: (country: Country) => string;
-  readonly introduction: (country: Country) => Omit<Introduction, "conceptId">;
+  readonly introduction: (country: Country) => Omit<Introduction, "conceptId" | "description">;
   readonly exerciseTemplates: (country: Country) => ReadonlyArray<ExerciseTemplate>;
 }
 
@@ -197,7 +197,7 @@ export const countriesOfTheWorldCourse = (content: CountriesOfTheWorld): CourseS
     },
     description: (id) => {
       const { country, kind } = factOf(id);
-      return country.descriptions?.[kind];
+      return country.descriptions[kind];
     },
     exerciseTemplates: (id) => {
       const { country, kind } = factOf(id);

@@ -292,12 +292,11 @@ const planSlots = Effect.fn("planSlots")(function* (
   return planned;
 });
 
-/** The Concept's Introduction, with its Description when the Course gives one. */
-const introductionOf = (course: CourseShape, conceptId: string): Introduction => {
-  const introduction = course.introduction(conceptId);
-  const description = course.description?.(conceptId);
-  return description === undefined ? introduction : { ...introduction, description };
-};
+/** The Concept's Introduction, with its Description. */
+const introductionOf = (course: CourseShape, conceptId: string): Introduction => ({
+  ...course.introduction(conceptId),
+  description: course.description(conceptId),
+});
 
 const planExercise = Effect.fn("planExercise")(function* (
   course: CourseShape,
