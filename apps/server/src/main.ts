@@ -7,6 +7,7 @@ import { Auth, AuthRoutes, CurrentAccountLive } from "./auth.ts";
 import { Courses } from "./Course.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
 import { databaseUrl, StoresLive } from "./database.ts";
+import { emailSender } from "./email.ts";
 
 // The Node server, for local development. Production runs `worker.ts` (ADR 0003).
 const port = Number(process.env.PORT ?? 3000);
@@ -25,6 +26,10 @@ const AuthLive = Layer.unwrap(
       baseURL: yield* Config.String("BETTER_AUTH_URL").pipe(
         Config.withDefault("http://localhost:5173"),
       ),
+      sendEmail: emailSender({
+        resendApiKey: process.env.RESEND_API_KEY,
+        from: process.env.EMAIL_FROM,
+      }),
     };
     return Option.isSome(url)
       ? Auth.layerPostgres({ ...options, connectionString: Redacted.value(url.value) })
