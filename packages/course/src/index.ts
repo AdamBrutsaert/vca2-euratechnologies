@@ -6,7 +6,12 @@
  * group of regions live in their own file under `content/`.
  */
 
-import { africa, middleEast, middleEastLanguages } from "./content/africaAndMiddleEast.ts";
+import {
+  africa,
+  africaLanguages,
+  middleEast,
+  middleEastLanguages,
+} from "./content/africaAndMiddleEast.ts";
 import {
   americas,
   americasLanguages,
@@ -75,6 +80,7 @@ const officialLanguages: OfficialLanguages = {
   ...americasLanguages,
   ...asiaLanguages,
   ...middleEastLanguages,
+  ...africaLanguages,
 };
 
 const withLanguages = (lesson: Lesson): Lesson => ({

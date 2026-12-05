@@ -223,3 +223,122 @@ export const africa: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const {
+  afrikaans,
+  amazighe,
+  amharique,
+  anglais,
+  bambara,
+  comorien,
+  créoleSeychellois,
+  dioula,
+  espagnol,
+  français,
+  haoussa,
+  kinyarwanda,
+  kirundi,
+  malgache,
+  mooré,
+  ndébéléDuNord,
+  ndébéléDuSud,
+  peul,
+  portugais,
+  sango,
+  shona,
+  somali,
+  sotho,
+  sothoDuNord,
+  swahili,
+  swati,
+  tigrinya,
+  tsonga,
+  tswana,
+  venda,
+  xhosa,
+  zoulou,
+} = languages;
+
+/**
+ * The official languages of Africa's countries: those official at national
+ * level, or the de facto national language where none is official de jure
+ * (Érythrée, Maurice). National languages that are not official, such as
+ * Wolof in Senegal or Chichewa in Malawi, and sign languages are left out.
+ */
+export const africaLanguages: OfficialLanguages = {
+  MA: [arabe, amazighe],
+  EG: [arabe],
+  DZ: [arabe, amazighe],
+  TN: [arabe],
+  LY: [arabe],
+  SD: [arabe, anglais],
+  SN: [français],
+  CI: [français],
+  // Since 2023 the national languages are official and French a working
+  // language; only the most spoken of the 13 is listed.
+  ML: [bambara],
+  NG: [anglais],
+  GH: [anglais],
+  // Since 2023 the national languages are official and French a working
+  // language; only the most spoken ones are listed.
+  BF: [mooré, dioula, peul],
+  // Since 2025 Hausa is the national language, French and English working languages.
+  NE: [haoussa],
+  BJ: [français],
+  TG: [français],
+  GN: [français],
+  MR: [arabe],
+  CV: [portugais],
+  GM: [anglais],
+  GW: [portugais],
+  SL: [anglais],
+  LR: [anglais],
+  ZA: [
+    zoulou,
+    xhosa,
+    afrikaans,
+    anglais,
+    sothoDuNord,
+    tswana,
+    sotho,
+    tsonga,
+    swati,
+    venda,
+    ndébéléDuSud,
+  ],
+  MZ: [portugais],
+  AO: [portugais],
+  NA: [anglais],
+  BW: [anglais],
+  // The Constitution names 16 official languages; only the most spoken are listed.
+  ZW: [anglais, shona, ndébéléDuNord],
+  ZM: [anglais],
+  MW: [anglais],
+  SZ: [swati, anglais],
+  LS: [sotho, anglais],
+  KE: [swahili, anglais],
+  // Ethiopia's other federal working languages since 2020 are left out.
+  ET: [amharique],
+  TZ: [swahili, anglais],
+  UG: [anglais, swahili],
+  RW: [kinyarwanda, français, anglais, swahili],
+  BI: [kirundi, français, anglais],
+  SO: [somali, arabe],
+  DJ: [français, arabe],
+  // No official language: Tigrinya, Arabic and English are the working languages.
+  ER: [tigrinya, arabe, anglais],
+  SS: [anglais],
+  CM: [français, anglais],
+  CD: [français],
+  CG: [français],
+  GA: [français],
+  TD: [français, arabe],
+  CF: [sango, français],
+  GQ: [espagnol, français, portugais],
+  ST: [portugais],
+  MG: [malgache, français],
+  // No official language: English and French are used in Parliament.
+  MU: [anglais, français],
+  SC: [créoleSeychellois, anglais, français],
+  KM: [comorien, arabe, français],
+};
