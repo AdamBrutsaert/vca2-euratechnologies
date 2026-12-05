@@ -28,6 +28,20 @@ const behavesLikeAnXpStore = (layer: Layer.Layer<XpStore, unknown>) => {
     expect(none).toBe(0);
   });
 
+  test("merging one Learner's XP into another's adds it to theirs and leaves the first's alone", async () => {
+    const device = crypto.randomUUID();
+    const account = crypto.randomUUID();
+    const totals = await Effect.gen(function* () {
+      const store = yield* XpStore;
+      yield* store.credit(device, 14);
+      yield* store.credit(device, 6);
+      yield* store.credit(account, 20);
+      yield* store.merge(device, account);
+      return [yield* store.total(account), yield* store.total(device)];
+    }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
+    expect(totals).toEqual([40, 20]);
+  });
+
   test("XP earned within a period is summed per Learner, leaving out those who earned none", async () => {
     const [ada, bob, cy] = Array.from({ length: 3 }, () => crypto.randomUUID());
     const at = (millis: number) => TestClock.setTime(millis);
