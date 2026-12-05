@@ -52,6 +52,7 @@ import {
   TipsState,
 } from "./tips/tips.ts";
 import { XpTotalView } from "./xp/XpView.ts";
+import { back, forward, sessionIn } from "./screenTransitions.ts";
 
 export const AppProps = Schema.Struct({
   learnerId: Schema.String,
@@ -528,16 +529,17 @@ export const AppNoDeps = Html.component({
         course: () => course,
         courseProgress: () => loading,
         tips: (tips) => requestTips(tips, screenTips("home", loading)),
-      }).run(
-        focusTitle,
-        LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
-      ),
+      })
+        .run(
+          focusTitle,
+          LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
+        )
+        .viewTransition(forward),
     // Reloaded each time: a new day may have started since.
     ClickedAllCourses: ($) =>
-      $.evolve({ screen: () => "courses" as const }).run(
-        focusTitle,
-        LoadDailyGoal.make({ learnerId: $.props.learnerId }),
-      ),
+      $.evolve({ screen: () => "courses" as const })
+        .run(focusTitle, LoadDailyGoal.make({ learnerId: $.props.learnerId }))
+        .viewTransition(back),
     SucceededLoadDailyGoal: ($, { dailyGoal }) => $.evolve({ dailyGoal: () => dailyGoal }),
     FailedLoadDailyGoal: ($) => $.model,
     SucceededLoadCourseProgress: ($, { progress }) => {
@@ -557,8 +559,10 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       );
     },
-    ClickedPlayLesson: ($, { lessonId }) => $.evolve(playLesson(lessonId)),
-    RequestedPlayLessonGraph: ($, { lessonId }) => $.evolve(playLesson(lessonId)),
+    ClickedPlayLesson: ($, { lessonId }) =>
+      $.evolve(playLesson(lessonId)).viewTransition(sessionIn),
+    RequestedPlayLessonGraph: ($, { lessonId }) =>
+      $.evolve(playLesson(lessonId)).viewTransition(sessionIn),
     PickedLessonsView: ($, { view }) =>
       $.evolve({ lessonsView: () => view }).run(SaveLessonsView.make({ view })),
     ClickedWeakSpots: ($) =>
@@ -568,7 +572,7 @@ export const AppNoDeps = Html.component({
         sessionKind: () => "WeakSpots" as const,
         lessonId: () => null,
         streakWentUp: () => false,
-      }),
+      }).viewTransition(sessionIn),
     TouchedLockedLesson: ($, { lessonId }) =>
       $.evolve({
         lockedLessonTouched: () => lessonId,
@@ -580,7 +584,7 @@ export const AppNoDeps = Html.component({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         streakWentUp: () => false,
-      }),
+      }).viewTransition(sessionIn),
     // The summary carries the Course progress as the Session left it.
     FinishedSession: ($, { summary }) =>
       $.evolve({
@@ -598,11 +602,13 @@ export const AppNoDeps = Html.component({
               ? (["account"] as const)
               : []),
           ]),
-      }).run(
-        focusTitle,
-        ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
-        PickLoloLines.make({ cues: summaryCues(summary) }),
-      ),
+      })
+        .run(
+          focusTitle,
+          ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
+          PickLoloLines.make({ cues: summaryCues(summary) }),
+        )
+        .viewTransition(forward),
     // The answers given so far moved Mastery, so the progress shown is stale.
     RequestedLeaveSession: ($) => {
       const { course } = $.model;
@@ -612,10 +618,12 @@ export const AppNoDeps = Html.component({
         screen: () => "home" as const,
         courseProgress: () => loading,
         tips: (tips) => requestTips(tips, ["daily-goal"]),
-      }).run(
-        focusTitle,
-        LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
-      );
+      })
+        .run(
+          focusTitle,
+          LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
+        )
+        .viewTransition(back);
     },
     // Back on the Course's page after a Session: the Daily goal it counts towards.
     ClickedBackHome: ($) =>
@@ -623,15 +631,16 @@ export const AppNoDeps = Html.component({
         screen: () => "home" as const,
         tips: (tips) =>
           requestTips(tips, ["daily-goal", ...screenTips("home", $.model.courseProgress)]),
-      }).run(focusTitle),
+      })
+        .run(focusTitle)
+        .viewTransition(back),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
-    ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
+    ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }).viewTransition(forward),
     // Signing in or out may change whose Daily goal it is.
     LeftAccount: ($) =>
-      $.evolve({ screen: () => "courses" as const, resetLink: () => null }).run(
-        focusTitle,
-        LoadDailyGoal.make({ learnerId: $.props.learnerId }),
-      ),
+      $.evolve({ screen: () => "courses" as const, resetLink: () => null })
+        .run(focusTitle, LoadDailyGoal.make({ learnerId: $.props.learnerId }))
+        .viewTransition(back),
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ClickedLeague: ($) =>
       $.evolve({
@@ -639,7 +648,9 @@ export const AppNoDeps = Html.component({
         backFromPage: backFrom($.model),
         league: () => loadingLeague,
         tips: (tips) => requestTips(tips, screenTips("league", $.model.courseProgress)),
-      }).run(focusTitle, LoadLeague.make({})),
+      })
+        .run(focusTitle, LoadLeague.make({}))
+        .viewTransition(forward),
     SucceededLoadLeague: ($, { league }) =>
       $.evolve({ league: () => LeagueState.cases.Loaded.make({ league }) }),
     FailedLoadLeague: ($) => $.evolve({ league: () => LeagueState.cases.FailedToLoad.make({}) }),
@@ -667,7 +678,9 @@ export const AppNoDeps = Html.component({
         screen: () => "achievements" as const,
         backFromPage: backFrom($.model),
         achievements: () => loadingAchievements,
-      }).run(focusTitle, LoadAchievements.make({ learnerId: $.props.learnerId })),
+      })
+        .run(focusTitle, LoadAchievements.make({ learnerId: $.props.learnerId }))
+        .viewTransition(forward),
     SucceededLoadAchievements: ($, { achievements }) =>
       $.evolve({ achievements: () => AchievementsState.cases.Loaded.make({ achievements }) }),
     FailedLoadAchievements: ($) =>
@@ -680,7 +693,9 @@ export const AppNoDeps = Html.component({
       $.evolve({
         screen: () => $.model.backFromPage,
         tips: (tips) => requestTips(tips, screenTips($.model.backFromPage, $.model.courseProgress)),
-      }).run(focusTitle),
+      })
+        .run(focusTitle)
+        .viewTransition(back),
     SucceededLoadTipsSeen: ($, { seen }) => $.evolve({ tips: (tips) => loadedSeen(tips, seen) }),
     // Tips stay off: better none than every one again.
     FailedLoadTipsSeen: ($) => $.model,

@@ -5,6 +5,7 @@ import type { CourseProgress } from "@vca2/contracts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { describe, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import type { LessonsView } from "./lessonsView.ts";
+import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
 /** What the Course page adds to the Lessons: a way to play them, and to see them as a graph. */
@@ -132,6 +133,7 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                   .class("lesson-card")
                   .attr("data-state", stateOf(lesson))
                   .attr("data-suggested", suggested ? "" : undefined)
+                  .style(lessonTransition(lesson.lessonId))
                   .attrs({
                     ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
                     ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),
