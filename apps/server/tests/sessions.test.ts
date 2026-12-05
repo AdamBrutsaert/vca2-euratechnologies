@@ -41,7 +41,7 @@ test("giving a Concept its Introduction stores Mastery 0 for that Learner", asyn
       const store = yield* ProgressStore;
       const before = yield* store.read("new-learner");
       const started = yield* client.sessions.start({
-        payload: { learnerId: "new-learner", courseId: fixtureCourseId },
+        payload: { learnerId: "new-learner", courseId: fixtureCourseId, lessonId: "west" },
       });
       const after = yield* store.read("new-learner");
       const introduced = started.exercise.introductions.map(({ conceptId }) => conceptId);
