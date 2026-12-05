@@ -24,6 +24,8 @@ const Playing = {
   picked: Schema.NullOr(Schema.String),
   answered: Schema.NullOr(AnsweredExercise),
   failedToSubmit: Schema.Boolean,
+  /** The server lost the previous Session (e.g. on a restart), so this one replaced it. */
+  replacedLostSession: Schema.Boolean,
 };
 
 export const SessionModel = Schema.TaggedUnion({
@@ -44,6 +46,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   PickedOption: { optionId: Schema.String },
   SucceededSubmitAnswer: { answered: AnsweredExercise },
   FailedSubmitAnswer: {},
+  LostSession: {},
   ClickedContinue: {},
   ClickedLeave: {},
 });
@@ -87,7 +90,11 @@ export class SubmitAnswer extends Command.Service<SubmitAnswer>()("session/Submi
           .pipe(
             Effect.match({
               onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
-              onFailure: () => SessionMessage.FailedSubmitAnswer(),
+              onFailure: (error) =>
+                // The server no longer knows this Session: only a new one can go on.
+                error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
+                  ? SessionMessage.LostSession()
+                  : SessionMessage.FailedSubmitAnswer(),
             }),
           );
     }),
@@ -132,6 +139,7 @@ export const SessionNoDeps = Html.component({
           picked: null,
           answered: null,
           failedToSubmit: false,
+          replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
         }),
       ).run(focusStep),
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
@@ -157,6 +165,11 @@ export const SessionNoDeps = Html.component({
       $.set(
         playing($.model, (model) => ({ ...model, answered, progress: answered.next.progress })),
       ).run(HtmlCommand.focus(ContinueButton, () => Component.noop)),
+    LostSession: ($) =>
+      // Stays on screen, so the notice lands in a live region that is already there.
+      $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
+        StartSession.make({ learnerId: $.props.learnerId }),
+      ),
     FailedSubmitAnswer: ($) =>
       $.set(playing($.model, (model) => ({ ...model, picked: null, failedToSubmit: true }))),
     ClickedContinue: ($) => {
@@ -172,6 +185,7 @@ export const SessionNoDeps = Html.component({
         picked: null,
         answered: null,
         failedToSubmit: false,
+        replacedLostSession: false,
       }).run(focusStep);
     },
     ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
@@ -219,23 +233,27 @@ export const SessionNoDeps = Html.component({
           );
       case "Playing": {
         const introduction = currentIntroduction(model);
-        return h.div
-          .class("screen session")
-          .children(
-            h.header
-              .class("session-header")
-              .children(
-                h.button
-                  .class("icon-button")
-                  .attrs({ type: "button", "aria-label": "Quitter la session" })
-                  .on("click", SessionMessage.ClickedLeave())
-                  .children(Icon(h, "cross")),
-                ProgressBar(h, model.progress),
-              ),
-            introduction === undefined
-              ? MultipleChoice(h, model)
-              : IntroductionCard(h, introduction),
-          );
+        return h.div.class("screen session").children(
+          h.header
+            .class("session-header")
+            .children(
+              h.button
+                .class("icon-button")
+                .attrs({ type: "button", "aria-label": "Quitter la session" })
+                .on("click", SessionMessage.ClickedLeave())
+                .children(Icon(h, "cross")),
+              ProgressBar(h, model.progress),
+            ),
+          // Rendered before it has text, so screen readers announce what lands in it.
+          h.div
+            .class("session-notice")
+            .attrs({ role: "status" })
+            .children(
+              model.replacedLostSession &&
+                h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
+            ),
+          introduction === undefined ? MultipleChoice(h, model) : IntroductionCard(h, introduction),
+        );
       }
     }
   },

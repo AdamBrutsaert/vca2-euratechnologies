@@ -2,9 +2,11 @@ import {
   type Answer,
   type AnsweredExercise,
   ExerciseNotCurrent,
+  type Feedback,
   type Progress,
   SessionNotFound,
   type StartedSession,
+  type Verdict,
 } from "@vca2/contracts";
 import { Context, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
@@ -15,14 +17,23 @@ import { Tuning } from "./Tuning.ts";
 
 interface LiveSession {
   readonly learnerId: string;
-  readonly planned: ReadonlyArray<PlannedExercise>;
-  /** Index of the Exercise the Learner is on. */
-  readonly position: number;
+  /** The Exercises still to answer, the current one first, Retries at the end. */
+  readonly queue: ReadonlyArray<PlannedExercise>;
+  /** Answers given so far, Retries included. */
+  readonly answered: number;
+  /** Retries queued so far, to give each one its own Exercise ID. */
+  readonly retries: number;
 }
 
 const progressOf = (session: LiveSession): Progress => ({
-  answered: session.position,
-  remaining: session.planned.length - session.position,
+  answered: session.answered,
+  remaining: session.queue.length,
+});
+
+/** The same Exercise, asked again: its Introductions have been shown already. */
+const retryOf = (planned: PlannedExercise, retry: number): PlannedExercise => ({
+  ...planned,
+  exercise: { ...planned.exercise, id: `retry-${retry}`, introductions: [] },
 });
 
 /**
@@ -59,6 +70,18 @@ export class SessionRunner extends Context.Service<
         );
       };
 
+      /** Saves the answer's effect on the Concept's Mastery: +1 if correct, −1 if wrong, never below 0. */
+      const applyToMastery = Effect.fn("SessionRunner.applyToMastery")(function* (
+        learnerId: string,
+        conceptId: string,
+        verdict: Verdict,
+      ) {
+        const rows = yield* store.read(learnerId);
+        const mastery = rows.find((row) => row.conceptId === conceptId)?.mastery ?? 0;
+        const change = verdict === "wrong" ? -1 : 1;
+        yield* store.upsert(learnerId, [{ conceptId, mastery: Math.max(0, mastery + change) }]);
+      });
+
       const start = Effect.fn("SessionRunner.start")(function* (learnerId: string) {
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
@@ -66,7 +89,7 @@ export class SessionRunner extends Context.Service<
         const first = planned[0];
         if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
-        const session: LiveSession = { learnerId, planned, position: 0 };
+        const session: LiveSession = { learnerId, queue: planned, answered: 0, retries: 0 };
         yield* Ref.update(sessions, (all) => new Map(all).set(sessionId, session));
         const exercise = yield* deliver(learnerId, first);
         return { sessionId, exercise, progress: progressOf(session) };
@@ -77,14 +100,18 @@ export class SessionRunner extends Context.Service<
         exerciseId: string,
         answer: Answer,
       ) {
-        // Check and advance in one step, so an answer is never counted twice.
-        const advance = yield* Ref.modify(
+        // Grade and advance in one step, so an answer is never counted twice.
+        const graded = yield* Ref.modify(
           sessions,
           (
             all,
           ): readonly [
             Effect.Effect<
-              { readonly current: PlannedExercise; readonly session: LiveSession },
+              {
+                readonly current: PlannedExercise;
+                readonly feedback: Feedback;
+                readonly session: LiveSession;
+              },
               SessionNotFound | ExerciseNotCurrent
             >,
             Map<string, LiveSession>,
@@ -92,21 +119,28 @@ export class SessionRunner extends Context.Service<
             const session = all.get(sessionId);
             if (session === undefined)
               return [Effect.fail(new SessionNotFound({ sessionId })), all];
-            const current = session.planned[session.position]!;
-            if (current.exercise.id !== exerciseId) {
+            const [current, ...rest] = session.queue;
+            if (current === undefined || current.exercise.id !== exerciseId) {
               return [Effect.fail(new ExerciseNotCurrent({ exerciseId })), all];
             }
-            const next = { ...session, position: session.position + 1 };
+            const feedback = grade(current, answer);
+            const wrong = feedback.verdict === "wrong";
+            const next: LiveSession = {
+              ...session,
+              queue: wrong ? [...rest, retryOf(current, session.retries + 1)] : rest,
+              answered: session.answered + 1,
+              retries: wrong ? session.retries + 1 : session.retries,
+            };
             const updated = new Map(all);
-            if (next.position < next.planned.length) updated.set(sessionId, next);
+            if (next.queue.length > 0) updated.set(sessionId, next);
             else updated.delete(sessionId);
-            return [Effect.succeed({ current, session: next }), updated];
+            return [Effect.succeed({ current, feedback, session: next }), updated];
           },
         );
-        const { current, session } = yield* advance;
-        const feedback = grade(current, answer);
+        const { current, feedback, session } = yield* graded;
+        yield* applyToMastery(session.learnerId, current.conceptId, feedback.verdict);
         const progress = progressOf(session);
-        const upcoming = session.planned[session.position];
+        const upcoming = session.queue[0];
         if (upcoming === undefined) {
           return { feedback, next: { _tag: "Finished", progress } } satisfies AnsweredExercise;
         }
