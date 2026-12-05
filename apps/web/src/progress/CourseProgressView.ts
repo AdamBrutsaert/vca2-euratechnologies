@@ -57,12 +57,14 @@ const countsLine = (counts: ConceptCounts) =>
  * starts a Session in it when `onPlay` is given; a Locked one names the
  * Prerequisites it is waiting for instead. The first open Lesson not yet
  * Completed is marked as the one to play next. Each meter measures the
- * Mastered Concepts.
+ * Mastered Concepts. With `locked`, a Locked Lesson reacts to a touch, which
+ * starts nothing: the Locked Tip points at the one touched.
  */
 export const CourseProgressView = <M>(
   h: Html.H<M>,
   progress: CourseProgress,
   onPlay?: (lessonId: string) => M,
+  locked?: { readonly touchedId: string | null; readonly onTouch: (lessonId: string) => M },
 ) => {
   const suggestedId = progress.lessons.find((lesson) => stateOf(lesson) === "open")?.lessonId;
   // The Lessons Tip points at the Lesson to play next, else at the first one.
@@ -121,12 +123,15 @@ export const CourseProgressView = <M>(
             const label = playLabel(lesson);
             const suggested = lesson.lessonId === suggestedId;
             const state = stateOf(lesson);
-            return h.li
+            const card = h.li
               .key(lesson.lessonId)
               .class("lesson-card")
               .attr("data-state", state)
               .attr("data-suggested", suggested ? "" : undefined)
-              .attrs(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {})
+              .attrs({
+                ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
+                ...(lesson.lessonId === locked?.touchedId ? tipAnchor("locked") : {}),
+              })
               .children(
                 Meter(h, {
                   key: lesson.lessonId,
@@ -184,6 +189,10 @@ export const CourseProgressView = <M>(
                       .children(label),
                 ),
               );
+            // Locked: no Session starts, the touch only says why.
+            return locked !== undefined && state === "locked"
+              ? card.on("click", locked.onTouch(lesson.lessonId))
+              : card;
           }),
         ),
       ),
