@@ -1,4 +1,4 @@
-import { Command, Component, UiSchema } from "@effect/ui";
+import { Command, Component, Subscription, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Progress } from "@effect/ui-kit";
 import {
@@ -16,7 +16,7 @@ import {
   StartedSession,
   TipId,
 } from "@vca2/contracts";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { FaceView, languageList } from "../components/FaceView.ts";
 import { browserTimeZone } from "../learner.ts";
@@ -24,9 +24,12 @@ import { Icon } from "../components/Icon.ts";
 import { IntroductionCard } from "./IntroductionCard.ts";
 import { isRightRunMilestone, isWrongRunMilestone, LoloCue } from "../lolo/lines.ts";
 import { MuteToggle, PlaySound, playSound } from "../sound.ts";
+import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { MatchPairs } from "./MatchPairs.ts";
+import { MasteredBurst, masteredBurstDuration, masteredNames } from "./MasteredBurst.ts";
 import { PickOnMap } from "./PickOnMap.ts";
+import { milestonePitch, RunMeter } from "./RunMeter.ts";
 import { Timeline } from "./Timeline.ts";
 import { PeriodicTable } from "./PeriodicTable.ts";
 import { placeLabel } from "../components/PeriodicTableView.ts";
@@ -51,10 +54,12 @@ const Playing = {
   failedToSubmit: Schema.Boolean,
   /** The server lost the previous Session (e.g. on a restart), so this one replaced it. */
   replacedLostSession: Schema.Boolean,
-  /** Right answers in a row so far, for Lolo to cheer a run. */
-  rightInARow: Schema.Int,
+  /** The Run after the last answer, as the server counted it. */
+  run: Schema.Int,
   /** Mistakes in a row so far, for Lolo to comfort the Learner. */
   wrongInARow: Schema.Int,
+  /** The Concept Mastered burst is over the feedback; it goes by itself. */
+  masteredBurst: Schema.Boolean,
 };
 
 export const SessionModel = Schema.TaggedUnion({
@@ -91,6 +96,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   PickedCell: { number: Schema.Int },
   CompletedPairs: { attempts: Schema.Array(PairingAttempt) },
   ClickedResendPairs: {},
+  EndedMasteredBurst: {},
   SucceededSubmitAnswer: { answered: AnsweredExercise },
   FailedSubmitAnswer: {},
   LostSession: {},
@@ -211,6 +217,12 @@ const stepTips = (model: SessionModel) =>
         ? [SessionEvents.ReachedTip({ tip: "recall-game" })]
         : [];
 
+/**
+ * Tells one answer from the next, Retries of the same Exercise included, so
+ * its Mastered burst, Run beat and XP fly-up each play afresh.
+ */
+const answerKey = (model: PlayingModel) => `${model.sessionId}-${model.progress.answered}`;
+
 /** Whether the Learner can pick an option right now. */
 const canPick = (model: PlayingModel) =>
   currentIntroduction(model) === undefined &&
@@ -246,9 +258,11 @@ export const SessionNoDeps = Html.component({
         answered: null,
         failedToSubmit: false,
         replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
-        // A replaced Session carries on the run the Learner was on.
-        rightInARow: $.model._tag === "Playing" ? $.model.rightInARow : 0,
+        // A new Session, even one replacing a lost Session, starts its Run from 0.
+        run: 0,
+        // A replaced Session carries on the mistakes the Learner was on.
         wrongInARow: $.model._tag === "Playing" ? $.model.wrongInARow : 0,
+        masteredBurst: false,
       });
       return $.set(model)
         .run(focusStepOf(model))
@@ -358,11 +372,12 @@ export const SessionNoDeps = Html.component({
       const model = $.model;
       if (model._tag !== "Playing") return model;
       const right = answered.feedback.verdict === "correct";
-      const rightInARow = right ? model.rightInARow + 1 : 0;
+      const mastered = masteredNames(answered.feedback).length > 0;
+      const milestone = answered.feedback.runMilestone;
       const wrongInARow = right ? 0 : model.wrongInARow + 1;
       const cue: LoloCue | null =
-        right && isRightRunMilestone(rightInARow)
-          ? { moment: "rightRun", count: rightInARow }
+        right && isRightRunMilestone(answered.feedback.run)
+          ? { moment: "rightRun", count: answered.feedback.run }
           : !right && isWrongRunMilestone(wrongInARow)
             ? { moment: "wrongRun", count: wrongInARow }
             : null;
@@ -370,12 +385,17 @@ export const SessionNoDeps = Html.component({
         ...model,
         answered,
         progress: answered.next.progress,
-        rightInARow,
+        run: answered.feedback.run,
         wrongInARow,
+        masteredBurst: mastered,
       })
         .run(
           HtmlCommand.focus(ContinueButton, () => Component.noop),
           ...playSound($.props.muted, right ? "right" : "wrong"),
+          ...(mastered ? playSound($.props.muted, "mastered") : []),
+          ...(milestone === null
+            ? []
+            : playSound($.props.muted, "runMilestone", milestonePitch(milestone))),
         )
         .emit(
           ...(cue === null ? [] : [SessionEvents.ReachedLoloMoment({ cue })]),
@@ -412,11 +432,14 @@ export const SessionNoDeps = Html.component({
         answered: null,
         failedToSubmit: false,
         replacedLostSession: false,
+        masteredBurst: false,
       };
       return $.set(upcoming)
         .run(focusStepOf(upcoming))
         .emit(...stepTips(upcoming));
     },
+    EndedMasteredBurst: ($) =>
+      $.set(playing($.model, (model) => ({ ...model, masteredBurst: false }))),
     ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
     ClickedMute: ($) => $.emit(SessionEvents.ToggledMute()),
   },
@@ -431,13 +454,26 @@ export const SessionNoDeps = Html.component({
           message: SessionMessage.PickedOption({ optionId: option.id }),
         })),
       ),
+    model._tag === "Playing" &&
+      model.masteredBurst &&
+      Subscription.make("masteredBurstTimeout", answerKey(model), () =>
+        Stream.fromEffect(
+          Effect.sleep(masteredBurstDuration).pipe(Effect.as(SessionMessage.EndedMasteredBurst())),
+        ),
+      ),
   ],
   view: (h, model) => {
     switch (model._tag) {
+      // The header shows at once, so the Lesson card picked grows into it.
       case "Starting":
         return h.div
-          .class("screen screen-centered")
-          .children(h.p.attrs({ role: "status" }).children("Préparation de la session…"));
+          .class("screen session")
+          .children(
+            SessionHeader(h, h.props, null),
+            h.div
+              .class("screen screen-centered")
+              .children(h.p.attrs({ role: "status" }).children("Préparation de la session…")),
+          );
       case "FailedToStart":
         return h.div
           .class("screen screen-centered")
@@ -485,17 +521,7 @@ export const SessionNoDeps = Html.component({
       case "Playing": {
         const introduction = currentIntroduction(model);
         return h.div.class("screen session").children(
-          h.header
-            .class("session-header")
-            .children(
-              h.button
-                .class("icon-button")
-                .attrs({ type: "button", "aria-label": "Quitter la session" })
-                .on("click", SessionMessage.ClickedLeave())
-                .children(Icon(h, "cross")),
-              ProgressBar(h, model.progress),
-              MuteToggle(h, h.props.muted, SessionMessage.ClickedMute()),
-            ),
+          SessionHeader(h, h.props, model),
           // Rendered before it has text, so screen readers announce what lands in it.
           h.div
             .class("session-notice")
@@ -524,6 +550,37 @@ export const SessionNoDeps = Html.component({
 export const Session = SessionNoDeps.pipe(
   Component.provide([StartSession.layer, SubmitAnswer.layer, PlaySound.layer]),
 );
+
+/**
+ * The way out, the Session's progress (an empty track while it starts), the
+ * Run meter (cold while it starts) and the sound toggle. It takes the place of
+ * the Lesson's card as the Session slides in.
+ */
+const SessionHeader = (
+  h: Html.H<typeof SessionMessage.Type>,
+  props: typeof SessionProps.Type,
+  model: PlayingModel | null,
+) =>
+  h.header
+    .class("session-header")
+    .style(props.lessonId === null ? {} : lessonTransition(props.lessonId))
+    .children(
+      h.button
+        .class("icon-button")
+        .attrs({ type: "button", "aria-label": "Quitter la session" })
+        .on("click", SessionMessage.ClickedLeave())
+        .children(Icon(h, "cross")),
+      model === null
+        ? h.div
+            .class("progress")
+            .attr("aria-hidden", "true")
+            .children(h.div.class("progress-track"))
+        : ProgressBar(h, model.progress),
+      model === null
+        ? RunMeter(h, 0, null, "starting")
+        : RunMeter(h, model.run, model.answered?.feedback.runMilestone ?? null, answerKey(model)),
+      MuteToggle(h, props.muted, SessionMessage.ClickedMute()),
+    );
 
 const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => {
   const total = progress.answered + progress.remaining;
@@ -799,17 +856,27 @@ const FeedbackFooter = (
           .class("feedback-message")
           .children(
             feedback !== null &&
+              h.p.class("feedback-verdict").children(
+                Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
+                pairs
+                  ? feedback.verdict === "correct"
+                    ? "Toutes les paires du premier coup"
+                    : "Paires trouvées, avec des erreurs"
+                  : feedback.verdict === "correct"
+                    ? "Bonne réponse"
+                    : "Mauvaise réponse",
+                // Keyed, so each fly-up mounts and plays afresh.
+                feedback.xpEarned > 0 &&
+                  h.span
+                    .key(`xp-fly-${answerKey(model)}`)
+                    .class("xp-fly")
+                    .children(`+${feedback.xpEarned}\u00a0XP`),
+              ),
+            feedback?.runMilestone != null &&
               h.p
-                .class("feedback-verdict")
+                .class("visually-hidden")
                 .children(
-                  Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
-                  pairs
-                    ? feedback.verdict === "correct"
-                      ? "Toutes les paires du premier coup"
-                      : "Paires trouvées, avec des erreurs"
-                    : feedback.verdict === "correct"
-                      ? "Bonne réponse"
-                      : "Mauvaise réponse",
+                  `Série de ${feedback.runMilestone.run}\u00a0: +${feedback.runMilestone.bonus}\u00a0XP en bonus`,
                 ),
             feedback !== null &&
               feedback.verdict === "wrong" &&
@@ -840,6 +907,9 @@ const FeedbackFooter = (
             model.failedToSubmit &&
               h.p.class("feedback-detail").children(resendHints[model.exercise.game._tag]),
           ),
+        feedback !== null &&
+          model.masteredBurst &&
+          MasteredBurst(h, answerKey(model), masteredNames(feedback)),
         pairs &&
           model.failedToSubmit &&
           h.button

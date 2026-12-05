@@ -7,9 +7,22 @@ import { Icon } from "../components/Icon.ts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { type LessonState, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { layOutLessonGraph } from "./lessonGraphLayout.ts";
+import {
+  edgeKey,
+  LessonOpening,
+  lessonOpeningBeats,
+  openedLessonIn,
+  openingAt,
+  scrollIntoView,
+} from "./lessonOpening.ts";
+import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
-export const LessonGraphProps = Schema.Struct({ progress: CourseProgress });
+export const LessonGraphProps = Schema.Struct({
+  progress: CourseProgress,
+  /** The Lessons a Session just changed, played once as the graph appears. */
+  opening: Schema.NullOr(LessonOpening),
+});
 
 const LessonGraphModel = Schema.Struct({
   /** Whether a Lesson's card is open over the graph. */
@@ -43,16 +56,19 @@ const nodeId = (lessonId: string) => `${nodeIdPrefix}${lessonId}`;
 
 /**
  * Scrolls the graph sideways so the Lesson to play next is in the middle,
- * once, when the graph appears. The page itself doesn't move.
+ * once, when the graph appears. The page itself doesn't move, unless a Lesson
+ * just opened: that one is centered instead, and scrolled into view.
  */
 const CenterSuggestedLesson = Mount.make("CenterSuggestedLesson", {}, (node: HTMLElement) =>
-  Effect.sync(() => {
-    const suggested = node.querySelector("[data-suggested]");
+  Effect.gen(function* () {
+    const opened = openedLessonIn(node);
+    const suggested = opened ?? node.querySelector("[data-suggested]");
     if (suggested !== null) {
       const frame = node.getBoundingClientRect();
       const target = suggested.getBoundingClientRect();
       node.scrollLeft += target.left + target.width / 2 - (frame.left + frame.width / 2);
     }
+    if (opened !== null) yield* scrollIntoView(opened);
     return Component.noop;
   }),
 );
@@ -124,6 +140,7 @@ export const LessonGraph = Html.component({
   view: (h, model) => {
     const { lessons } = h.props.progress;
     const layout = layOutLessonGraph(lessons);
+    const beats = lessonOpeningBeats(lessons, h.props.opening);
     const placed = new Map(layout.lessons.map((lesson) => [lesson.lessonId, lesson]));
     const completed = new Set(
       lessons.filter((lesson) => stateOf(lesson) === "completed").map((lesson) => lesson.lessonId),
@@ -175,10 +192,14 @@ export const LessonGraph = Html.component({
                         const x2 = left(to.column) + nodeWidth / 2;
                         const y2 = top(to.row);
                         const middle = (y1 + y2) / 2;
+                        const lightAt = beats.edge(edge.from, edge.to);
                         return h.path
-                          .key(`${edge.from}>${edge.to}`)
+                          .key(edgeKey(edge.from, edge.to))
                           .class("lesson-graph-edge")
                           .attr("data-done", completed.has(edge.from) ? "" : undefined)
+                          .attr("data-opening", lightAt === undefined ? undefined : "light")
+                          .attr("pathLength", lightAt === undefined ? undefined : "100")
+                          .style(openingAt(lightAt))
                           .attr("d", `M${x1} ${y1}C${x1} ${middle} ${x2} ${middle} ${x2} ${y2}`);
                       }),
                     ),
@@ -187,6 +208,7 @@ export const LessonGraph = Html.component({
                       const at = placed.get(lesson.lessonId)!;
                       const suggested = lesson.lessonId === suggestedId;
                       const state = stateOf(lesson);
+                      const beat = beats.lesson(lesson.lessonId);
                       return h.li
                         .key(lesson.lessonId)
                         .class("lesson-graph-item")
@@ -199,12 +221,20 @@ export const LessonGraph = Html.component({
                                 .class("lesson-node")
                                 .attr("data-state", state)
                                 .attr("data-suggested", suggested ? "" : undefined)
+                                .attr("data-opening", beat?.kind)
+                                .style(openingAt(beat?.at))
                                 .attrs(
                                   lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {},
                                 ),
                             )
                             .children(
                               ProgressRing(h, lesson, state),
+                              // The lock it had, breaking: drawn only, the Lesson is open now.
+                              beat?.kind === "unlock" &&
+                                h.span
+                                  .class("lesson-node-breaking-lock")
+                                  .attr("aria-hidden", "true")
+                                  .children(Icon(h, "lock")),
                               h.span
                                 .class("lesson-node-text")
                                 .children(
@@ -226,6 +256,8 @@ export const LessonGraph = Html.component({
                 dialog
                   .popup(h.div.class("lesson-dialog"))
                   .attr("data-state", stateOf(shown))
+                  // The card a Session played from here grows into the Session's header.
+                  .style(lessonTransition(shown.lessonId))
                   // The Locked Tip points at a Locked Lesson's card, which says what it waits for.
                   .attrs(stateOf(shown) === "locked" ? tipAnchor("locked") : {})
                   .children(

@@ -4,6 +4,8 @@ import type { AchievementListing } from "@vca2/contracts";
 export interface LearnerStats {
   /** Whether the Session that just ended had every Exercise right the first time. */
   readonly perfectSession: boolean;
+  /** The longest Run of the Session that just ended. */
+  readonly bestRun: number;
   /** The Learner's Streak, in days. */
   readonly streak: number;
   /** Every XP the Learner has earned. */
@@ -24,12 +26,14 @@ export const statsOf = (input: {
   readonly masteryOf: ReadonlyMap<string, number>;
   readonly masteryThreshold: number;
   readonly perfectSession: boolean;
+  readonly bestRun: number;
   readonly streak: number;
   readonly xp: number;
 }): LearnerStats => {
   const isMastered = (id: string) => (input.masteryOf.get(id) ?? 0) >= input.masteryThreshold;
   return {
     perfectSession: input.perfectSession,
+    bestRun: input.bestRun,
     streak: input.streak,
     xp: input.xp,
     masteredConcepts: input.lessons.flatMap(({ conceptIds }) => conceptIds.filter(isMastered))
@@ -61,6 +65,12 @@ export const achievements: ReadonlyArray<Achievement> = [
     title: "Sans une égratignure",
     description: "Termine une session sans une seule erreur du premier coup.",
     earned: (stats) => stats.perfectSession,
+  },
+  {
+    achievementId: "run-10",
+    title: "En feu",
+    description: "Réussis 10 exercices d’affilée.",
+    earned: (stats) => stats.bestRun >= 10,
   },
   {
     achievementId: "streak-3",

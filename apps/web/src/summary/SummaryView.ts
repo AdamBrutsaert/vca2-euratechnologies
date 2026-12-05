@@ -8,6 +8,7 @@ import { CourseMeterView } from "../progress/CourseProgressView.ts";
 import { plural } from "../progress/lessons.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { XpEarnedView } from "../xp/XpView.ts";
+import { LeagueClimbView } from "./LeagueClimbView.ts";
 
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent" });
 
@@ -85,7 +86,7 @@ const loloFor = (summary: SessionSummary): LoloExpression => {
 
 /**
  * The end of a Session: the Daily goal (celebrated when this Session met it),
- * first-try accuracy, the XP earned, the Achievements unlocked, the Lessons
+ * first-try accuracy, the XP earned, the League place, the Achievements unlocked, the Lessons
  * Completed and opened, the Concepts introduced, the Concepts newly Mastered
  * and how far the Learner is in the Course.
  */
@@ -117,6 +118,7 @@ export const SummaryView = <M>(
           ),
       ),
     XpEarnedView(h, summary).attrs(tipAnchor("xp")),
+    LeagueClimbView(h, summary),
     AchievementsUnlockedView(h, summary.achievementsUnlocked),
     LessonList(h, {
       id: "summary-completed-heading",

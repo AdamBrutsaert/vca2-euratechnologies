@@ -1,0 +1,134 @@
+/* The Run: grey when cold, then orange, filled, and red-hot at 3, 5 and 10+.
+   A milestone flares it, and a "🔥 x5 +5 XP" beat shows under it. */
+
+.run-meter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  transition:
+    background-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+
+.run-meter .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-border-control);
+  transition:
+    color 200ms var(--ease-out),
+    fill 200ms var(--ease-out);
+}
+
+.run-count {
+  display: inline-block;
+  min-width: 1ch;
+}
+
+.run-meter[data-heat="1"] {
+  color: var(--color-text);
+}
+
+.run-meter[data-heat="1"] .icon {
+  color: var(--color-streak);
+}
+
+.run-meter[data-heat="2"] .icon {
+  color: var(--color-streak);
+  fill: var(--color-streak);
+}
+
+.run-meter[data-heat="3"] .icon {
+  color: var(--color-run-hot);
+  fill: var(--color-run-hot);
+}
+
+.run-meter[data-heat="2"],
+.run-meter[data-heat="3"],
+.run-meter:has(.run-beat) {
+  background: var(--color-streak-bg);
+  color: var(--color-streak-text);
+}
+
+.run-meter[data-heat="3"],
+.run-meter:has(.run-beat) {
+  box-shadow: 0 0 0 2px var(--color-run-hot);
+}
+
+.run-beat {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-end: 0;
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-run-hot);
+  color: var(--color-on-accent);
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .run-count {
+    animation: run-count-pop 250ms var(--ease-overshoot);
+  }
+
+  .run-meter[data-heat="3"] .icon {
+    animation: run-flicker 900ms ease-in-out infinite alternate;
+  }
+
+  .run-meter:has(.run-beat) {
+    animation: run-flare 600ms var(--ease-out);
+  }
+
+  /* Without movement, the beat stays until the next Exercise. */
+  .run-beat {
+    animation: run-beat 1400ms var(--ease-out) both;
+  }
+}
+
+@keyframes run-count-pop {
+  from {
+    transform: scale(1.4);
+  }
+}
+
+@keyframes run-flicker {
+  to {
+    transform: scale(1.12) rotate(-4deg);
+  }
+}
+
+@keyframes run-flare {
+  30% {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 6px var(--color-run-hot);
+  }
+}
+
+@keyframes run-beat {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  35% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
