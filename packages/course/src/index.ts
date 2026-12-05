@@ -2,8 +2,13 @@
  * The Flags & capitals Course as static, type-checked data.
  *
  * Each country gives one Fact Concept per Fact kind. Lessons are regions,
- * listed in Course order: well-known regions first.
+ * listed in Course order: well-known regions first. The countries of each
+ * group of regions live in their own file under `content/`.
  */
+
+import { africa, middleEast } from "./content/africaAndMiddleEast.ts";
+import { americas, asia, oceania } from "./content/americasAsiaOceania.ts";
+import { europe } from "./content/europe.ts";
 
 /** ISO 3166-1 alpha-2 code, upper case, such as `"FR"`. */
 export type CountryCode = string;
@@ -11,15 +16,26 @@ export type CountryCode = string;
 /** The kinds of Fact a country has. Capital and location come later. */
 export type FactKind = "flag";
 
+export interface Capital {
+  /** French name, as shown to the Learner. */
+  readonly name: string;
+  /** Other names a Learner may type for it, such as `"Washington DC"`. */
+  readonly alternativeNames: ReadonlyArray<string>;
+}
+
 export interface Country {
   readonly code: CountryCode;
   /** French name, as shown to the Learner. */
   readonly name: string;
+  /** Other names a Learner may type for it, such as `"USA"`. */
+  readonly alternativeNames: ReadonlyArray<string>;
+  /** Every official capital; the first is the one shown to the Learner. */
+  readonly capitals: readonly [Capital, ...Array<Capital>];
 }
 
 export interface Lesson {
   readonly id: string;
-  /** French title. */
+  /** French title of the region. */
   readonly title: string;
   /** In the order their Concepts are introduced. */
   readonly countries: ReadonlyArray<Country>;
@@ -30,22 +46,6 @@ export interface FlagsAndCapitals {
   readonly lessons: ReadonlyArray<Lesson>;
 }
 
-export const westernEurope: Lesson = {
-  id: "western-europe",
-  title: "Europe de l’Ouest",
-  countries: [
-    { code: "FR", name: "France" },
-    { code: "DE", name: "Allemagne" },
-    { code: "BE", name: "Belgique" },
-    { code: "CH", name: "Suisse" },
-    { code: "NL", name: "Pays-Bas" },
-    { code: "AT", name: "Autriche" },
-    { code: "LU", name: "Luxembourg" },
-    { code: "MC", name: "Monaco" },
-    { code: "LI", name: "Liechtenstein" },
-  ],
-};
-
 export const flagsAndCapitals: FlagsAndCapitals = {
-  lessons: [westernEurope],
+  lessons: [...europe, ...americas, ...asia, ...middleEast, ...africa, ...oceania],
 };
