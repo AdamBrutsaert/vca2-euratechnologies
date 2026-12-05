@@ -248,16 +248,21 @@ export class SessionRunner extends Context.Service<
         const completed = yield* completedStore.completed(learnerId, course.id);
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
+        // Locked Lessons stay out of play: their Concepts are planned as if never seen.
+        const outOfPlay = new Set(
+          course.lessons.filter(({ id }) => locked.has(id)).flatMap(({ conceptIds }) => conceptIds),
+        );
+        const inPlay = rows.filter(({ conceptId }) => !outOfPlay.has(conceptId));
         const now = yield* Clock.currentTimeMillis;
         const planned = yield* kind === "WeakSpots" || lesson === undefined
           ? // A Weak spots Session needs something In progress.
-            buildWeakSpotsSession(course, rows, tuning, now).pipe(
+            buildWeakSpotsSession(course, inPlay, tuning, now).pipe(
               Effect.filterOrFail(
                 (planned) => planned.length > 0,
                 () => new NothingInProgress({ learnerId }),
               ),
             )
-          : buildSession(course, lesson, rows, tuning);
+          : buildSession(course, lesson, inPlay, tuning);
         const first = planned[0];
         if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
