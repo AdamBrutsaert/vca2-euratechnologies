@@ -13,7 +13,8 @@ export const HealthGroup = HttpApiGroup.make("health").add(
 
 /**
  * Something the web app shows the Learner: a piece of text, a flag, a country
- * highlighted on a map, or every official language of a country.
+ * highlighted on a map, every official language of a country, or an
+ * element's cell highlighted in the periodic table.
  */
 export const Face = Schema.TaggedUnion({
   Text: { text: Schema.String },
@@ -21,6 +22,8 @@ export const Face = Schema.TaggedUnion({
   Map: { countryCode: Schema.String },
   /** A country's official languages, as French names in lower case, the main one first. */
   Languages: { names: Schema.Array(Schema.String) },
+  /** The periodic table, which comes from the Course package, with one element's cell highlighted: its atomic number. */
+  PeriodicTable: { number: Schema.Int },
 });
 export type Face = typeof Face.Type;
 
@@ -92,6 +95,15 @@ export const Game = Schema.TaggedUnion({
     /** The other events, oldest first. */
     timeline: Schema.Array(TimelineEvent),
   },
+  /**
+   * A Recall Game: the Learner taps the cell of the element named in the
+   * prompt in an empty periodic table, which comes from the Course package.
+   */
+  PlaceInPeriodicTable: {
+    /** What the Learner is asked to do, e.g. "Où se trouve cet élément dans le tableau périodique ?". */
+    instruction: Schema.String,
+    prompt: Face,
+  },
 });
 export type Game = typeof Game.Type;
 
@@ -119,6 +131,8 @@ export const Answer = Schema.TaggedUnion({
   PickOnMap: { countryCode: Schema.String },
   /** How many of the timeline's events come before the prompt's: 0 places it first. */
   PlaceOnTimeline: { position: Schema.Int },
+  /** The cell tapped in the periodic table: the atomic number of the element that belongs there. */
+  PlaceInPeriodicTable: { number: Schema.Int },
 });
 export type Answer = typeof Answer.Type;
 

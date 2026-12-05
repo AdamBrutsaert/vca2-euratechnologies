@@ -45,6 +45,10 @@ const gradeOne = (
       const correct = solution._tag === "PlaceOnTimeline" && answer.position === solution.position;
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
     }
+    case "PlaceInPeriodicTable": {
+      const correct = solution._tag === "PlaceInPeriodicTable" && answer.number === solution.number;
+      return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
+    }
     case "MatchPairs":
       return { verdict: "wrong", correctAnswer, solution };
   }

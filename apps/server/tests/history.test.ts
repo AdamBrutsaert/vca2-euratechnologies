@@ -79,6 +79,8 @@ const answerRight = (exercise: Exercise): Answer => {
       return { _tag: "PlaceOnTimeline", position: rightPosition(game) };
     case "PickOnMap":
       throw new Error("History has no map");
+    case "PlaceInPeriodicTable":
+      throw new Error("History has no periodic table");
   }
 };
 

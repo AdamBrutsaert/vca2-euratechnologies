@@ -34,6 +34,7 @@ interface TemplateBase<G extends Game["_tag"]> {
 type TextFace = Extract<Face, { readonly _tag: "Text" }>;
 type MapFace = Extract<Face, { readonly _tag: "Map" }>;
 type LanguagesFace = Extract<Face, { readonly _tag: "Languages" }>;
+type PeriodicTableFace = Extract<Face, { readonly _tag: "PeriodicTable" }>;
 
 /**
  * One way an Exercise can ask about a Concept: in which Game, and from which
@@ -61,7 +62,8 @@ export type ExerciseTemplate =
        * key. Two Concepts whose years overlap are never on one timeline.
        */
       readonly years: Years;
-    });
+    })
+  | (TemplateBase<"PlaceInPeriodicTable"> & { readonly answer: PeriodicTableFace });
 
 /** A stretch of years, both included, such as a single year or a whole century. Negative is before Christ. */
 export interface Years {

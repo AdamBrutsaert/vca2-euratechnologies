@@ -1,4 +1,4 @@
-/* ==========================================================================
+/* ===================================================================
    Tokens
    Primitives name a value and are never used in a rule below. Rules use the
    semantic tokens, which name a role. Contrast pairs were measured in OKLCH:
@@ -65,6 +65,12 @@
   --color-map-wrong: var(--red-600);
   --color-map-outline-strong: var(--gray-900);
   --color-map-marker: var(--gray-600);
+  /* Periodic table: cells outlined like controls (3.8:1); picked, correct and
+     wrong cells reuse the map's colors, the correct one outlined dark too. */
+  --color-ptable-cell: var(--gray-100);
+  --color-ptable-cell-hover: var(--gray-300);
+  --color-ptable-cell-border: var(--gray-500);
+  --color-ptable-mini-cell: var(--gray-300);
 
   /* Type scale: each role is a size, a line-height and a weight. */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -1950,6 +1956,144 @@ button:disabled {
 
 .map-confirm-note {
   color: var(--color-text-secondary);
+}
+
+/* ==========================================================================
+   Place in the periodic table: an empty table to pick an element's cell in,
+   and the small table that shows an element's place (see PeriodicTableView)
+   ========================================================================== */
+
+.ptable-picker {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The whole table fits a phone's width, so no group is out of sight; cells are
+   small there, but a tap only selects one, and the Learner sees which before
+   confirming. Below about 360px, the table scrolls sideways. */
+.ptable-scroll {
+  overflow-x: auto;
+  padding: 4px;
+}
+
+/* A label column and row, the 7 periods, a gap, then the lanthanides and actinides. */
+.ptable-grid {
+  display: grid;
+  grid-template-columns: 0.75rem repeat(18, minmax(1.125rem, 1fr));
+  grid-template-rows: auto repeat(7, auto) var(--space-2) repeat(2, auto);
+  gap: 1px;
+  max-width: 40rem;
+  margin-inline: auto;
+  border-radius: var(--radius-sm);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ptable-grid:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 30rem) {
+  .ptable-grid {
+    gap: 2px;
+  }
+}
+
+.ptable-label {
+  align-self: center;
+  justify-self: center;
+  color: var(--color-text-secondary);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ptable-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  border: 1px solid var(--color-ptable-cell-border);
+  border-radius: 3px;
+  background: var(--color-ptable-cell);
+  font-size: clamp(0.5625rem, 2.4vw, 0.75rem);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.ptable-grid[data-revealed] .ptable-cell {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ptable-grid:not([data-revealed]) .ptable-cell:not([data-state]):hover {
+    background: var(--color-ptable-cell-hover);
+  }
+}
+
+.ptable-cell[data-state="selected"] {
+  border-color: var(--color-map-highlight);
+  background: var(--color-map-highlight);
+}
+
+.ptable-grid .ptable-cell[data-state="correct"] {
+  border-color: var(--color-map-outline-strong);
+  background: var(--color-map-correct);
+  color: var(--color-on-accent);
+  box-shadow: 0 0 0 1px var(--color-map-outline-strong);
+}
+
+.ptable-grid .ptable-cell[data-state="wrong"] {
+  border-color: var(--color-map-wrong);
+  background: var(--color-map-wrong);
+  color: var(--color-on-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ptable-cell[data-state="correct"] {
+    animation: ptable-cell-in 300ms var(--ease-out) both;
+  }
+}
+
+@keyframes ptable-cell-in {
+  from {
+    transform: scale(1.6);
+  }
+}
+
+/* The small table: a picture, with no labels or gaps to tap. */
+.ptable-mini {
+  display: grid;
+  grid-template-columns: repeat(18, 1fr);
+  grid-template-rows: repeat(7, auto) 0.25rem repeat(2, auto);
+  gap: 1px;
+  width: 100%;
+  max-width: 14rem;
+}
+
+.ptable-mini-cell {
+  aspect-ratio: 1;
+  border-radius: 1px;
+  background: var(--color-ptable-mini-cell);
+}
+
+.ptable-mini-cell[data-state="highlight"] {
+  background: var(--color-map-highlight);
+  box-shadow: 0 0 0 1px var(--color-map-highlight);
+}
+
+/* Beside an element's name on its Introduction card, the table goes under it, wide enough to read. */
+.intro-card-subject:has(.ptable-mini) {
+  flex-direction: column;
+}
+
+.intro-card-context:has(.ptable-mini) {
+  order: 1;
+  width: min(14rem, 100%);
 }
 
 /* ==========================================================================

@@ -419,6 +419,8 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       const other = fixtureCountries.find((candidate) => candidate.code !== country)!;
       return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
     }
+    case "PlaceInPeriodicTable":
+      throw new Error("Flags & capitals has no periodic table");
     case "MatchPairs": {
       const items = Object.values(matchItems(exercise));
       const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));

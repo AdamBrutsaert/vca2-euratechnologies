@@ -34,6 +34,7 @@ const recallGames: ReadonlySet<Game["_tag"]> = new Set([
   "TypeAnswer",
   "PickOnMap",
   "PlaceOnTimeline",
+  "PlaceInPeriodicTable",
 ]);
 
 const pick = <A>(items: ReadonlyArray<A>) =>
@@ -340,6 +341,8 @@ const planExercise = Effect.fn("planExercise")(function* (
       return planPickOnMap(slot, template, exercise);
     case "PlaceOnTimeline":
       return planPlaceOnTimeline(course, tuning, candidates, slot, template, exercise);
+    case "PlaceInPeriodicTable":
+      return planPlaceInPeriodicTable(slot, template, exercise);
   }
 });
 
@@ -468,6 +471,24 @@ const planPlaceOnTimeline = (
     },
   };
 };
+
+const planPlaceInPeriodicTable = (
+  { conceptId }: Slot,
+  template: Template<"PlaceInPeriodicTable">,
+  exercise: ExerciseBase,
+): PlannedExercise => ({
+  exercise: {
+    ...exercise,
+    game: {
+      _tag: "PlaceInPeriodicTable",
+      instruction: template.instruction,
+      prompt: template.prompt,
+    },
+  },
+  conceptId,
+  correctAnswer: template.answer,
+  solution: { _tag: "PlaceInPeriodicTable", number: template.answer.number },
+});
 
 /**
  * Plans a match pairs Exercise on the slot's Concept and other introduced
