@@ -61,7 +61,8 @@ interface Slot {
  * Plans a Session from the Learner's Mastery rows (ADR 0001): Unseen
  * Concepts are introduced in Course order, one every other Exercise, while
  * fewer than the cap are In progress; the other Exercises practice In-progress
- * Concepts, weighted toward the lowest Mastery; and a few Reviews of Mastered Concepts are mixed in.
+ * Concepts, weighted toward the lowest Mastery; and a few Reviews of the Mastered Concepts
+ * answered longest ago are mixed in.
  * Recall Games are used only for Concepts whose Mastery has reached the unlock level.
  * Wrong options are drawn from subjects already seen first (a country any of whose
  * Facts is introduced), then from the same Lesson.
@@ -74,6 +75,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
 ) {
   const inCourse = course.lessons.flatMap((lesson) => lesson.conceptIds);
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
+  const lastAnsweredAt = new Map(rows.map((row) => [row.conceptId, row.lastAnsweredAt]));
   const seen = inCourse.filter((id) => masteryOf.has(id));
   const mastered = seen.filter((id) => masteryOf.get(id)! >= tuning.masteryThreshold);
   const inProgress = seen.filter((id) => masteryOf.get(id)! < tuning.masteryThreshold);
@@ -119,14 +121,18 @@ export const buildSession = Effect.fn("buildSession")(function* (
     previous = conceptId;
   }
 
+  // Reviews take the Mastered Concepts answered longest ago, ties in random order.
+  const reviewLine = [...(yield* Random.shuffle(mastered))].sort(
+    (a, b) => lastAnsweredAt.get(a)! - lastAnsweredAt.get(b)!,
+  );
   // With nothing left to practice, the whole Session reviews Mastered Concepts.
   const reviews =
     slots.length === 0
       ? Array.from(
           { length: tuning.sessionLength },
-          (_, index) => mastered[index % mastered.length]!,
+          (_, index) => reviewLine[index % reviewLine.length]!,
         )
-      : (yield* Random.shuffle(mastered)).slice(0, reviewCount);
+      : reviewLine.slice(0, reviewCount);
   for (const conceptId of yield* Random.shuffle(reviews)) {
     const at = yield* Random.nextIntBetween(0, slots.length);
     slots.splice(at, 0, slot(conceptId, false, true));
