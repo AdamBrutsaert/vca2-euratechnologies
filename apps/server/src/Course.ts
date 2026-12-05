@@ -34,6 +34,11 @@ export interface CourseShape {
   readonly lessons: ReadonlyArray<CourseLesson>;
   /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
   readonly name: (conceptId: string) => string;
+  /**
+   * What the Concept is about, e.g. its country. Once one Concept of a
+   * subject is introduced, the subject counts as seen when choosing wrong options.
+   */
+  readonly subject: (conceptId: string) => string;
   readonly introduction: (conceptId: string) => Introduction;
   /** Every Question the Concept can be asked through, for any Game. */
   readonly questions: (conceptId: string) => ReadonlyArray<Question>;

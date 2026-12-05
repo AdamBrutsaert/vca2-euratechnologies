@@ -63,7 +63,8 @@ interface Slot {
  * fewer than the cap are In progress; the other Exercises practice In-progress
  * Concepts, weighted toward the lowest Mastery; and a few Reviews of Mastered Concepts are mixed in.
  * Recall Games are used only for Concepts whose Mastery has reached the unlock level.
- * Wrong options are drawn from introduced Concepts first, then from the same Lesson.
+ * Wrong options are drawn from subjects already seen first (a country any of whose
+ * Facts is introduced), then from the same Lesson.
  * A share of the practice Exercises are match pairs, which pair introduced Concepts only.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
@@ -139,14 +140,17 @@ export const buildSession = Effect.fn("buildSession")(function* (
   const planned: Array<PlannedExercise> = [];
   for (const [index, slot] of slots.entries()) {
     introduced.add(slot.conceptId);
-    // Wrong options come first from introduced Concepts, then from the same Lesson, then from anywhere.
+    // A subject counts as seen once any of its Concepts is introduced, e.g. a country through its flag.
+    const seenSubjects = new Set(Array.from(introduced, course.subject));
+    const seenSubject = (id: string) => seenSubjects.has(course.subject(id));
+    // Wrong options come first from seen subjects, then from the same Lesson, then from anywhere.
     const tiers = [
-      inCourse.filter((id) => introduced.has(id)),
+      inCourse.filter(seenSubject),
       inCourse.filter(
-        (id) => !introduced.has(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
+        (id) => !seenSubject(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
       ),
       inCourse.filter(
-        (id) => !introduced.has(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
+        (id) => !seenSubject(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
       ),
     ];
     const candidates: Array<string> = [];
@@ -160,8 +164,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
             tuning,
             candidates,
             // Only introduced Concepts with Exercises to spare may be paired in.
-            tiers[0]!.length,
-            canUse,
+            (id) => introduced.has(id) && canUse(id),
             slot,
             exerciseId,
           );
@@ -283,7 +286,8 @@ const planPickOnMap = (
 
 /**
  * Plans a match pairs Exercise on the slot's Concept and other introduced
- * Concepts asked the same way, as many as `matchPairsSize` allows,, or returns undefined when there are too few.
+ * Concepts asked the same way, as many as `matchPairsSize` allows, or returns
+ * undefined when there are too few.
  * Each paired Concept also gets a multiple choice Exercise to come back as.
  */
 const planMatchPairs = (
@@ -291,10 +295,8 @@ const planMatchPairs = (
   tuning: TuningShape,
   /** Concepts whose answers may be wrong options, most wanted first. */
   candidates: ReadonlyArray<string>,
-  /** How many of the candidates, from the start, are introduced: only they can be paired. */
-  introducedCount: number,
-  /** Whether a Concept other than the slot's may still take part in one more Exercise. */
-  canUse: (conceptId: string) => boolean,
+  /** Whether a Concept other than the slot's may be paired in. */
+  pairable: (conceptId: string) => boolean,
   slot: Slot,
   exerciseId: string,
 ) => {
@@ -303,9 +305,9 @@ const planMatchPairs = (
     .find((candidate) => candidate.game === "MatchPairs");
   if (question === undefined) return undefined;
   const chosen = [{ conceptId: slot.conceptId, question }];
-  for (const otherId of candidates.slice(0, introducedCount)) {
+  for (const otherId of candidates) {
     if (chosen.length === tuning.matchPairsSize.max) break;
-    if (otherId === slot.conceptId || !canUse(otherId)) continue;
+    if (otherId === slot.conceptId || !pairable(otherId)) continue;
     const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
     if (other === undefined) continue;
     const clash = chosen.some(

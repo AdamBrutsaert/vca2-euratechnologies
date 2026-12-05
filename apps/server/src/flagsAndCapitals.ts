@@ -178,6 +178,7 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
       const { country, kind } = factOf(id);
       return `${country.name} (${adapters[kind].name})`;
     },
+    subject: (id) => factOf(id).country.code,
     introduction: (id) => {
       const { country, kind } = factOf(id);
       return { conceptId: id, ...adapters[kind].introduction(country) };
