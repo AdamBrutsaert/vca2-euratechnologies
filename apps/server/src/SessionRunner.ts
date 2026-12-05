@@ -15,8 +15,8 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, type DateTime, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
-import { courseProgress } from "./CourseProgress.ts";
-import { dailyGoalOn, today } from "./DailyGoal.ts";
+import { progressOn } from "./CourseProgress.ts";
+import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
@@ -137,7 +137,6 @@ export class SessionRunner extends Context.Service<
         const { masteryThreshold, dailyGoal: goal } = yield* Tuning;
         const date = yield* today(session.timeZone);
         const finishedToday = yield* store.finishSession(session.learnerId, date);
-        const dailyGoal = yield* dailyGoalOn(store, session.learnerId, date);
         const rows = yield* store.read(session.learnerId);
         const total = session.planned.length;
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
@@ -164,7 +163,7 @@ export class SessionRunner extends Context.Service<
                 !session.masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
-          courseProgress: courseProgress(course, rows, masteryThreshold, dailyGoal),
+          courseProgress: yield* progressOn(course, store, session.learnerId, date),
           dailyGoalJustMet: finishedToday === goal,
         } satisfies SessionSummary;
       });
@@ -176,15 +175,18 @@ export class SessionRunner extends Context.Service<
       ) {
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
-        const planned =
-          kind === "WeakSpots"
-            ? yield* buildWeakSpotsSession(course, rows, tuning, yield* Clock.currentTimeMillis)
-            : yield* buildSession(course, rows, tuning);
+        const now = yield* Clock.currentTimeMillis;
+        const planned = yield* kind === "WeakSpots"
+          ? // A Weak spots Session needs something In progress.
+            buildWeakSpotsSession(course, rows, tuning, now).pipe(
+              Effect.filterOrFail(
+                (planned) => planned.length > 0,
+                () => new NothingInProgress({ learnerId }),
+              ),
+            )
+          : buildSession(course, rows, tuning);
         const first = planned[0];
-        if (first === undefined) {
-          if (kind === "WeakSpots") return yield* new NothingInProgress({ learnerId });
-          return yield* Effect.die("The Course has no Concepts");
-        }
+        if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
         const session: LiveSession = {
           learnerId,

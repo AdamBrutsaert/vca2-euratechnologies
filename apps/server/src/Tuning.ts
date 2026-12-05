@@ -31,7 +31,7 @@ export interface TuningShape {
   readonly optionCount: number;
   /** Typed names from this many letters (once normalized) forgive one typo. */
   readonly typoMinLength: number;
-  /** In a Weak spots Session, how much a Concept just answered wrong outranks one never answered wrong, in Mastery points. */
+  /** In a Weak spots Session, how much a Concept just answered wrong outranks one never answered wrong, counted in Mastery. */
   readonly weakSpotsRecencyWeight: number;
   /** In a Weak spots Session, how long a wrong answer keeps weighing, fading out over that time. */
   readonly weakSpotsRecencyWindow: Duration.Duration;

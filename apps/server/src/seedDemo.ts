@@ -1,8 +1,8 @@
 import { NodeRuntime } from "@effect/platform-node";
-import { Array as Arr, Clock, DateTime, Duration, Effect } from "effect";
+import { Array as Arr, Clock, Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { Course } from "./Course.ts";
-import { today } from "./DailyGoal.ts";
+import { dayBefore, today } from "./DailyGoal.ts";
 import { PgLive } from "./database.ts";
 import { migrate } from "./migrations.ts";
 import { timeZoneOf } from "./timeZone.ts";
@@ -32,6 +32,18 @@ const seed = Effect.gen(function* () {
   const course = yield* Course;
   const { dailyGoal, masteryThreshold } = yield* Tuning;
   const now = yield* Clock.currentTimeMillis;
+  /** A Concept last answered `answeredAgo`, and last answered wrong `wrongAgo` if given. */
+  const answered = (
+    conceptId: string,
+    mastery: number,
+    answeredAgo: Duration.Input,
+    wrongAgo?: Duration.Input,
+  ) => ({
+    conceptId,
+    mastery,
+    lastAnsweredAt: ago(now, answeredAgo),
+    lastWrongAt: wrongAgo === undefined ? null : ago(now, wrongAgo),
+  });
   const todayDate = yield* today(timeZoneOf(timeZoneName));
 
   // The Course's Concepts grouped by country, in Course order: whatever
@@ -46,14 +58,13 @@ const seed = Effect.gen(function* () {
 
   // Mastered: every Fact of the first countries, answered over the past days,
   // so Reviews come back oldest first.
-  const mastered = byCountry.slice(0, masteredCountries).flatMap((conceptIds, i) =>
-    conceptIds.map((conceptId) => ({
-      conceptId,
-      mastery: masteryThreshold,
-      lastAnsweredAt: ago(now, Duration.days(streakDays - i * 2)),
-      lastWrongAt: null as Date | null,
-    })),
-  );
+  const mastered = byCountry
+    .slice(0, masteredCountries)
+    .flatMap((conceptIds, i) =>
+      conceptIds.map((conceptId) =>
+        answered(conceptId, masteryThreshold, Duration.days(streakDays - i * 2)),
+      ),
+    );
 
   // In progress: the first two Facts (flag and capital) of the next four
   // countries. Fresh mistakes at mid Mastery lead a Weak spots Session; low
@@ -63,35 +74,21 @@ const seed = Effect.gen(function* () {
     first: ids[0]!,
     second: ids[1]!,
   }));
-  const wrongAt = (duration: Duration.Input, mastery: number, conceptId: string) => ({
-    conceptId,
-    mastery,
-    lastAnsweredAt: ago(now, duration),
-    lastWrongAt: ago(now, duration),
-  });
-  const neverWrong = (duration: Duration.Input, mastery: number, conceptId: string) => ({
-    conceptId,
-    mastery,
-    lastAnsweredAt: ago(now, duration),
-    lastWrongAt: null as Date | null,
-  });
   const inProgress = Arr.make(
-    wrongAt(Duration.minutes(30), 2, a!.first),
-    wrongAt(Duration.hours(1), 3, b!.first),
-    wrongAt(Duration.hours(3), 3, c!.second),
-    neverWrong(Duration.days(1), 1, a!.second),
-    neverWrong(Duration.days(1), 1, b!.second),
-    { ...wrongAt(Duration.days(9), 4, c!.first), lastAnsweredAt: ago(now, Duration.days(2)) },
-    neverWrong(Duration.days(1), 4, d!.first),
-    { ...wrongAt(Duration.days(10), 3, d!.second), lastAnsweredAt: ago(now, Duration.days(3)) },
+    answered(a!.first, 2, Duration.minutes(30), Duration.minutes(30)),
+    answered(b!.first, 3, Duration.hours(1), Duration.hours(1)),
+    answered(c!.second, 3, Duration.hours(3), Duration.hours(3)),
+    answered(a!.second, 1, Duration.days(1)),
+    answered(b!.second, 1, Duration.days(1)),
+    answered(c!.first, 4, Duration.days(2), Duration.days(9)),
+    answered(d!.first, 4, Duration.days(1)),
+    answered(d!.second, 3, Duration.days(3), Duration.days(10)),
   );
 
   // The Daily goal met on each of the past local days, today left to play.
   const finished = Arr.makeBy(streakDays, (i) => ({
     learner_id: learnerId,
-    local_date: DateTime.formatIsoDateUtc(
-      DateTime.subtract(DateTime.makeUnsafe(todayDate), { days: streakDays - i }),
-    ),
+    local_date: dayBefore(todayDate, streakDays - i),
     count: dailyGoal + (i % 3 === 0 ? 1 : 0),
   }));
 

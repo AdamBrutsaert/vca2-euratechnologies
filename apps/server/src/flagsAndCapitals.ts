@@ -1,5 +1,5 @@
 import type { Introduction } from "@vca2/contracts";
-import type { Country, FactKind, FlagsAndCapitals, Language } from "@vca2/course";
+import type { Capital, Country, FactKind, FlagsAndCapitals, Language } from "@vca2/course";
 import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
@@ -37,28 +37,24 @@ const capitalName = (country: Country) =>
 
 /** Every name the Learner may type for the country. */
 const countryNames = (country: Country) => [country.name, ...country.alternativeNames] as const;
-/** Every name the Learner may type for one of its capitals: any official capital counts. */
-const capitalNames = (country: Country) => {
-  const [first, ...others] = country.capitals;
+/** Every name the Learner may type for one of `named`: the first's name and alternatives lead. */
+const typedNames = (named: readonly [Capital | Language, ...Array<Capital | Language>]) => {
+  const [first, ...others] = named;
   return [
     first.name,
     ...first.alternativeNames,
-    ...others.flatMap((capital) => [capital.name, ...capital.alternativeNames]),
+    ...others.flatMap((other) => [other.name, ...other.alternativeNames]),
   ] as const;
 };
 
 const languageName = (language: Language) => ({ _tag: "Text", text: language.name }) as const;
 const languageNames = (country: Country) =>
   ({ _tag: "Languages", names: country.languages.map((language) => language.name) }) as const;
-/** Every name the Learner may type for one of its languages: any official language counts. */
-const typedLanguageNames = (country: Country) => {
-  const [first, ...others] = country.languages;
-  return [
-    first.name,
-    ...first.alternativeNames,
-    ...others.flatMap((language) => [language.name, ...language.alternativeNames]),
-  ] as const;
-};
+/** How the language Fact is worded: plural when the country has several. */
+const languagesWording = (country: Country) =>
+  country.languages.length > 1
+    ? { name: "langues officielles", heading: "Nouvelles langues officielles" }
+    : { name: "langue officielle", heading: "Nouvelle langue officielle" };
 
 const adapters: Record<FactKind, FactKindAdapter> = {
   flag: {
@@ -135,7 +131,8 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         instruction: "Quelle est la capitale de ce pays\u202f?",
         prompt: countryName(country),
         answer: capitalName(country),
-        accepted: capitalNames(country),
+        // Any official capital counts.
+        accepted: typedNames(country.capitals),
       },
       {
         game: "TypeAnswer",
@@ -179,12 +176,9 @@ const adapters: Record<FactKind, FactKindAdapter> = {
     ],
   },
   language: {
-    name: (country) => (country.languages.length > 1 ? "langues officielles" : "langue officielle"),
+    name: (country) => languagesWording(country).name,
     introduction: (country) => ({
-      heading:
-        country.languages.length > 1
-          ? "Nouvelles langues officielles"
-          : "Nouvelle langue officielle",
+      heading: languagesWording(country).heading,
       fact: languageNames(country),
       subject: countryName(country),
     }),
@@ -224,7 +218,8 @@ const adapters: Record<FactKind, FactKindAdapter> = {
           instruction: "Cite une langue officielle de ce pays",
           prompt: countryName(country),
           answer: languageNames(country),
-          accepted: typedLanguageNames(country),
+          // Any official language counts.
+          accepted: typedNames(country.languages),
         },
       ];
     },

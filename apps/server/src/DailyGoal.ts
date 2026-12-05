@@ -9,8 +9,9 @@ export const today = (timeZone: DateTime.TimeZone): Effect.Effect<string> =>
     DateTime.formatIsoDate(DateTime.makeZonedUnsafe(millis, { timeZone })),
   );
 
-const dayBefore = (date: string): string =>
-  DateTime.formatIsoDateUtc(DateTime.subtract(DateTime.makeUnsafe(date), { days: 1 }));
+/** The local date `days` days before the local date `date`. */
+export const dayBefore = (date: string, days = 1): string =>
+  DateTime.formatIsoDateUtc(DateTime.subtract(DateTime.makeUnsafe(date), { days }));
 
 /**
  * Consecutive local dates, up to `date`, on which at least `goal` Sessions
