@@ -27,6 +27,11 @@ export const AppModel = Schema.Struct({
   courseProgress: CourseProgressState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
+  /**
+   * The Session that just ended made the Streak go up (it met the Daily goal),
+   * so the Streak flame celebrates on the summary and back on Home.
+   */
+  streakWentUp: Schema.Boolean,
 });
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -81,6 +86,7 @@ export const AppNoDeps = Html.component({
       sessionKind: "Regular" as const,
       courseProgress: loading,
       summary: null,
+      streakWentUp: false,
     }).run(LoadCourseProgress.make({ learnerId: $.props.learnerId })),
   update: {
     SucceededLoadCourseProgress: ($, { progress }) =>
@@ -96,18 +102,21 @@ export const AppNoDeps = Html.component({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "Regular" as const,
+        streakWentUp: () => false,
       }),
     ClickedWeakSpots: ($) =>
       $.evolve({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "WeakSpots" as const,
+        streakWentUp: () => false,
       }),
     // The summary carries the Course progress as the Session left it.
     FinishedSession: ($, { summary }) =>
       $.evolve({
         screen: () => "summary" as const,
         summary: () => summary,
+        streakWentUp: () => summary.dailyGoalJustMet,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
       }).run(focusTitle),
@@ -149,7 +158,9 @@ export const AppNoDeps = Html.component({
                 ),
             ),
             model.courseProgress._tag === "Loaded" &&
-              DailyGoalView(h, model.courseProgress.progress.dailyGoal),
+              DailyGoalView(h, model.courseProgress.progress.dailyGoal, {
+                streakWentUp: model.streakWentUp,
+              }),
             model.courseProgress._tag === "Loaded" &&
               CourseProgressView(h, model.courseProgress.progress),
           ),

@@ -88,6 +88,8 @@
 
   --shell-width: 32rem;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  /* Goes a little past the end and settles: for celebrations only. */
+  --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ==========================================================================
@@ -301,6 +303,43 @@ button:disabled {
   border-radius: inherit;
   background: var(--color-accent-solid);
   transition: width 300ms var(--ease-out);
+}
+
+/* A light that sweeps the bar once each time it moves forward. */
+.progress-glint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklch, var(--color-on-accent) 55%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .progress-indicator {
+    transition: width 450ms var(--ease-overshoot);
+  }
+
+  .progress-glint {
+    animation: progress-glint 700ms var(--ease-out) 150ms;
+  }
+}
+
+@keyframes progress-glint {
+  from {
+    opacity: 1;
+    background-position: -100% 0;
+  }
+  to {
+    opacity: 1;
+    background-position: 200% 0;
+  }
 }
 
 .step {
@@ -545,6 +584,38 @@ button:disabled {
   color: var(--color-danger-text);
 }
 
+/* The verdict on the option: the right one pops, a wrong pick shakes. */
+@media (prefers-reduced-motion: no-preference) {
+  .option[data-state="correct"] {
+    animation: answer-right 350ms var(--ease-overshoot);
+  }
+
+  .option[data-state="wrong"] {
+    animation: answer-wrong 400ms var(--ease-out);
+  }
+}
+
+@keyframes answer-right {
+  40% {
+    scale: 1.04;
+  }
+}
+
+@keyframes answer-wrong {
+  20% {
+    translate: -6px 0;
+  }
+  40% {
+    translate: 5px 0;
+  }
+  60% {
+    translate: -3px 0;
+  }
+  80% {
+    translate: 2px 0;
+  }
+}
+
 /* Match pairs: two columns side by side, each item as tall as its row. */
 .pairs-board {
   display: grid;
@@ -684,6 +755,16 @@ button:disabled {
   flex: none;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .typed-answer-input[data-verdict="correct"] {
+    animation: answer-right 350ms var(--ease-overshoot);
+  }
+
+  .typed-answer-input[data-verdict="wrong"] {
+    animation: answer-wrong 400ms var(--ease-out);
+  }
+}
+
 .button[aria-disabled="true"] {
   cursor: default;
 }
@@ -751,6 +832,37 @@ button:disabled {
       translate: 0 4px;
     }
   }
+
+  /* The verdict icon lands with a bounce when right, a wobble when wrong. */
+  .feedback[data-verdict="correct"] .feedback-verdict .icon {
+    animation: verdict-right 400ms var(--ease-overshoot) both;
+  }
+
+  .feedback[data-verdict="wrong"] .feedback-verdict .icon {
+    animation: verdict-wrong 400ms var(--ease-out) both;
+  }
+}
+
+@keyframes verdict-right {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+}
+
+@keyframes verdict-wrong {
+  0% {
+    scale: 0.6;
+    opacity: 0;
+  }
+  40% {
+    scale: 1;
+    opacity: 1;
+    rotate: -12deg;
+  }
+  70% {
+    rotate: 8deg;
+  }
 }
 
 .session-notice p {
@@ -806,6 +918,46 @@ button:disabled {
 .summary-body {
   display: grid;
   gap: var(--space-8);
+}
+
+/* The summary arrives one part after the other, top to bottom. */
+.summary-body > * {
+  animation: summary-in 300ms var(--ease-out) both;
+}
+
+@keyframes summary-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary-body > * {
+    animation-duration: 400ms;
+  }
+
+  .summary-body > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .summary-body > :nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .summary-body > :nth-child(4) {
+    animation-delay: 240ms;
+  }
+  .summary-body > :nth-child(5) {
+    animation-delay: 320ms;
+  }
+  .summary-body > :nth-child(n + 6) {
+    animation-delay: 400ms;
+  }
+
+  @keyframes summary-in {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
 }
 
 /* ==========================================================================
@@ -928,6 +1080,127 @@ button:disabled {
   fill: var(--color-streak);
 }
 
+/* Holds the flame and, when the Streak goes up, its burst. */
+.streak-flame {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  color: var(--color-streak);
+}
+
+.streak-flame[data-celebrate] .icon {
+  animation: flame-in 300ms var(--ease-out) 300ms both;
+}
+
+@keyframes flame-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The Streak went up: the flame grows past its size, flickers and bursts. */
+@media (prefers-reduced-motion: no-preference) {
+  .streak-flame[data-celebrate] .icon {
+    transform-origin: 50% 85%;
+    animation: flame-grow 900ms var(--ease-out) 300ms both;
+  }
+
+  .streak-flame[data-celebrate] + .streak-count {
+    animation: streak-count-pop 400ms var(--ease-overshoot) 700ms both;
+  }
+
+  /* The burst: a ring that widens and fades (before), and sparks flying out
+     (after), drawn as shadows of one dot so scaling it spreads them. */
+  .streak-flame[data-celebrate]::before,
+  .streak-flame[data-celebrate]::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    border-radius: var(--radius-full);
+    opacity: 0;
+  }
+
+  .streak-flame[data-celebrate]::before {
+    inset: 0;
+    box-shadow: 0 0 0 2px currentColor;
+    animation: flame-ring 700ms var(--ease-out) 650ms;
+  }
+
+  .streak-flame[data-celebrate]::after {
+    top: 50%;
+    left: 50%;
+    width: 0.3rem;
+    height: 0.3rem;
+    margin: -0.15rem;
+    box-shadow:
+      0 -1.6rem 0 currentColor,
+      1.15rem -1.15rem 0 currentColor,
+      1.6rem 0 0 currentColor,
+      1.15rem 1.15rem 0 currentColor,
+      0 1.6rem 0 currentColor,
+      -1.15rem 1.15rem 0 currentColor,
+      -1.6rem 0 0 currentColor,
+      -1.15rem -1.15rem 0 currentColor;
+    animation: flame-sparks 700ms var(--ease-out) 650ms;
+  }
+}
+
+@keyframes flame-grow {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  45% {
+    opacity: 1;
+    scale: 1.4;
+    rotate: -8deg;
+  }
+  60% {
+    scale: 1.2;
+    rotate: 6deg;
+  }
+  75% {
+    scale: 0.92;
+    rotate: -3deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+@keyframes flame-ring {
+  from {
+    opacity: 0.8;
+    scale: 0.6;
+  }
+  to {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+
+@keyframes flame-sparks {
+  from {
+    opacity: 1;
+    scale: 0.3;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.2;
+  }
+}
+
+@keyframes streak-count-pop {
+  40% {
+    scale: 1.35;
+    color: var(--color-streak);
+  }
+}
+
 .streak-count {
   font: var(--text-heading);
   font-variant-numeric: tabular-nums;
@@ -959,8 +1232,11 @@ button:disabled {
   animation: daily-goal-met-in 300ms var(--ease-out) both;
 }
 
-.daily-goal-met > .icon {
+.daily-goal-met > .streak-flame {
   flex: none;
+}
+
+.daily-goal-met .streak-flame .icon {
   width: 2.5rem;
   height: 2.5rem;
   color: var(--color-streak);
@@ -1062,7 +1338,8 @@ button:disabled {
 
 @media (prefers-reduced-motion: no-preference) {
   .concept-list[data-mastered] .concept {
-    animation-delay: calc(var(--index, 0) * 100ms + 150ms);
+    /* After their section has slid in with the rest of the summary. */
+    animation-delay: calc(var(--index, 0) * 100ms + 400ms);
   }
 
   @keyframes mastered-in {

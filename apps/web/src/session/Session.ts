@@ -384,14 +384,19 @@ const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => 
       valueText: `${progress.answered} sur ${total}`,
     },
     view: (bar) =>
-      bar
-        .root(h.div.class("progress"))
-        .children(
-          bar.label(h.span.class("visually-hidden")).children("Progression de la session"),
-          bar
-            .track(h.div.class("progress-track"))
-            .children(bar.indicator(h.div.class("progress-indicator"))),
+      bar.root(h.div.class("progress")).children(
+        bar.label(h.span.class("visually-hidden")).children("Progression de la session"),
+        bar.track(h.div.class("progress-track")).children(
+          bar.indicator(h.div.class("progress-indicator")).children(
+            // Keyed by the answers given, so it mounts and glints once per step forward.
+            progress.answered > 0 &&
+              h.span
+                .key(`glint-${progress.answered}`)
+                .class("progress-glint")
+                .attr("aria-hidden", "true"),
+          ),
         ),
+      ),
   });
 };
 
