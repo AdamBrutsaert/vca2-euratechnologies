@@ -37,6 +37,7 @@ export const europe: ReadonlyArray<LessonDraft> = [
   {
     id: "southern-europe",
     title: "Europe du Sud",
+    prerequisites: ["western-europe"],
     countries: [
       country("IT", "Italie", [capital("Rome", "Roma")]),
       country("ES", "Espagne", [capital("Madrid")]),
@@ -56,6 +57,7 @@ export const europe: ReadonlyArray<LessonDraft> = [
   {
     id: "northern-europe",
     title: "Europe du Nord",
+    prerequisites: ["western-europe"],
     countries: [
       country("GB", "Royaume-Uni", [capital("Londres", "London")], ["Grande-Bretagne", "UK"]),
       country("IE", "Irlande", [capital("Dublin")]),
@@ -72,6 +74,7 @@ export const europe: ReadonlyArray<LessonDraft> = [
   {
     id: "eastern-europe",
     title: "Europe de l’Est",
+    prerequisites: ["northern-europe"],
     countries: [
       country("PL", "Pologne", [capital("Varsovie", "Warszawa")]),
       country("CZ", "Tchéquie", [capital("Prague", "Praha")], ["République tchèque"]),
@@ -88,6 +91,7 @@ export const europe: ReadonlyArray<LessonDraft> = [
   {
     id: "balkans",
     title: "Balkans",
+    prerequisites: ["southern-europe"],
     countries: [
       country("HR", "Croatie", [capital("Zagreb")]),
       country("SI", "Slovénie", [capital("Ljubljana")]),

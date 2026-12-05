@@ -3,22 +3,47 @@ import type { CompletedStore } from "./CompletedStore.ts";
 import type { Course } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 
+/** The IDs of the Lessons whose Concepts are all Mastered in `rows`, in Course order. */
+const fullyMastered = (
+  course: Course,
+  rows: ReadonlyArray<MasteryRow>,
+  masteryThreshold: number,
+): ReadonlyArray<string> => {
+  const mastered = new Set(
+    rows.filter((row) => row.mastery >= masteryThreshold).map((row) => row.conceptId),
+  );
+  return course.lessons
+    .filter(({ conceptIds }) => conceptIds.length > 0 && conceptIds.every((id) => mastered.has(id)))
+    .map(({ id }) => id);
+};
+
 /**
- * The Lessons of a Course a Learner can't play yet, by Lesson ID: those with
- * a Prerequisite they haven't Completed. Session start, Session building and
- * Course progress all ask this.
+ * Where a Learner stands on a Course's path, from `rows`, their Mastery now:
+ * the Lessons they have Completed, and those they can't play yet, with a
+ * Prerequisite not Completed. Session start, Session building and Course
+ * progress all ask this.
+ *
+ * A Lesson whose Concepts are all Mastered but that has no Completed record
+ * (played before Lessons had Prerequisites) is recorded first. That is the
+ * backfill: it writes once per Learner and Lesson, on their first read.
  */
-export const lockedLessons = Effect.fn("lockedLessons")(function* (
+export const lessonPath = Effect.fn("lessonPath")(function* (
   store: CompletedStore["Service"],
   course: Course,
   learnerId: string,
+  rows: ReadonlyArray<MasteryRow>,
+  masteryThreshold: number,
 ) {
-  const completed = yield* store.completed(learnerId, course.id);
-  return new Set(
+  const recorded = yield* store.completed(learnerId, course.id);
+  const missing = fullyMastered(course, rows, masteryThreshold).filter((id) => !recorded.has(id));
+  if (missing.length > 0) yield* store.complete(learnerId, course.id, missing);
+  const completed: ReadonlySet<string> = new Set([...recorded, ...missing]);
+  const locked: ReadonlySet<string> = new Set(
     course.lessons
       .filter((lesson) => lesson.prerequisites.some((id) => !completed.has(id)))
       .map(({ id }) => id),
-  ) as ReadonlySet<string>;
+  );
+  return { completed, locked };
 });
 
 /**
@@ -33,11 +58,5 @@ export const recordCompleted = Effect.fn("recordCompleted")(function* (
   rows: ReadonlyArray<MasteryRow>,
   masteryThreshold: number,
 ) {
-  const mastered = new Set(
-    rows.filter((row) => row.mastery >= masteryThreshold).map((row) => row.conceptId),
-  );
-  const all = course.lessons
-    .filter(({ conceptIds }) => conceptIds.length > 0 && conceptIds.every((id) => mastered.has(id)))
-    .map(({ id }) => id);
-  return yield* store.complete(learnerId, course.id, all);
+  return yield* store.complete(learnerId, course.id, fullyMastered(course, rows, masteryThreshold));
 });

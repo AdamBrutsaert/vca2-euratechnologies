@@ -48,6 +48,7 @@ export const middleEast: ReadonlyArray<LessonDraft> = [
   {
     id: "near-east",
     title: "Proche-Orient",
+    prerequisites: ["arabian-peninsula"],
     countries: [
       country("TR", "Turquie", "Ankara", ["Türkiye"]),
       country("IL", "Israël", [capital("Jérusalem")]),
@@ -68,6 +69,7 @@ export const middleEast: ReadonlyArray<LessonDraft> = [
   {
     id: "caucasus",
     title: "Caucase",
+    prerequisites: ["near-east"],
     countries: [
       country("GE", "Géorgie", [capital("Tbilissi", "Tbilisi")]),
       country("AM", "Arménie", [capital("Erevan", "Yerevan")]),
@@ -123,6 +125,7 @@ export const africa: ReadonlyArray<LessonDraft> = [
   {
     id: "west-africa",
     title: "Afrique de l’Ouest",
+    prerequisites: ["north-africa"],
     countries: [
       country("SN", "Sénégal", "Dakar"),
       // Yamoussoukro is the official capital; Abidjan holds most of the government.
@@ -152,6 +155,7 @@ export const africa: ReadonlyArray<LessonDraft> = [
   {
     id: "southern-africa",
     title: "Afrique australe",
+    prerequisites: ["east-africa"],
     countries: [
       // Executive, legislative and judicial capitals.
       country("ZA", "Afrique du Sud", [
@@ -174,6 +178,7 @@ export const africa: ReadonlyArray<LessonDraft> = [
   {
     id: "east-africa",
     title: "Afrique de l’Est",
+    prerequisites: ["north-africa"],
     countries: [
       country("KE", "Kenya", "Nairobi"),
       country("ET", "Éthiopie", [capital("Addis-Abeba", "Addis Ababa")]),
@@ -191,6 +196,7 @@ export const africa: ReadonlyArray<LessonDraft> = [
   {
     id: "central-africa",
     title: "Afrique centrale",
+    prerequisites: ["west-africa"],
     countries: [
       country("CM", "Cameroun", "Yaoundé"),
       country("CD", "République démocratique du Congo", "Kinshasa", [
@@ -215,6 +221,7 @@ export const africa: ReadonlyArray<LessonDraft> = [
   {
     id: "indian-ocean",
     title: "Océan Indien",
+    prerequisites: ["southern-africa"],
     countries: [
       country("MG", "Madagascar", [capital("Antananarivo", "Tananarive")]),
       country("MU", "Maurice", [capital("Port-Louis")], ["Île Maurice"]),

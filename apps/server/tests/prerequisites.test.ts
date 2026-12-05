@@ -243,6 +243,25 @@ test("signing in records as Completed a Lesson that only the merged Mastery full
   ]);
 });
 
+test("a Learner who fully Mastered a Lesson before Prerequisites existed finds it Completed, and keeps their progress on a now Locked Lesson", async () => {
+  const progress = await runScenario(progressOf, {
+    // Played before Lessons had Prerequisites: no Completed record yet.
+    mastery: {
+      learner: [
+        ...conceptsOf("west").map((conceptId) => ({ conceptId, mastery: 5 })),
+        { conceptId: "US/flag", mastery: 2 },
+      ],
+    },
+  });
+
+  expect(pathOf(progress)).toEqual([
+    { lessonId: "west", prerequisites: [], locked: false, completed: true },
+    { lessonId: "south", prerequisites: ["west"], locked: false, completed: false },
+    { lessonId: "americas", prerequisites: ["west", "south"], locked: true, completed: false },
+  ]);
+  expect(progress.lessons[2]).toMatchObject({ inProgress: 1 });
+});
+
 /** The fixture Course, with West's Prerequisites replaced. */
 const withWestNeeding = (prerequisites: ReadonlyArray<string>) => ({
   ...fixtureCatalogueCourse,
@@ -261,9 +280,9 @@ test("Courses whose Prerequisites form a cycle or name an unknown Lesson are ref
   await expect(load(["atlantis"])).rejects.toThrow(/unknown Lesson atlantis/);
 });
 
-test("in the real Courses, every Lesson is open", async () => {
+test("the real Courses load with their paths, and a new Learner finds only the starting Lessons open", async () => {
   const real = [flagsAndCapitalsInCatalogue, elementsInCatalogue, historyInCatalogue];
-  const locked = await runScenario(
+  const [flags, elements, history] = await runScenario(
     (client) =>
       Effect.forEach(real, ({ id }) =>
         client.progress.course({ params: { learnerId: "learner", courseId: id }, query: {} }),
@@ -271,5 +290,51 @@ test("in the real Courses, every Lesson is open", async () => {
     { courses: real },
   );
 
-  expect(locked.flatMap(({ lessons }) => lessons.filter((lesson) => lesson.locked))).toEqual([]);
+  const openIn = (progress: typeof flags) =>
+    progress.lessons.filter(({ locked }) => !locked).map(({ lessonId }) => lessonId);
+  expect(openIn(flags)).toEqual([
+    "western-europe",
+    "north-america",
+    "east-asia",
+    "arabian-peninsula",
+    "north-africa",
+  ]);
+  expect(openIn(elements)).toEqual(["periods-1-2"]);
+  expect(openIn(history)).toEqual(["antiquity"]);
+
+  expect(
+    Object.fromEntries(
+      flags.lessons.map(({ lessonId, prerequisites }) => [lessonId, prerequisites]),
+    ),
+  ).toEqual({
+    "western-europe": [],
+    "southern-europe": ["western-europe"],
+    balkans: ["southern-europe"],
+    "northern-europe": ["western-europe"],
+    "eastern-europe": ["northern-europe"],
+    "north-america": [],
+    "central-america": ["north-america"],
+    caribbean: ["central-america"],
+    "south-america": ["north-america"],
+    "east-asia": [],
+    "southeast-asia": ["east-asia"],
+    "south-asia": ["southeast-asia"],
+    "central-asia": ["south-asia"],
+    oceania: ["southeast-asia"],
+    "arabian-peninsula": [],
+    "near-east": ["arabian-peninsula"],
+    caucasus: ["near-east"],
+    "north-africa": [],
+    "west-africa": ["north-africa"],
+    "central-africa": ["west-africa"],
+    "east-africa": ["north-africa"],
+    "southern-africa": ["east-africa"],
+    "indian-ocean": ["southern-africa"],
+  });
+  // Éléments chimiques and Histoire are chains, in Course order.
+  for (const { lessons } of [elements, history]) {
+    expect(lessons.slice(1).map(({ prerequisites }) => prerequisites)).toEqual(
+      lessons.slice(0, -1).map(({ lessonId }) => [lessonId]),
+    );
+  }
 });
