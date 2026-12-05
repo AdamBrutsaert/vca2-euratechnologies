@@ -40,62 +40,66 @@ const ViewSwitch = <M>(h: Html.H<M>, view: LessonsView, onPickView: (view: Lesso
     );
 
 /**
- * Where the Learner stands in the Course: one meter for the whole Course,
- * then every Lesson in Course order, each a compact row with its counts, shown
- * Completed, open or Locked. On the Course page (`home`), an open or
- * Completed Lesson has a button that starts a Session in it, a Locked one names
- * the Prerequisites it is waiting for instead, and the Lessons can be shown as
- * their graph instead of the list. The first open Lesson not yet Completed is
+ * How far the Learner is in the whole Course: one meter of the Mastered
+ * Concepts, with how many are in progress and still to discover.
+ */
+export const CourseMeterView = <M>(h: Html.H<M>, progress: CourseProgress) =>
+  h.section
+    .class("course-progress")
+    .attr("aria-labelledby", "course-progress-heading")
+    .children(
+      h.h2
+        .class("section-heading")
+        .attr("id", "course-progress-heading")
+        .children("Ta progression"),
+      Meter(h, {
+        key: "course",
+        props: {
+          value: progress.mastered,
+          max: totalOf(progress),
+          valueText: describe(progress),
+        },
+        view: (meter) =>
+          meter
+            .root(h.div.class("meter meter-course"))
+            .children(
+              h.div
+                .class("meter-row")
+                .children(
+                  meter.label(h.span.class("meter-label")).children("Maîtrisés"),
+                  meter
+                    .value(h.span.class("meter-value"))
+                    .children(`${progress.mastered} / ${totalOf(progress)}`),
+                ),
+              meter
+                .track(h.div.class("meter-track"))
+                .children(meter.indicator(h.div.class("meter-indicator"))),
+            ),
+      }),
+      h.p
+        .class("course-progress-legend")
+        .children(`${progress.inProgress} en cours · ${progress.unseen} à découvrir`),
+    );
+
+/**
+ * The Course page: one meter for the whole Course, then every Lesson in Course
+ * order, each a compact row with its counts, shown Completed, open or Locked.
+ * An open or Completed Lesson has a button that starts a Session in it, a
+ * Locked one names the Prerequisites it is waiting for instead, and the
+ * Lessons can be shown as their graph instead of the list. The first open Lesson not yet Completed is
  * marked as the one to play next. Each meter measures the Mastered Concepts.
  */
 export const CourseProgressView = <M, G extends View.Content<M> = never>(
   h: Html.H<M>,
   progress: CourseProgress,
-  home?: LessonsOnHome<M, G>,
+  home: LessonsOnHome<M, G>,
 ) => {
-  const onPlay = home?.onPlay;
-  const view = home?.view ?? "list";
+  const { onPlay, view, locked } = home;
   const suggestedId = suggestedLessonId(progress.lessons);
   // The Lessons Tip points at the Lesson to play next, else at the first one.
   const lessonsTipId = suggestedId ?? progress.lessons[0]?.lessonId;
-  const locked = home?.locked;
   return h.div.class("course-progress-sections").children(
-    h.section
-      .class("course-progress")
-      .attr("aria-labelledby", "course-progress-heading")
-      .children(
-        h.h2
-          .class("section-heading")
-          .attr("id", "course-progress-heading")
-          .children("Ta progression"),
-        Meter(h, {
-          key: "course",
-          props: {
-            value: progress.mastered,
-            max: totalOf(progress),
-            valueText: describe(progress),
-          },
-          view: (meter) =>
-            meter
-              .root(h.div.class("meter meter-course"))
-              .children(
-                h.div
-                  .class("meter-row")
-                  .children(
-                    meter.label(h.span.class("meter-label")).children("Maîtrisés"),
-                    meter
-                      .value(h.span.class("meter-value"))
-                      .children(`${progress.mastered} / ${totalOf(progress)}`),
-                  ),
-                meter
-                  .track(h.div.class("meter-track"))
-                  .children(meter.indicator(h.div.class("meter-indicator"))),
-              ),
-        }),
-        h.p
-          .class("course-progress-legend")
-          .children(`${progress.inProgress} en cours · ${progress.unseen} à découvrir`),
-      ),
+    CourseMeterView(h, progress),
     h.section
       .class("lessons")
       .attr("aria-labelledby", "lessons-heading")
@@ -107,7 +111,7 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
               .class("lessons-heading-row")
               .children(
                 h.h2.class("section-heading").attr("id", "lessons-heading").children("Leçons"),
-                home !== undefined && ViewSwitch(h, home.view, home.onPickView),
+                ViewSwitch(h, view, home.onPickView),
               ),
             h.p
               .class("lessons-hint")
@@ -117,22 +121,20 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                   : "Termine une leçon pour ouvrir celles qui la suivent.",
               ),
           ),
-        home !== undefined && view === "graph"
+        view === "graph"
           ? home.graph()
           : h.ul.class("lesson-list").children(
               ...progress.lessons.map((lesson) => {
                 const suggested = lesson.lessonId === suggestedId;
-                const touchable = locked !== undefined && stateOf(lesson) === "locked";
+                const touchable = stateOf(lesson) === "locked";
                 const card = h.li
                   .key(lesson.lessonId)
                   .class("lesson-card")
                   .attr("data-state", stateOf(lesson))
                   .attr("data-suggested", suggested ? "" : undefined)
                   .attrs({
-                    ...(home !== undefined && lesson.lessonId === lessonsTipId
-                      ? tipAnchor("lessons")
-                      : {}),
-                    ...(lesson.lessonId === locked?.touchedId ? tipAnchor("locked") : {}),
+                    ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
+                    ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),
                   })
                   .children(
                     LessonMeter(h, lesson, (label) =>
