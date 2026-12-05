@@ -20,7 +20,8 @@ const country = (
 });
 
 /**
- * The Middle East's Lessons, in Course order. Turkey and Cyprus are in Europe.
+ * The Middle East's Lessons, in Course order: UN M49 Western Asia, so Turkey,
+ * Cyprus and the Caucasus too.
  * Jerusalem's status is disputed: Israel's capital is given as Jérusalem and
  * Palestine's as Jérusalem-Est, with Ramallah, its seat of government.
  */
@@ -47,6 +48,7 @@ export const middleEast: ReadonlyArray<Lesson> = [
     id: "near-east",
     title: "Proche-Orient",
     countries: [
+      country("TR", "Turquie", "Ankara", ["Türkiye"]),
       country("IL", "Israël", [capital("Jérusalem")]),
       country(
         "PS",
@@ -59,6 +61,16 @@ export const middleEast: ReadonlyArray<Lesson> = [
       country("SY", "Syrie", [capital("Damas", "Damascus")]),
       country("IQ", "Irak", [capital("Bagdad", "Baghdad")], ["Iraq"]),
       country("IR", "Iran", [capital("Téhéran", "Tehran")]),
+      country("CY", "Chypre", [capital("Nicosie", "Nicosia")]),
+    ],
+  },
+  {
+    id: "caucasus",
+    title: "Caucase",
+    countries: [
+      country("GE", "Géorgie", [capital("Tbilissi", "Tbilisi")]),
+      country("AM", "Arménie", [capital("Erevan", "Yerevan")]),
+      country("AZ", "Azerbaïdjan", [capital("Bakou", "Baku")]),
     ],
   },
 ];

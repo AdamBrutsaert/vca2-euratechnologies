@@ -38,7 +38,7 @@ describe("Africa and the Middle East", () => {
 
   it("has every country in scope, Palestine included", () => {
     // The 54 African UN members and the Middle East from Iran to Egypt's east,
-    // plus Palestine. Turkey and Cyprus are left to Europe.
+    // with Turkey, Cyprus and the Caucasus (UN M49 Western Asia), plus Palestine.
     const inScope = [
       "SA",
       "AE",
@@ -54,6 +54,11 @@ describe("Africa and the Middle East", () => {
       "JO",
       "LB",
       "SY",
+      "TR",
+      "CY",
+      "GE",
+      "AM",
+      "AZ",
       "MA",
       "DZ",
       "TN",
@@ -109,7 +114,7 @@ describe("Africa and the Middle East", () => {
       "SC",
       "KM",
     ];
-    expect(inScope).toHaveLength(68);
+    expect(inScope).toHaveLength(73);
     expect(inScope.filter((code) => !byCode.has(code))).toEqual([]);
   });
 
