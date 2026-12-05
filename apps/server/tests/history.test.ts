@@ -1,0 +1,210 @@
+import type { Answer, Exercise, Face } from "@vca2/contracts";
+import { dateLabel, type History } from "@vca2/course/history";
+import { Effect } from "effect";
+import { expect, test } from "vite-plus/test";
+import { historyCourse, historyInCatalogue } from "../src/history.ts";
+import { type Client, runScenario } from "./harness.ts";
+
+/** A small History Course: an event dated by a century, one before Christ, and four after. */
+const fixtureHistory: History = {
+  lessons: [
+    {
+      id: "ancient",
+      title: "Antiquité",
+      events: [
+        { id: "pyramid", name: "Construction de la pyramide de Khéops", date: { century: -26 } },
+        { id: "alesia", name: "Bataille d’Alésia", date: { year: -52 } },
+        { id: "vesuvius", name: "Éruption du Vésuve", date: { year: 79 } },
+      ],
+    },
+    {
+      id: "modern",
+      title: "Époque contemporaine",
+      events: [
+        { id: "bastille", name: "Prise de la Bastille", date: { year: 1789 } },
+        { id: "waterloo", name: "Bataille de Waterloo", date: { year: 1815 } },
+        { id: "moon", name: "Premiers pas sur la Lune", date: { year: 1969 } },
+      ],
+    },
+  ],
+};
+
+const courseId = "history-fixture";
+const catalogue = [{ id: courseId, title: "Histoire", ...historyCourse(fixtureHistory) }];
+const fixtureEvents = fixtureHistory.lessons.flatMap((lesson) => lesson.events);
+
+const textOf = (face: Face) => {
+  if (face._tag !== "Text") throw new Error(`Expected text, got ${face._tag}`);
+  return face.text;
+};
+
+/** The fixture event a Face names, by its name or its date. */
+const eventOf = (face: Face) => {
+  const text = textOf(face);
+  const event = fixtureEvents.find(
+    (candidate) => candidate.name === text || dateLabel(candidate.date) === text,
+  );
+  if (event === undefined) throw new Error(`No event shows as ${text}`);
+  return event;
+};
+
+/** Answers right, as a Learner who knows the fixture's dates would, whatever the Game. */
+const answerRight = (exercise: Exercise): Answer => {
+  const { game } = exercise;
+  switch (game._tag) {
+    case "MultipleChoice": {
+      const event = eventOf(game.prompt);
+      const option = game.options.find(({ face }) => eventOf(face) === event)!;
+      return { _tag: "MultipleChoice", optionId: option.id };
+    }
+    case "TypeAnswer":
+      return { _tag: "TypeAnswer", text: dateLabel(eventOf(game.prompt).date) };
+    case "MatchPairs":
+      return {
+        _tag: "MatchPairs",
+        attempts: game.left.map((item) => ({
+          first: item.id,
+          second: game.right.find(({ face }) => eventOf(face) === eventOf(item.face))!.id,
+        })),
+      };
+    case "PickOnMap":
+      throw new Error("History has no map");
+  }
+};
+
+/** Plays a Session in the fixture's "ancient" Lesson, answering with `pick` (right by default). */
+const play = (client: Client, pick: (exercise: Exercise) => Answer = answerRight) =>
+  Effect.gen(function* () {
+    const started = yield* client.sessions.start({
+      payload: { learnerId: "learner", courseId, lessonId: "ancient" },
+    });
+    const exercises: Array<Exercise> = [];
+    let exercise = started.exercise;
+    for (;;) {
+      exercises.push(exercise);
+      const answered = yield* client.sessions.answer({
+        params: { sessionId: started.sessionId },
+        payload: { exerciseId: exercise.id, answer: pick(exercise) },
+      });
+      if (answered.next._tag === "Finished") return { exercises, summary: answered.next.summary };
+      exercise = answered.next.exercise;
+    }
+  });
+
+const allEventsAt = (mastery: number) => ({
+  learner: fixtureEvents.map(({ id }) => ({ conceptId: `history/${id}`, mastery })),
+});
+
+test("History is listed, in Lessons by period, and its first Session introduces the oldest event with its date", async () => {
+  const { courses, introduction, lessons } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: "history", lessonId: "antiquity" },
+        });
+        const progress = yield* client.progress.course({
+          params: { learnerId: "learner", courseId: "history" },
+          query: {},
+        });
+        return {
+          courses: yield* client.courses.list(),
+          introduction: started.exercise.introductions[0],
+          lessons: progress.lessons.map(({ title }) => title),
+        };
+      }),
+    { courses: [historyInCatalogue] },
+  );
+
+  expect(courses).toEqual([{ courseId: "history", title: "Histoire" }]);
+  expect(lessons).toEqual([
+    "Antiquité",
+    "Moyen Âge",
+    "Temps modernes",
+    "Révolutions et XIXe siècle",
+    "De 1900 à 1945",
+    "Depuis 1945",
+  ]);
+  expect(introduction).toEqual({
+    conceptId: "history/great-pyramid-of-giza",
+    heading: "Nouvel événement",
+    fact: { _tag: "Text", text: "XXVIe siècle av. J.-C." },
+    subject: { _tag: "Text", text: "Construction de la pyramide de Khéops" },
+  });
+});
+
+test("a History Session asks events and dates in multiple choice, match pairs and type the answer, and counts toward the Daily goal", async () => {
+  const { exercises, summary } = await runScenario((client) => play(client), {
+    courses: catalogue,
+    mastery: allEventsAt(2),
+    tuning: { newConceptsPerSession: 0, matchPairsShare: 0.4 },
+  });
+
+  expect(new Set(exercises.map(({ game }) => game._tag))).toEqual(
+    new Set(["MultipleChoice", "MatchPairs", "TypeAnswer"]),
+  );
+  expect(summary.firstTry.accuracy).toBe(100);
+  expect(summary.courseProgress.dailyGoal.finishedToday).toBe(1);
+});
+
+/**
+ * Types each text into the first type the answer Exercise about `eventId`, in
+ * a Session of the "ancient" Lesson, and gives the verdicts.
+ */
+const typeDates = (eventId: string, texts: ReadonlyArray<string>) =>
+  Promise.all(
+    texts.map((text) =>
+      runScenario(
+        (client) =>
+          Effect.gen(function* () {
+            const started = yield* client.sessions.start({
+              payload: { learnerId: "learner", courseId, lessonId: "ancient" },
+            });
+            let exercise = started.exercise;
+            for (;;) {
+              const { game } = exercise;
+              const typing = game._tag === "TypeAnswer" && eventOf(game.prompt).id === eventId;
+              const answered = yield* client.sessions.answer({
+                params: { sessionId: started.sessionId },
+                payload: {
+                  exerciseId: exercise.id,
+                  answer: typing ? { _tag: "TypeAnswer", text } : answerRight(exercise),
+                },
+              });
+              if (typing) return { text, verdict: answered.feedback.verdict };
+              if (answered.next._tag === "Finished") throw new Error("Nothing to type in");
+              exercise = answered.next.exercise;
+            }
+          }),
+        {
+          courses: catalogue,
+          mastery: { learner: [{ conceptId: `history/${eventId}`, mastery: 3 }] },
+          tuning: { newConceptsPerSession: 0, sessionLength: 30, exercisesPerConcept: 20 },
+        },
+      ),
+    ),
+  );
+
+test("a typed year before Christ must say so, and a year one digit off is wrong", async () => {
+  expect(
+    await typeDates("alesia", ["52 av. J.-C.", "52 avant Jésus-Christ", "52", "53 av. J.-C."]),
+  ).toEqual([
+    { text: "52 av. J.-C.", verdict: "correct" },
+    { text: "52 avant Jésus-Christ", verdict: "correct" },
+    { text: "52", verdict: "wrong" },
+    { text: "53 av. J.-C.", verdict: "wrong" },
+  ]);
+});
+
+test("a typed century may use Arabic or Roman numerals, and a century one letter off is wrong", async () => {
+  expect(
+    await typeDates("pyramid", [
+      "XXVIe siècle av. J.-C.",
+      "26e siecle avant J.-C.",
+      "XXVe siècle av. J.-C.",
+    ]),
+  ).toEqual([
+    { text: "XXVIe siècle av. J.-C.", verdict: "correct" },
+    { text: "26e siecle avant J.-C.", verdict: "correct" },
+    { text: "XXVe siècle av. J.-C.", verdict: "wrong" },
+  ]);
+});

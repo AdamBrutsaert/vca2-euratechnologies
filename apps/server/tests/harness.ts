@@ -402,19 +402,26 @@ export interface Turn {
 /**
  * Starts a Session of `options.kind` (Regular by default) and answers every
  * Exercise until it finishes, picking with what `pick` returns (the right
- * answer by default), in the fixture Course. Sends `options.timeZone` when given.
+ * answer by default), in the fixture Course. A Regular Session is played in
+ * `options.lessonId`, the first Lesson ("west") by default. Sends
+ * `options.timeZone` when given.
  */
 export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
-  options: { readonly kind?: SessionKind; readonly timeZone?: string | undefined } = {},
+  options: {
+    readonly kind?: SessionKind;
+    readonly lessonId?: string;
+    readonly timeZone?: string | undefined;
+  } = {},
 ) =>
   Effect.gen(function* () {
-    const { kind = "Regular", timeZone } = options;
+    const { kind = "Regular", lessonId = "west", timeZone } = options;
     const zone = timeZone === undefined ? {} : { timeZone };
+    const lesson = kind === "Regular" ? { lessonId } : {};
     const started = yield* client.sessions.start({
-      payload: { learnerId, courseId: fixtureCourseId, kind, ...zone },
+      payload: { learnerId, courseId: fixtureCourseId, kind, ...lesson, ...zone },
     });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;

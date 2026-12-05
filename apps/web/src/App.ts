@@ -45,6 +45,8 @@ export const AppModel = Schema.Struct({
   sessions: Schema.Int,
   /** The kind of the Session started last. */
   sessionKind: SessionKind,
+  /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
+  lessonId: Schema.NullOr(Schema.String),
   courseProgress: CourseProgressState,
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
@@ -69,8 +71,9 @@ export const AppMessage = UiSchema.TaggedEnum({
   SucceededLoadCourseProgress: { progress: CourseProgress },
   FailedLoadCourseProgress: {},
   ClickedRetryLoadCourseProgress: {},
-  ClickedStart: {},
+  ClickedPlayLesson: { lessonId: Schema.String },
   ClickedWeakSpots: {},
+  ClickedPlayAgain: {},
   FinishedSession: { summary: SessionSummary },
   RequestedLeaveSession: {},
   ClickedBackHome: {},
@@ -168,6 +171,7 @@ export const AppNoDeps = Html.component({
       course: null,
       sessions: 0,
       sessionKind: "Regular" as const,
+      lessonId: null,
       courseProgress: loading,
       summary: null,
       streakWentUp: false,
@@ -202,11 +206,12 @@ export const AppNoDeps = Html.component({
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       );
     },
-    ClickedStart: ($) =>
+    ClickedPlayLesson: ($, { lessonId }) =>
       $.evolve({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "Regular" as const,
+        lessonId: () => lessonId,
         streakWentUp: () => false,
       }),
     ClickedWeakSpots: ($) =>
@@ -214,6 +219,14 @@ export const AppNoDeps = Html.component({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "WeakSpots" as const,
+        lessonId: () => null,
+        streakWentUp: () => false,
+      }),
+    // Another Session of the same kind, in the same Lesson.
+    ClickedPlayAgain: ($) =>
+      $.evolve({
+        screen: () => "session" as const,
+        sessions: (n) => n + 1,
         streakWentUp: () => false,
       }),
     // The summary carries the Course progress as the Session left it.
@@ -372,29 +385,33 @@ export const AppNoDeps = Html.component({
                 streakWentUp: model.streakWentUp,
               }),
             model.courseProgress._tag === "Loaded" &&
-              CourseProgressView(h, model.courseProgress.progress),
+              CourseProgressView(h, model.courseProgress.progress, (lessonId) =>
+                AppMessage.ClickedPlayLesson({ lessonId }),
+              ),
           ),
-          h.div.class("page-footer").children(
-            h.button
-              .class("button button-primary")
-              .attr("type", "button")
-              .on("click", AppMessage.ClickedStart())
-              .children("Commencer"),
-            // Offered only when there is something In progress to drill.
-            model.courseProgress._tag === "Loaded" &&
-              model.courseProgress.progress.inProgress > 0 &&
-              h.button
-                .class("button button-secondary")
-                .attr("type", "button")
-                .on("click", AppMessage.ClickedWeakSpots())
-                .children("Points faibles"),
-            model.courseProgress._tag === "FailedToLoad" &&
-              h.button
-                .class("button button-secondary")
-                .attr("type", "button")
-                .on("click", AppMessage.ClickedRetryLoadCourseProgress())
-                .children("Recharger ma progression"),
-          ),
+          // Each Lesson has its own play button; Weak spots spans the whole Course, so it sits here,
+          // offered only when there is something In progress to drill.
+          model.courseProgress._tag === "Loaded" &&
+            model.courseProgress.progress.inProgress > 0 &&
+            h.div
+              .class("page-footer")
+              .children(
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedWeakSpots())
+                  .children("Points faibles"),
+              ),
+          model.courseProgress._tag === "FailedToLoad" &&
+            h.div
+              .class("page-footer")
+              .children(
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedRetryLoadCourseProgress())
+                  .children("Recharger ma progression"),
+              ),
         ),
       model.screen === "session" &&
         model.course !== null &&
@@ -403,6 +420,7 @@ export const AppNoDeps = Html.component({
           props: {
             learnerId: h.props.learnerId,
             courseId: model.course.courseId,
+            lessonId: model.lessonId,
             kind: model.sessionKind,
             muted: model.muted,
           },
@@ -425,7 +443,7 @@ export const AppNoDeps = Html.component({
                 h.button
                   .class("button button-primary")
                   .attr("type", "button")
-                  .on("click", AppMessage.ClickedStart())
+                  .on("click", AppMessage.ClickedPlayAgain())
                   .children("Nouvelle session"),
                 h.button
                   .class("button button-secondary")

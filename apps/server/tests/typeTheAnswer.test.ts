@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { choose, type Direction, fixtureCourseId, read, runScenario } from "./harness.ts";
+import { choose, type Direction, fixtureCourseId, lessonOf, read, runScenario } from "./harness.ts";
 
 /**
  * Plays a Session about one Concept, far enough along for Recall Games, and
@@ -11,7 +11,11 @@ const typeIn = (conceptId: string, direction: Direction, text: string) =>
     (client) =>
       Effect.gen(function* () {
         const { sessionId, exercise: first } = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: fixtureCourseId },
+          payload: {
+            learnerId: "learner",
+            courseId: fixtureCourseId,
+            lessonId: lessonOf(conceptId.split("/")[0]!),
+          },
         });
         let exercise = first;
         for (;;) {

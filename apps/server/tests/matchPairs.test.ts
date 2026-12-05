@@ -26,7 +26,7 @@ const scenario = {
 const pairWithTwoMistakes = (client: Client) =>
   Effect.gen(function* () {
     const started = yield* client.sessions.start({
-      payload: { learnerId: "learner", courseId: fixtureCourseId },
+      payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
     });
     const exercise = started.exercise;
     const items = matchItems(exercise);

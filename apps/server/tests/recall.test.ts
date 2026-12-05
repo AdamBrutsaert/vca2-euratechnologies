@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
 import { playSession, read, runScenario } from "./harness.ts";
 
@@ -9,15 +10,26 @@ test("Recall Games never appear for a Concept below Mastery 2, and do appear fro
   const high = ["BE/flag", "CH/capital", "PT/location"];
   const recalled = new Set<string>();
   for (let seed = 0; seed < 10; seed++) {
-    const turns = await runScenario((client) => playSession(client, "learner"), {
-      seed: String(seed),
-      mastery: {
-        learner: [
-          ...low.map((conceptId) => ({ conceptId, mastery: 1 })),
-          ...high.map((conceptId) => ({ conceptId, mastery: 2 })),
-        ],
+    const turns = await runScenario(
+      (client) =>
+        Effect.map(
+          Effect.all(
+            ["west", "south"].map((lessonId) =>
+              playSession(client, "learner", undefined, { lessonId }),
+            ),
+          ),
+          (sessions) => sessions.flat(),
+        ),
+      {
+        seed: String(seed),
+        mastery: {
+          learner: [
+            ...low.map((conceptId) => ({ conceptId, mastery: 1 })),
+            ...high.map((conceptId) => ({ conceptId, mastery: 2 })),
+          ],
+        },
       },
-    });
+    );
     for (const { exercise } of turns) {
       const { conceptId, game } = read(exercise);
       if (recallGames.includes(game)) recalled.add(conceptId);

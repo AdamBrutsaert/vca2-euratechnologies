@@ -60,6 +60,8 @@ type PlayingModel = Extract<SessionModel, { _tag: "Playing" }>;
 export const SessionProps = Schema.Struct({
   learnerId: Schema.String,
   courseId: Schema.String,
+  /** The Lesson a Regular Session is played in; null for Weak spots, which spans the Course. */
+  lessonId: Schema.NullOr(Schema.String),
   kind: SessionKind,
   muted: Schema.Boolean,
 });
@@ -91,15 +93,28 @@ export const SessionEvents = UiSchema.TaggedEnum({
 });
 
 export class StartSession extends Command.Service<StartSession>()("session/StartSession", {
-  args: { learnerId: Schema.String, courseId: Schema.String, kind: SessionKind },
+  args: {
+    learnerId: Schema.String,
+    courseId: Schema.String,
+    lessonId: Schema.NullOr(Schema.String),
+    kind: SessionKind,
+  },
   success: SessionMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
-      return ({ learnerId, courseId, kind }) =>
+      return ({ learnerId, courseId, lessonId, kind }) =>
         client.sessions
-          .start({ payload: { learnerId, courseId, kind, timeZone: browserTimeZone() } })
+          .start({
+            payload: {
+              learnerId,
+              courseId,
+              ...(lessonId === null ? {} : { lessonId }),
+              kind,
+              timeZone: browserTimeZone(),
+            },
+          })
           .pipe(
             Effect.match({
               onSuccess: (started) => SessionMessage.SucceededStartSession({ started }),
@@ -179,6 +194,7 @@ export const SessionNoDeps = Html.component({
       StartSession.make({
         learnerId: $.props.learnerId,
         courseId: $.props.courseId,
+        lessonId: $.props.lessonId,
         kind: $.props.kind,
       }),
     ),
@@ -206,6 +222,7 @@ export const SessionNoDeps = Html.component({
         StartSession.make({
           learnerId: $.props.learnerId,
           courseId: $.props.courseId,
+          lessonId: $.props.lessonId,
           kind: $.props.kind,
         }),
       ),
@@ -305,6 +322,7 @@ export const SessionNoDeps = Html.component({
         StartSession.make({
           learnerId: $.props.learnerId,
           courseId: $.props.courseId,
+          lessonId: $.props.lessonId,
           kind: $.props.kind,
         }),
       ),

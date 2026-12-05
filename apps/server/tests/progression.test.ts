@@ -22,8 +22,9 @@ test("with 6 Concepts In progress a Session introduces none; with 5 it introduce
     (client) => Effect.all({ six: playSession(client, "six"), five: playSession(client, "five") }),
     {
       mastery: {
-        six: inProgress(["FR", "DE", "BE", "CH", "ES", "IT"]),
-        five: inProgress(["FR", "DE", "BE", "CH", "ES"]),
+        // All in the first Lesson: the limit counts a Lesson's own Concepts.
+        six: [...inProgress(["FR", "DE", "BE", "CH"]), ...inProgress(["FR", "DE"], 1, "capital")],
+        five: [...inProgress(["FR", "DE", "BE", "CH"]), ...inProgress(["FR"], 1, "capital")],
       },
     },
   );
@@ -32,21 +33,19 @@ test("with 6 Concepts In progress a Session introduces none; with 5 it introduce
   expect(introducedIn(five)).toHaveLength(1);
 });
 
-test("flag and capital Concepts are introduced in Course order, each with its own Introduction, skipping those already seen", async () => {
-  const turns = await runScenario((client) => playSession(client, "learner"), {
-    mastery: {
-      // Mastered, so they don't take In-progress slots.
-      learner: [
-        ...inProgress(["FR", "DE", "BE", "CH"], 5),
-        ...inProgress(["FR", "BE", "CH"], 5, "capital"),
-        ...inProgress(["FR", "DE", "BE", "CH"], 5, "location"),
-        ...inProgress(["FR", "DE", "BE", "CH"], 5, "language"),
-      ],
+test("flag and capital Concepts are introduced in the Lesson's order, each with its own Introduction, skipping those already seen", async () => {
+  const turns = await runScenario(
+    (client) => playSession(client, "learner", undefined, { lessonId: "south" }),
+    {
+      mastery: {
+        // Mastered, so they don't take In-progress slots.
+        learner: [...inProgress(["ES"], 5, "location"), ...inProgress(["ES"], 5, "language")],
+      },
     },
-  });
+  );
 
-  // Germany's capital is still Unseen; Spain opens the second Lesson.
-  expect(introducedIn(turns)).toEqual(["DE/capital", "ES/flag", "ES/capital"]);
+  // Spain's location and language are seen already; Italy comes next in the Lesson.
+  expect(introducedIn(turns)).toEqual(["ES/flag", "ES/capital", "IT/flag"]);
 
   const introductions = turns.flatMap(({ exercise }) => exercise.introductions);
   expect(introductions.find(({ conceptId }) => conceptId === "ES/flag")).toEqual({
@@ -73,7 +72,7 @@ test("reaching Mastery 5 makes a Concept Mastered, the feedback says so, and Mas
     (client) =>
       Effect.gen(function* () {
         const started = yield* client.sessions.start({
-          payload: { learnerId: "learner", courseId: fixtureCourseId },
+          payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
         });
         const feedbacks = [];
         let exercise = started.exercise;
