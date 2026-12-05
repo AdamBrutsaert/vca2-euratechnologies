@@ -3,6 +3,7 @@ import { Html, HtmlCommand } from "@effect/ui/html";
 import { Api, CourseProgress, SessionSummary } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { browserTimeZone } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
@@ -43,12 +44,17 @@ export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
       return ({ learnerId }) =>
-        client.progress.course({ params: { learnerId } }).pipe(
-          Effect.match({
-            onSuccess: (progress) => AppMessage.SucceededLoadCourseProgress({ progress }),
-            onFailure: () => AppMessage.FailedLoadCourseProgress(),
-          }),
-        );
+        client.progress
+          .course({
+            params: { learnerId },
+            query: { timeZone: browserTimeZone() },
+          })
+          .pipe(
+            Effect.match({
+              onSuccess: (progress) => AppMessage.SucceededLoadCourseProgress({ progress }),
+              onFailure: () => AppMessage.FailedLoadCourseProgress(),
+            }),
+          );
     }),
   );
 }

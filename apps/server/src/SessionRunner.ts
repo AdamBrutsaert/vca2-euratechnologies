@@ -11,7 +11,7 @@ import {
   type StartedSession,
   type Verdict,
 } from "@vca2/contracts";
-import { Context, Effect, Layer, Ref } from "effect";
+import { Context, type DateTime, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
 import { courseProgress } from "./CourseProgress.ts";
 import { type Graded, grade } from "./Grader.ts";
@@ -21,6 +21,8 @@ import { Tuning } from "./Tuning.ts";
 
 interface LiveSession {
   readonly learnerId: string;
+  /** The Learner's time zone, as last sent: it decides their local day. */
+  readonly timeZone: DateTime.TimeZone;
   /** The Exercises still to answer, the current one first, Retries at the end. */
   readonly queue: ReadonlyArray<PlannedExercise>;
   /** Answers given so far, Retries included. */
@@ -70,11 +72,15 @@ const comebacksOf = (planned: PlannedExercise, graded: Graded): ReadonlyArray<Pl
 export class SessionRunner extends Context.Service<
   SessionRunner,
   {
-    readonly start: (learnerId: string) => Effect.Effect<StartedSession>;
+    readonly start: (
+      learnerId: string,
+      timeZone: DateTime.TimeZone,
+    ) => Effect.Effect<StartedSession>;
     readonly answer: (
       sessionId: string,
       exerciseId: string,
       answer: Answer,
+      timeZone: DateTime.TimeZone,
     ) => Effect.Effect<AnsweredExercise, SessionNotFound | ExerciseNotCurrent>;
   }
 >()("server/SessionRunner") {
@@ -154,7 +160,10 @@ export class SessionRunner extends Context.Service<
         } satisfies SessionSummary;
       });
 
-      const start = Effect.fn("SessionRunner.start")(function* (learnerId: string) {
+      const start = Effect.fn("SessionRunner.start")(function* (
+        learnerId: string,
+        timeZone: DateTime.TimeZone,
+      ) {
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
         const planned = yield* buildSession(course, rows, tuning);
@@ -163,6 +172,7 @@ export class SessionRunner extends Context.Service<
         const sessionId = crypto.randomUUID();
         const session: LiveSession = {
           learnerId,
+          timeZone,
           queue: planned,
           answered: 0,
           retries: 0,
@@ -183,6 +193,7 @@ export class SessionRunner extends Context.Service<
         sessionId: string,
         exerciseId: string,
         answer: Answer,
+        timeZone: DateTime.TimeZone,
       ) {
         const tuning = yield* Tuning;
         // Grade and advance in one step, so an answer is never counted twice.
@@ -216,6 +227,7 @@ export class SessionRunner extends Context.Service<
             );
             const next: LiveSession = {
               ...session,
+              timeZone,
               firstTriesCorrect: session.firstTriesCorrect + (firstTry && !wrong ? 1 : 0),
               queue: [...rest, ...comebacks],
               answered: session.answered + 1,

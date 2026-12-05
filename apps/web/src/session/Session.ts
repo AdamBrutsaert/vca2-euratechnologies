@@ -16,6 +16,7 @@ import {
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { FaceView } from "../components/FaceView.ts";
+import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
 import { MatchPairs } from "./MatchPairs.ts";
 import { PickOnMap } from "./PickOnMap.ts";
@@ -80,7 +81,7 @@ export class StartSession extends Command.Service<StartSession>()("session/Start
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
       return ({ learnerId }) =>
-        client.sessions.start({ payload: { learnerId } }).pipe(
+        client.sessions.start({ payload: { learnerId, timeZone: browserTimeZone() } }).pipe(
           Effect.match({
             onSuccess: (started) => SessionMessage.SucceededStartSession({ started }),
             onFailure: () => SessionMessage.FailedStartSession(),
@@ -98,16 +99,21 @@ export class SubmitAnswer extends Command.Service<SubmitAnswer>()("session/Submi
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
       return ({ sessionId, exerciseId, answer }) =>
-        client.sessions.answer({ params: { sessionId }, payload: { exerciseId, answer } }).pipe(
-          Effect.match({
-            onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
-            onFailure: (error) =>
-              // The server no longer knows this Session: only a new one can go on.
-              error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
-                ? SessionMessage.LostSession()
-                : SessionMessage.FailedSubmitAnswer(),
-          }),
-        );
+        client.sessions
+          .answer({
+            params: { sessionId },
+            payload: { exerciseId, answer, timeZone: browserTimeZone() },
+          })
+          .pipe(
+            Effect.match({
+              onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
+              onFailure: (error) =>
+                // The server no longer knows this Session: only a new one can go on.
+                error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
+                  ? SessionMessage.LostSession()
+                  : SessionMessage.FailedSubmitAnswer(),
+            }),
+          );
     }),
   );
 }
