@@ -1,5 +1,5 @@
 import type { Division } from "@vca2/contracts";
-import { Context, Effect, Layer, Option, Ref } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, Ref } from "effect";
 import { SqlClient } from "effect/sql";
 
 /** An Account in a League, with the Learner ID its XP is kept under. */
@@ -25,9 +25,22 @@ export interface Joining extends LeagueMember {
   readonly size: number;
 }
 
+/** How an Account's League of one week ended. */
+export interface LeagueResult {
+  readonly accountId: string;
+  /** The week of the League. */
+  readonly week: string;
+  /** Final place, from 1. */
+  readonly place: number;
+  /** The League's Division. */
+  readonly from: Division;
+  /** The Division the Account moved to: one up, the same, or one down. */
+  readonly to: Division;
+}
+
 /**
- * Which League each Account is in, week by week. An Account is in at most
- * one League per week.
+ * Which League each Account is in, week by week, and how it ended. An
+ * Account is in at most one League per week.
  */
 export class LeagueStore extends Context.Service<
   LeagueStore,
@@ -40,6 +53,20 @@ export class LeagueStore extends Context.Service<
      * Account is already in a League that week.
      */
     readonly join: (joining: Joining) => Effect.Effect<void>;
+    /** The latest week before `week` in which the Account joined a League. */
+    readonly lastWeekBefore: (
+      accountId: string,
+      week: string,
+    ) => Effect.Effect<Option.Option<string>>;
+    /** Keeps how Leagues ended, leaving any result already kept as it was. */
+    readonly record: (results: ReadonlyArray<LeagueResult>) => Effect.Effect<void>;
+    /** How the Account's League of that week ended, if recorded, and whether it was shown. */
+    readonly resultOf: (
+      accountId: string,
+      week: string,
+    ) => Effect.Effect<Option.Option<LeagueResult & { readonly shown: boolean }>>;
+    /** Remembers the Account was shown how its League of that week ended. */
+    readonly markShown: (accountId: string, week: string) => Effect.Effect<void>;
   }
 >()("server/LeagueStore") {
   /** Keeps Leagues in memory, starting from none. */
@@ -47,6 +74,10 @@ export class LeagueStore extends Context.Service<
     LeagueStore,
     Effect.gen(function* () {
       const leagues = yield* Ref.make<ReadonlyArray<League>>([]);
+      const results = yield* Ref.make<ReadonlyMap<string, LeagueResult & { shown: boolean }>>(
+        new Map(),
+      );
+      const resultKey = (accountId: string, week: string) => `${accountId} ${week}`;
       const find = (all: ReadonlyArray<League>, accountId: string, week: string) =>
         all.find(
           (league) =>
@@ -71,6 +102,39 @@ export class LeagueStore extends Context.Service<
             return all.map((league) =>
               league === open ? { ...league, members: [...league.members, member] } : league,
             );
+          }),
+        lastWeekBefore: (accountId, week) =>
+          Effect.map(Ref.get(leagues), (all) =>
+            Option.fromUndefinedOr(
+              all
+                .filter(
+                  (league) =>
+                    league.week < week &&
+                    league.members.some((member) => member.accountId === accountId),
+                )
+                .map((league) => league.week)
+                .sort()
+                .at(-1),
+            ),
+          ),
+        record: (recorded) =>
+          Ref.update(results, (all) => {
+            const next = new Map(all);
+            for (const result of recorded) {
+              const key = resultKey(result.accountId, result.week);
+              if (!next.has(key)) next.set(key, { ...result, shown: false });
+            }
+            return next;
+          }),
+        resultOf: (accountId, week) =>
+          Effect.map(Ref.get(results), (all) =>
+            Option.fromUndefinedOr(all.get(resultKey(accountId, week))),
+          ),
+        markShown: (accountId, week) =>
+          Ref.update(results, (all) => {
+            const key = resultKey(accountId, week);
+            const result = all.get(key);
+            return result === undefined ? all : new Map(all).set(key, { ...result, shown: true });
           }),
       });
     }),
@@ -141,6 +205,52 @@ export class LeagueStore extends Context.Service<
               }),
             )
             .pipe(Effect.orDie),
+        lastWeekBefore: (accountId, week) =>
+          sql<{ readonly week: string }>`
+            SELECT week FROM league_member
+            WHERE account_id = ${accountId} AND week < ${week}
+            ORDER BY week DESC
+            LIMIT 1
+          `.pipe(
+            Effect.map((rows) => Option.fromUndefinedOr(rows[0]?.week)),
+            Effect.orDie,
+          ),
+        record: (results) =>
+          !Arr.isReadonlyArrayNonEmpty(results)
+            ? Effect.void
+            : sql`
+                INSERT INTO league_result ${sql.insert(
+                  Arr.map(results, ({ accountId, week, place, from, to }) => ({
+                    account_id: accountId,
+                    week,
+                    place,
+                    from_division: from,
+                    to_division: to,
+                  })),
+                )}
+                ON CONFLICT (account_id, week) DO NOTHING
+              `.pipe(Effect.asVoid, Effect.orDie),
+        resultOf: (accountId, week) =>
+          sql<{
+            readonly place: number;
+            readonly from: Division;
+            readonly to: Division;
+            readonly shown: boolean;
+          }>`
+            SELECT place, from_division AS "from", to_division AS "to", shown
+            FROM league_result
+            WHERE account_id = ${accountId} AND week = ${week}
+          `.pipe(
+            Effect.map((rows) =>
+              Option.map(Option.fromUndefinedOr(rows[0]), (row) => ({ accountId, week, ...row })),
+            ),
+            Effect.orDie,
+          ),
+        markShown: (accountId, week) =>
+          sql`
+            UPDATE league_result SET shown = TRUE
+            WHERE account_id = ${accountId} AND week = ${week}
+          `.pipe(Effect.asVoid, Effect.orDie),
       });
     }),
   );

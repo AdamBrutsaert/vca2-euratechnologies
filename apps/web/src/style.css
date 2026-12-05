@@ -2440,6 +2440,31 @@ button:disabled {
   margin: 0;
 }
 
+.league-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  text-wrap: pretty;
+}
+
+.league-result[data-outcome="promoted"] {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+}
+
+.league-result[data-outcome="demoted"] {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+}
+
+.league-result p {
+  margin: 0;
+}
+
 .league-zones {
   margin: 0;
   color: var(--color-text-secondary);

@@ -49,6 +49,51 @@ const behavesLikeALeagueStore = (layer: Layer.Layer<LeagueStore, unknown>) => {
       bobNext: Option.none(),
     });
   });
+
+  test("keeps the first result of each Account's week, and the last week it played before another", async () => {
+    const [ada, week] = Array.from({ length: 2 }, () => crypto.randomUUID());
+    const result = (place: number) => ({
+      accountId: ada!,
+      week: `${week}-1`,
+      place,
+      from: "Bronze" as const,
+      to: "Silver" as const,
+    });
+    const seen = await Effect.gen(function* () {
+      const store = yield* LeagueStore;
+      for (const joinWeek of [`${week}-1`, `${week}-3`]) {
+        yield* store.join({
+          accountId: ada!,
+          learnerId: `${ada}-learner`,
+          week: joinWeek,
+          division: "Bronze",
+          size: 30,
+        });
+      }
+      const before = yield* store.resultOf(ada!, `${week}-1`);
+      yield* store.record([result(1)]);
+      yield* store.record([result(2)]);
+      const recorded = yield* store.resultOf(ada!, `${week}-1`);
+      yield* store.markShown(ada!, `${week}-1`);
+      return {
+        before,
+        recorded,
+        shown: yield* store.resultOf(ada!, `${week}-1`),
+        lastBefore2: yield* store.lastWeekBefore(ada!, `${week}-2`),
+        lastBefore4: yield* store.lastWeekBefore(ada!, `${week}-4`),
+        lastBefore1: yield* store.lastWeekBefore(ada!, `${week}-1`),
+      };
+    }).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise);
+
+    expect(seen).toEqual({
+      before: Option.none(),
+      recorded: Option.some({ ...result(1), shown: false }),
+      shown: Option.some({ ...result(1), shown: true }),
+      lastBefore2: Option.some(`${week}-1`),
+      lastBefore4: Option.some(`${week}-3`),
+      lastBefore1: Option.none(),
+    });
+  });
 };
 
 describe("in-memory League store", () => {
