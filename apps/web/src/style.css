@@ -1715,6 +1715,82 @@ button:disabled {
 }
 
 /* ==========================================================================
+   Achievements
+   ========================================================================== */
+
+.achievement-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievement {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.achievement-badge {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+.achievement[data-unlocked] {
+  border-color: var(--color-streak);
+}
+
+.achievement[data-unlocked] .achievement-badge {
+  background: var(--color-streak-bg);
+  color: var(--color-streak);
+}
+
+.achievement-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.achievement-title {
+  font: var(--text-label);
+}
+
+.achievement-description {
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+  text-wrap: pretty;
+}
+
+.achievement:not([data-unlocked]) .achievement-title {
+  color: var(--color-text-secondary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary-section .achievement .achievement-badge {
+    animation: achievement-unlocked 600ms var(--ease-overshoot) 300ms both;
+  }
+}
+
+@keyframes achievement-unlocked {
+  from {
+    scale: 0.4;
+    rotate: -20deg;
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
    Summary
    ========================================================================== */
 
@@ -2146,7 +2222,8 @@ button:disabled {
 
 .lolo-popup[data-moment="perfectSession"],
 .lolo-popup[data-moment="dailyGoalMet"],
-.lolo-popup[data-moment="streakUp"] {
+.lolo-popup[data-moment="streakUp"],
+.lolo-popup[data-moment="achievement"] {
   box-shadow:
     0 0 0 1px var(--color-streak),
     0 8px 24px oklch(0 0 0 / 0.14);

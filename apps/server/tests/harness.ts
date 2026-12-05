@@ -13,7 +13,8 @@ import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 import { AccountStore } from "../src/AccountStore.ts";
-import { CoursesLive, ProgressLive, SessionsLive } from "../src/app.ts";
+import { AchievementsLive, CoursesLive, ProgressLive, SessionsLive } from "../src/app.ts";
+import { AchievementStore } from "../src/AchievementStore.ts";
 import { type Course, Courses } from "../src/Course.ts";
 import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
 import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
@@ -146,7 +147,7 @@ export const countryName = (code: string): string => {
   return country.name;
 };
 
-const makeClient = HttpApiTest.groups(Api, ["sessions", "progress", "courses"]);
+const makeClient = HttpApiTest.groups(Api, ["sessions", "progress", "courses", "achievements"]);
 export type Client = Effect.Success<typeof makeClient>;
 
 /**
@@ -202,9 +203,9 @@ export const signOut = Effect.gen(function* () {
 const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
 /**
- * Runs a test program against the sessions, progress and courses API, with a
- * catalogue holding the fixture Course, in-memory Progress, Session and XP
- * stores, a seeded Random and a `TestClock` set to
+ * Runs a test program against the sessions, progress, courses and
+ * achievements API, with a catalogue holding the fixture Course, in-memory
+ * Progress, Session, XP and Achievement stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
  * Requests are anonymous until the program calls {@link signInAs}.
  */
@@ -214,7 +215,13 @@ export const runScenario = <A, E>(
 ): Promise<A> =>
   Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
     Effect.provide(
-      Layer.mergeAll(SessionsLive, ProgressLive, CoursesLive, HttpServer.layerServices).pipe(
+      Layer.mergeAll(
+        SessionsLive,
+        ProgressLive,
+        CoursesLive,
+        AchievementsLive,
+        HttpServer.layerServices,
+      ).pipe(
         Layer.provide(CurrentLearner.layer),
         Layer.provide(Layer.merge(CurrentAccountFake, AccountStore.layerMemory)),
         Layer.provideMerge(
@@ -223,6 +230,7 @@ export const runScenario = <A, E>(
             ProgressStore.layerMemory(scenario.mastery ?? {}),
             SessionStore.layerMemory,
             XpStore.layerMemory,
+            AchievementStore.layerMemory,
             SignedIn.layer,
           ),
         ),

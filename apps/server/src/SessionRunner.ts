@@ -16,6 +16,8 @@ import {
   type Verdict,
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer } from "effect";
+import { AchievementStore } from "./AchievementStore.ts";
+import { achievements, type LearnerStats, listingOf } from "./Achievements.ts";
 import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { today } from "./DailyGoal.ts";
@@ -63,8 +65,8 @@ export interface SessionRequest {
 
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
- * grades the answers. Needs the Courses, a Progress store, a Session store
- * and an XP store.
+ * grades the answers. Needs the Courses, a Progress store, a Session store,
+ * an XP store and an Achievement store.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
@@ -87,6 +89,7 @@ export class SessionRunner extends Context.Service<
       const store = yield* ProgressStore;
       const sessions = yield* SessionStore;
       const xpStore = yield* XpStore;
+      const achievementStore = yield* AchievementStore;
 
       /** Gives the Exercise's Introductions: their Concepts are no longer Unseen. */
       const deliver = (learnerId: string, planned: PlannedExercise) => {
@@ -126,7 +129,10 @@ export class SessionRunner extends Context.Service<
         } satisfies MasteryChange;
       });
 
-      /** Ends the Session: it counts toward the Daily goal of the Learner's local day, and earns XP. */
+      /**
+       * Ends the Session: it counts toward the Daily goal of the Learner's local
+       * day, earns XP, then unlocks the Achievements it earned.
+       */
       const summarize = Effect.fn("SessionRunner.summarize")(function* (
         course: Course,
         session: LiveSession,
@@ -142,6 +148,7 @@ export class SessionRunner extends Context.Service<
           tuning.xpSessionFinished +
           (session.firstTriesCorrect === total ? tuning.xpPerfectSession : 0);
         yield* xpStore.credit(session.learnerId, xpEarned);
+        const courseProgress = yield* progressOn(course, store, xpStore, session.learnerId, date);
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
         const masteredAtStart = new Set(session.masteredAtStart);
         const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });
@@ -150,6 +157,27 @@ export class SessionRunner extends Context.Service<
           session.planned.flatMap(
             (planned) =>
               planned.matchPairs?.map(({ conceptId }) => conceptId) ?? [planned.conceptId],
+          ),
+        );
+        // Judged on every Course of the catalogue, this Session included.
+        const isMastered = (id: string) => (masteryOf.get(id) ?? 0) >= masteryThreshold;
+        const lessons = courses.list.flatMap((each) => each.lessons);
+        const stats: LearnerStats = {
+          perfectSession: session.firstTriesCorrect === total,
+          streak: courseProgress.dailyGoal.streak,
+          xp: courseProgress.xp,
+          masteredConcepts: lessons.flatMap(({ conceptIds }) => conceptIds.filter(isMastered))
+            .length,
+          masteredLessons: lessons.filter(
+            ({ conceptIds }) => conceptIds.length > 0 && conceptIds.every(isMastered),
+          ).length,
+        };
+        const unlockedNow = new Set(
+          yield* achievementStore.unlock(
+            session.learnerId,
+            achievements
+              .filter((achievement) => achievement.earned(stats))
+              .map(({ achievementId }) => achievementId),
           ),
         );
         return {
@@ -166,9 +194,12 @@ export class SessionRunner extends Context.Service<
               (id) => !masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
-          courseProgress: yield* progressOn(course, store, xpStore, session.learnerId, date),
+          courseProgress,
           dailyGoalJustMet: finishedToday === goal,
           xpEarned,
+          achievementsUnlocked: achievements
+            .filter(({ achievementId }) => unlockedNow.has(achievementId))
+            .map(listingOf),
         } satisfies SessionSummary;
       });
 

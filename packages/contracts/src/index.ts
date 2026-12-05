@@ -271,6 +271,29 @@ export const ConceptName = Schema.Struct({
 });
 export type ConceptName = typeof ConceptName.Type;
 
+// ---------------------------------------------------------------------------
+// Achievements
+// ---------------------------------------------------------------------------
+
+/** An Achievement of the catalogue, as the Learner reads it. */
+export const AchievementListing = Schema.Struct({
+  /** Stable, e.g. "streak-7". */
+  achievementId: Schema.String,
+  /** E.g. "Une semaine sans couler". */
+  title: Schema.String,
+  /** What earns it, e.g. "Atteins ton objectif du jour 7 jours de suite.". */
+  description: Schema.String,
+});
+export type AchievementListing = typeof AchievementListing.Type;
+
+/** An Achievement with where the Learner stands on it. */
+export const AchievementState = Schema.Struct({
+  ...AchievementListing.fields,
+  /** Whether the Learner has unlocked it; once unlocked, it stays so. */
+  unlocked: Schema.Boolean,
+});
+export type AchievementState = typeof AchievementState.Type;
+
 /** How the Session went, shown when it ends. */
 export const SessionSummary = Schema.Struct({
   /** Exercises answered right the first time they were asked; Retries don't count. */
@@ -290,6 +313,8 @@ export const SessionSummary = Schema.Struct({
   dailyGoalJustMet: Schema.Boolean,
   /** XP this Session earned: per Exercise right the first time, plus the finishing and perfect bonuses. */
   xpEarned: Schema.Int,
+  /** The Achievements this Session unlocked, in catalogue order; each unlocks only once. */
+  achievementsUnlocked: Schema.Array(AchievementListing),
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
@@ -401,10 +426,24 @@ export const CoursesGroup = HttpApiGroup.make("courses").add(
   HttpApiEndpoint.get("list", "/courses", { success: Schema.Array(CourseListing) }),
 );
 
+export const AchievementsGroup = HttpApiGroup.make("achievements").add(
+  /**
+   * Every Achievement of the catalogue, in catalogue order, with the Learner's
+   * state on each. `learnerId` is the device's Learner ID: when signed in, the
+   * Achievements read are the Account's, whichever device asks.
+   */
+  HttpApiEndpoint.get("list", "/learners/:learnerId/achievements", {
+    params: { learnerId: Schema.String },
+    success: Schema.Array(AchievementState),
+    error: LearnerBelongsToAccount,
+  }),
+);
+
 // Single source of truth: the server implements it, the web app derives a client from it.
 export const Api = HttpApi.make("api")
   .add(HealthGroup)
   .add(SessionsGroup)
   .add(ProgressGroup)
   .add(CoursesGroup)
+  .add(AchievementsGroup)
   .prefix("/api");

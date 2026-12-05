@@ -14,6 +14,8 @@ const paths = {
   bolt: "M13 3L5 14h6l-1 7 8-11h-6l1-7z",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0",
   star: "M12 4l2.35 4.76 5.25.77-3.8 3.7.9 5.23L12 16l-4.7 2.46.9-5.23-3.8-3.7 5.25-.77z",
+  award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 14l-1.5 7 5-3 5 3-1.5-7",
+  lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
 } as const;
 
 /** A decorative 24×24 stroke icon in `currentColor`. Pair it with text. */

@@ -1,6 +1,8 @@
 import { Api } from "@vca2/contracts";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
+import { AchievementStore } from "./AchievementStore.ts";
+import { achievements, listingOf } from "./Achievements.ts";
 import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
@@ -14,7 +16,7 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs the Courses, a Progress store, a Session store, an XP store and the current Learner. */
+/** Needs the Courses, a Progress store, a Session store, an XP store, an Achievement store and the current Learner. */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",
@@ -76,6 +78,26 @@ export const CoursesLive = HttpApiBuilder.group(
   }),
 );
 
+/** Needs an Achievement store and the current Learner. */
+export const AchievementsLive = HttpApiBuilder.group(
+  Api,
+  "achievements",
+  Effect.fn(function* (handlers) {
+    const store = yield* AchievementStore;
+    const current = yield* CurrentLearner;
+    return handlers.handle("list", ({ params }) =>
+      Effect.gen(function* () {
+        const { learnerId } = yield* current.resolve(params.learnerId);
+        const unlocked = yield* store.unlocked(learnerId);
+        return achievements.map((achievement) => ({
+          ...listingOf(achievement),
+          unlocked: unlocked.has(achievement.achievementId),
+        }));
+      }),
+    );
+  }),
+);
+
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([HealthLive, SessionsLive, ProgressLive, CoursesLive]),
+  Layer.provide([HealthLive, SessionsLive, ProgressLive, CoursesLive, AchievementsLive]),
 );
