@@ -1,6 +1,7 @@
 import { Command, Component, Subscription, UiSchema, UiStruct } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import {
+  AchievementListing,
   AchievementState,
   Api,
   CourseListing,
@@ -13,6 +14,7 @@ import {
 } from "@vca2/contracts";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { AchievementCard } from "./achievements/AchievementCard.ts";
 import { AchievementsView, unlockedCount } from "./achievements/AchievementsView.ts";
 import { Account, AccountState, loadAccount, ResetLink } from "./account/Account.ts";
 import { CourseListView } from "./courses/CourseListView.ts";
@@ -134,6 +136,11 @@ export const AppModel = Schema.Struct({
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
   /**
+   * The Achievements the Session just unlocked still to show, one full-screen
+   * card each, in catalogue order, before the summary.
+   */
+  achievementCards: Schema.Array(AchievementListing),
+  /**
    * The Session that just ended made the Streak go up (it met the Daily goal),
    * so the Streak flame celebrates on the summary and back on the Courses screen.
    */
@@ -168,6 +175,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   TouchedLockedLesson: { lessonId: Schema.String },
   ClickedPlayAgain: {},
   FinishedSession: { summary: SessionSummary },
+  DismissedAchievementCard: { achievementId: Schema.String },
   RequestedLeaveSession: {},
   ClickedBackHome: {},
   ToggledMute: {},
@@ -362,11 +370,28 @@ const summaryCues = (summary: typeof SessionSummary.Type): Array<LoloCue> => {
  * celebration popups: XP on the first summary, the Streak the first time it
  * goes up, Achievements when the first is unlocked.
  */
-const summaryTips = (summary: typeof SessionSummary.Type): Array<TipId> => [
+const summaryTips = (
+  summary: typeof SessionSummary.Type,
+  account: typeof AccountState.Type,
+): Array<TipId> => [
   "xp",
   // Meeting the Daily goal is what makes the Streak go up.
   ...(summary.dailyGoalJustMet ? (["streak"] as const) : []),
   ...(summary.achievementsUnlocked.length > 0 ? (["achievements"] as const) : []),
+  // A Lesson Completed is progress worth keeping, on this device only.
+  ...(summary.lessonsCompleted.length > 0 && account._tag === "SignedOut"
+    ? (["account"] as const)
+    : []),
+];
+
+/**
+ * What happens as the summary comes on screen, once any Achievement card is
+ * dismissed: its title takes focus, a sound plays and Lolo reacts.
+ */
+const summaryArrived = (muted: boolean, summary: typeof SessionSummary.Type) => [
+  focusTitle,
+  ...playSound(muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
+  PickLoloLines.make({ cues: summaryCues(summary) }),
 ];
 
 const ScreenTitle = Html.ref("App.screenTitle", "h1");
@@ -499,6 +524,7 @@ export const AppNoDeps = Html.component({
       lockedLessonTouched: null,
       league: loadingLeague,
       summary: null,
+      achievementCards: [],
       streakWentUp: false,
       muted: $.props.muted,
       lessonsView: $.props.lessonsView,
@@ -585,30 +611,43 @@ export const AppNoDeps = Html.component({
         sessions: (n) => n + 1,
         streakWentUp: () => false,
       }).viewTransition(sessionIn),
-    // The summary carries the Course progress as the Session left it.
-    FinishedSession: ($, { summary }) =>
-      $.evolve({
+    // The summary carries the Course progress as the Session left it. Any
+    // Achievement unlocked gets its card first; the summary waits behind them.
+    FinishedSession: ($, { summary }) => {
+      const cards = summary.achievementsUnlocked;
+      return $.evolve({
         screen: () => "summary" as const,
         summary: () => summary,
+        achievementCards: () => cards,
         streakWentUp: () => summary.dailyGoalJustMet,
         dailyGoal: () => summary.courseProgress.dailyGoal,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
         tips: (tips) =>
-          requestTips(tips, [
-            ...summaryTips(summary),
-            // A Lesson Completed is progress worth keeping, on this device only.
-            ...(summary.lessonsCompleted.length > 0 && $.model.account._tag === "SignedOut"
-              ? (["account"] as const)
-              : []),
-          ]),
+          cards.length > 0 ? tips : requestTips(tips, summaryTips(summary, $.model.account)),
       })
         .run(
-          focusTitle,
-          ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
-          PickLoloLines.make({ cues: summaryCues(summary) }),
+          ...(cards.length > 0
+            ? playSound($.model.muted, "achievement")
+            : summaryArrived($.model.muted, summary)),
         )
-        .viewTransition(forward),
+        .viewTransition(forward);
+    },
+    // A click and the dialog's cancel may both report one dismissal: only the card on screen goes.
+    DismissedAchievementCard: ($, { achievementId }) => {
+      const [card, ...rest] = $.model.achievementCards;
+      const { summary } = $.model;
+      if (card === undefined || card.achievementId !== achievementId) return $.model;
+      if (rest.length > 0)
+        return $.evolve({ achievementCards: () => rest }).run(
+          ...playSound($.model.muted, "achievement"),
+        );
+      if (summary === null) return $.evolve({ achievementCards: () => rest });
+      return $.evolve({
+        achievementCards: () => rest,
+        tips: (tips) => requestTips(tips, summaryTips(summary, $.model.account)),
+      }).run(...summaryArrived($.model.muted, summary));
+    },
     // The answers given so far moved Mastery, so the progress shown is stale.
     RequestedLeaveSession: ($) => {
       const { course } = $.model;
@@ -980,6 +1019,11 @@ export const AppNoDeps = Html.component({
         ),
       model.screen === "summary" &&
         model.summary !== null &&
+        model.achievementCards.length > 0 &&
+        AchievementCardView(h, model.summary, model.achievementCards),
+      model.screen === "summary" &&
+        model.summary !== null &&
+        model.achievementCards.length === 0 &&
         h.div
           .class("screen screen-page screen-narrow")
           .children(
@@ -1003,6 +1047,24 @@ export const AppNoDeps = Html.component({
       TipView(h, model.tips),
     ),
 });
+
+/** The card of the first Achievement still to show, numbered among those the Session unlocked. */
+function AchievementCardView(
+  h: Html.H<typeof AppMessage.Type>,
+  summary: typeof SessionSummary.Type,
+  cards: ReadonlyArray<AchievementListing>,
+) {
+  const [card] = cards;
+  const count = summary.achievementsUnlocked.length;
+  return (
+    card !== undefined &&
+    AchievementCard(h, card, {
+      position: count - cards.length + 1,
+      count,
+      onDismiss: AppMessage.DismissedAchievementCard({ achievementId: card.achievementId }),
+    })
+  );
+}
 
 /** The Tip on screen, over its anchor. */
 function TipView(h: Html.H<typeof AppMessage.Type>, tips: TipsState) {
