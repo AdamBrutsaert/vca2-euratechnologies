@@ -18,7 +18,7 @@ export const tipLines: Record<TipId, string> = {
   xp: `Chaque bonne réponse rapporte de l’XP. Une session parfaite, encore plus${nnbsp}!`,
   "daily-goal": `Voici ton objectif du jour${nnbsp}: quelques sessions par jour suffisent.`,
   streak: `Ta série monte${nnbsp}! Atteins ton objectif chaque jour pour la faire grandir.`,
-  achievements: `Ton premier succès${nnbsp}! Retrouve-les tous ici.`,
+  achievements: `Ton premier succès${nnbsp}! Retrouve-les tous avec le bouton Mes succès.`,
   league: `Chaque semaine, ta ligue classe l’XP gagnée. Les premiers montent de division${nnbsp}!`,
   account: `Crée un compte pour ne pas perdre ta progression, et la retrouver sur tous tes appareils.`,
 };
