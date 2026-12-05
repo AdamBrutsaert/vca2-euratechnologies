@@ -5,6 +5,7 @@ import {
   type Exercise,
   type Face,
   type Game,
+  type SessionKind,
 } from "@vca2/contracts";
 import type { FlagsAndCapitals } from "@vca2/course";
 import { Duration, Effect, Layer, Random } from "effect";
@@ -390,9 +391,10 @@ export const playSession = (
   client: Client,
   learnerId: string,
   pick: (exercise: Exercise) => Answer = (exercise) => choose(exercise, true),
+  kind: SessionKind = "Regular",
 ) =>
   Effect.gen(function* () {
-    const started = yield* client.sessions.start({ payload: { learnerId } });
+    const started = yield* client.sessions.start({ payload: { learnerId, kind } });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;
     while (turns.length < 100) {

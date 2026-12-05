@@ -20,7 +20,7 @@ export const SessionsLive = HttpApiBuilder.group(
     const runner = yield* SessionRunner;
     return handlers
       .handle("start", ({ payload }) =>
-        runner.start(payload.learnerId, timeZoneOf(payload.timeZone)),
+        runner.start(payload.learnerId, payload.kind ?? "Regular", timeZoneOf(payload.timeZone)),
       )
       .handle("answer", ({ params, payload }) =>
         runner.answer(
