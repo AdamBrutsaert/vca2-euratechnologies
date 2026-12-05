@@ -39,3 +39,11 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Testing
+
+Keep tests few, useful and fast:
+
+- **Only useful tests.** Test behaviour the API contract or the Learner can see, through the HTTP contract with `HttpApiTest` (see `apps/server/tests`). Don't test internals or library behaviour, and don't check the same rule twice.
+- **Fast tests.** Use small fixtures, in-memory implementations and a seeded `Random`. No real network, database, sleeps or timers, unless the test is opt-in and skipped by default (e.g. it needs a database URL). A test taking more than about 100 ms needs a reason.
+- **Run only what changed.** From each package you touched, run `vp test --changed origin/main` (or `vp test related <file>` for one file). Run `vp check` before finishing.
