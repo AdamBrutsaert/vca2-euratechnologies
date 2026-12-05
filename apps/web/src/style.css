@@ -575,29 +575,6 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.intro-card-languages {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.intro-card-language {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-surface);
-  color: var(--color-accent-text);
-  font: var(--text-display);
-}
-
-.intro-card-language:first-child {
-  background: var(--color-accent-solid);
-  color: var(--color-on-accent);
-}
-
 .intro-card-subject {
   display: flex;
   align-items: center;

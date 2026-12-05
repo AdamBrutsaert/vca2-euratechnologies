@@ -48,7 +48,7 @@ test("a Run of 10 unlocks its Achievement, and a Run of 9 does not", async () =>
 
 test("mastering every Concept of a Lesson unlocks its Achievement, whichever Lesson is played", async () => {
   const south = fixtureCourse.lessons.find(({ id }) => id === "south")!;
-  const kinds = ["flag", "capital", "location", "language"];
+  const kinds = ["flag", "capital", "location"];
   const mastered = south.countries.flatMap(({ code }) =>
     kinds.map((kind) => ({
       conceptId: `${code}/${kind}`,

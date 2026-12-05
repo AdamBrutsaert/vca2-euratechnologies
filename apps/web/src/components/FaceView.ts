@@ -22,18 +22,7 @@ export const FaceView = <M>(h: Html.H<M>, face: Face, options: { readonly alt: s
       return MapView(h, face.countryCode, options);
     case "Text":
       return h.span.class("face-text").children(face.text);
-    case "Languages":
-      return h.span.class("face-text").children(languageList(face.names, "conjunction"));
     case "PeriodicTable":
       return PeriodicTableView(h, face.number, options);
   }
 };
-
-/**
- * Names a country's languages in one French phrase: "allemand, français et
- * italien", or with "ou" when any of them is a right answer.
- */
-export const languageList = (
-  names: ReadonlyArray<string>,
-  type: "conjunction" | "disjunction",
-): string => new Intl.ListFormat("fr", { type }).format(names);

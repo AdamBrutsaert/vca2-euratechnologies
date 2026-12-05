@@ -18,7 +18,7 @@ import {
 } from "@vca2/contracts";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { FaceView, languageList } from "../components/FaceView.ts";
+import { FaceView } from "../components/FaceView.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
 import { IntroductionCard } from "./IntroductionCard.ts";
@@ -656,13 +656,7 @@ const GameStep = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) =>
         locked: !canPick(model),
         verdict: model.answered?.feedback.verdict ?? null,
         onSubmit: (text) => SessionMessage.SubmittedTypedAnswer({ text }),
-        footer: FeedbackFooter(h, model, (face) =>
-          face._tag === "Text"
-            ? face.text
-            : face._tag === "Languages"
-              ? languageList(face.names, "disjunction")
-              : "",
-        ),
+        footer: FeedbackFooter(h, model, (face) => (face._tag === "Text" ? face.text : "")),
       });
     case "PickOnMap":
       return PickOnMapStep(h, model, game);

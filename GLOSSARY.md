@@ -11,7 +11,7 @@ The smallest unit of knowledge a **Learner** can be introduced to, practice, and
 _Avoid_: Notion, item, card
 
 **Fact**:
-The kind of **Concept** the Flags & capitals **Course** uses: one attribute of one country: its flag, its capital, its location, or its official languages. Two attributes of the same country are two separate **Concepts**.
+The kind of **Concept** the Pays du monde **Course** uses: one attribute of one country: its flag, its capital or its location. Two attributes of the same country are two separate **Concepts**.
 _Avoid_: Country (as a Concept)
 
 **Lesson**:
@@ -19,7 +19,7 @@ An authored, themed group of **Concepts** that sit next to each other in a **Cou
 _Avoid_: Unit, chapter, topic
 
 **Course**:
-One subject, such as Flags & capitals: its authored **Lessons**, linked by their **Prerequisites**, and through them its **Concepts**. Its order decides the order in which a **Lesson**'s new **Concepts** are introduced.
+One subject, such as Pays du monde: its authored **Lessons**, linked by their **Prerequisites**, and through them its **Concepts**. Its order decides the order in which a **Lesson**'s new **Concepts** are introduced.
 _Avoid_: Curriculum, path, track, subject, theme
 
 **Prerequisite**:

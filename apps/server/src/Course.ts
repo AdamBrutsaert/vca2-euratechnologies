@@ -1,8 +1,8 @@
 import { CourseNotFound, type Face, type Game, type Introduction } from "@vca2/contracts";
-import { flagsAndCapitals } from "@vca2/course";
+import { countriesOfTheWorld } from "@vca2/course";
 import { Context, Effect, Layer } from "effect";
 import { elementsInCatalogue } from "./elements.ts";
-import { flagsAndCapitalsCourse } from "./flagsAndCapitals.ts";
+import { countriesOfTheWorldCourse } from "./countriesOfTheWorld.ts";
 import { historyInCatalogue } from "./history.ts";
 
 /** A Lesson as the Session engine sees it: Concept IDs in Course order. */
@@ -24,32 +24,22 @@ interface TemplateBase<G extends Game["_tag"]> {
   /** What the Learner is asked to do, e.g. "À quel pays appartient ce drapeau ?". */
   readonly instruction: string;
   readonly prompt: Face;
-  /**
-   * Every answer that is right for the prompt, the answer's included, when
-   * there are several, such as each official language of a country. None of
-   * them is offered as a wrong option, and two Concepts whose right answers
-   * overlap are never paired in one match pairs.
-   */
-  readonly rightAnswers?: ReadonlyArray<Face>;
 }
 
 type TextFace = Extract<Face, { readonly _tag: "Text" }>;
 type MapFace = Extract<Face, { readonly _tag: "Map" }>;
-type LanguagesFace = Extract<Face, { readonly _tag: "Languages" }>;
 type PeriodicTableFace = Extract<Face, { readonly _tag: "PeriodicTable" }>;
 
 /**
  * One way an Exercise can ask about a Concept: in which Game, and from which
  * prompt to which answer. The Session builder fills in the rest, such as the
- * wrong options. A Concept may have several templates with the same key,
- * variants of one Exercise, such as one per official language: the key is
- * picked first, then one of its variants.
+ * wrong options.
  */
 export type ExerciseTemplate =
   | (TemplateBase<"MultipleChoice"> & { readonly answer: Face })
   | (TemplateBase<"MatchPairs"> & { readonly answer: Face })
   | (TemplateBase<"TypeAnswer"> & {
-      readonly answer: TextFace | LanguagesFace;
+      readonly answer: TextFace;
       /** Every name the Learner may type; the first is the spelling given as the solution. */
       readonly accepted: readonly [string, ...Array<string>];
       /** No typo is forgiven, as in a date, where one digit off is another answer. */
@@ -99,15 +89,15 @@ export interface CourseShape {
 export interface Course extends CourseShape {
   /** Stable: stored with live Sessions and sent by the web app, e.g. "flags-and-capitals". */
   readonly id: string;
-  /** As the Learner reads it, e.g. "Drapeaux et capitales". */
+  /** As the Learner reads it, e.g. "Pays du monde". */
   readonly title: string;
 }
 
-/** The real Flags & capitals Course. */
-export const flagsAndCapitalsInCatalogue: Course = {
+/** The real Pays du monde Course. */
+export const countriesOfTheWorldInCatalogue: Course = {
   id: "flags-and-capitals",
-  title: "Drapeaux et capitales",
-  ...flagsAndCapitalsCourse(flagsAndCapitals),
+  title: "Pays du monde",
+  ...countriesOfTheWorldCourse(countriesOfTheWorld),
 };
 
 /**
@@ -201,7 +191,7 @@ export class Courses extends Context.Service<
 
   /** The app's real Courses. */
   static readonly layerLive = Courses.layer([
-    flagsAndCapitalsInCatalogue,
+    countriesOfTheWorldInCatalogue,
     elementsInCatalogue,
     historyInCatalogue,
   ]);
