@@ -38,6 +38,7 @@ test("flag and capital Concepts are introduced in Course order, each with its ow
       learner: [
         ...inProgress(["FR", "DE", "BE", "CH"], 5),
         ...inProgress(["FR", "BE", "CH"], 5, "capital"),
+        ...inProgress(["FR", "DE", "BE", "CH"], 5, "location"),
       ],
     },
   });

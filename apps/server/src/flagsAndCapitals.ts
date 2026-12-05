@@ -10,7 +10,7 @@ import type { CourseShape, Question } from "./Course.ts";
 const conceptId = (country: Country, kind: FactKind): string => `${country.code}/${kind}`;
 
 /** The Facts of one country, in the order they are introduced. */
-const factKinds: ReadonlyArray<FactKind> = ["flag", "capital"];
+const factKinds: ReadonlyArray<FactKind> = ["flag", "capital", "location"];
 
 interface FactKindAdapter {
   /** How the Fact kind is named after the country, as in "France (drapeau)". */
@@ -20,6 +20,7 @@ interface FactKindAdapter {
 }
 
 const flag = (country: Country) => ({ _tag: "Flag", countryCode: country.code }) as const;
+const map = (country: Country) => ({ _tag: "Map", countryCode: country.code }) as const;
 const countryName = (country: Country) => ({ _tag: "Text", text: country.name }) as const;
 /** The capital shown to the Learner: the first official one. */
 const capitalName = (country: Country) =>
@@ -101,6 +102,30 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         prompt: capitalName(country),
         answer: countryName(country),
         accepted: countryNames(country),
+      },
+    ],
+  },
+  location: {
+    name: "carte",
+    introduction: (country) => ({
+      heading: "Nouveau pays sur la carte",
+      fact: map(country),
+      subject: countryName(country),
+    }),
+    questions: (country) => [
+      {
+        game: "MultipleChoice",
+        key: "map-to-name",
+        text: "Quel est ce pays\u202f?",
+        prompt: map(country),
+        answer: countryName(country),
+      },
+      {
+        game: "MultipleChoice",
+        key: "name-to-map",
+        text: "Où se trouve ce pays\u202f?",
+        prompt: countryName(country),
+        answer: map(country),
       },
     ],
   },

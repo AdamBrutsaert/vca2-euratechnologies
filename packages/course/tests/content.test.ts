@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { flagsAndCapitals } from "../src/index.ts";
+import { worldMap } from "../src/map.ts";
 
 const countries = flagsAndCapitals.lessons.flatMap((lesson) => lesson.countries);
 
@@ -29,6 +30,18 @@ describe("the Flags & capitals Course", () => {
       }
       const flag = new URL(`../flags/${country.code.toLowerCase()}.svg`, import.meta.url);
       expect(existsSync(flag), `flag of ${country.code}`).toBe(true);
+    }
+  });
+
+  it("gives every country, microstates included, a shape on the world map", () => {
+    const sprite = readFileSync(new URL("../map/world.svg", import.meta.url), "utf8");
+    for (const country of countries) {
+      expect(sprite, `shape of ${country.code}`).toMatch(
+        new RegExp(`<path id="${country.code}" d="m[^"]+"`),
+      );
+      const [x0, y0, x1, y1] = worldMap.countries[country.code]?.box ?? [1, 1, 0, 0];
+      const inMap = 0 <= x0 && x0 <= x1 && x1 <= worldMap.width && 0 <= y0 && y0 <= y1;
+      expect(inMap && y1 <= worldMap.height, `box of ${country.code}`).toBe(true);
     }
   });
 });

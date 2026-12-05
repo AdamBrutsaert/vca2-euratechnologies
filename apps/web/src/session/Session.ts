@@ -338,10 +338,10 @@ const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: I
         .children(introduction.heading),
       h.figure.class("introduction").children(
         // The caption names the country, so the image adds nothing to read out.
-        FaceView(h, introduction.fact, { flagAlt: "" }),
+        FaceView(h, introduction.fact, { alt: "" }),
         h.figcaption
           .class("introduction-subject")
-          .children(FaceView(h, introduction.subject, { flagAlt: "" })),
+          .children(FaceView(h, introduction.subject, { alt: "" })),
       ),
     ),
     h.div
@@ -356,10 +356,15 @@ const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: I
   );
 
 /**
- * Names a flag option by its number: its country would give the answer away.
- * The number is shown on the option too, so everyone can refer to it.
+ * Names a flag or map option by its number: its country would give the
+ * answer away. The number is shown on the option too, so everyone can refer to it.
  */
-const flagOptionName = (index: number) => `Drapeau ${index + 1}`;
+const pictureOptionName = (face: Face, index: number) =>
+  `${face._tag === "Map" ? "Carte" : "Drapeau"} ${index + 1}`;
+
+/** What to call a Face while the Learner is asked to identify it. */
+const promptAlt = (face: Face) =>
+  face._tag === "Map" ? "Carte\u00a0: pays à identifier" : "Drapeau à identifier";
 
 /** The ID of an Exercise's heading, so a field can point at the question it answers. */
 const questionId = "exercise-question";
@@ -384,14 +389,14 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
   const solution = feedback?.solution._tag === "MultipleChoice" ? feedback.solution.optionId : null;
   const solutionIndex = game.options.findIndex((option) => option.id === solution);
   const locked = !canPick(model);
-  const flagOptions = game.options.every((option) => option.face._tag === "Flag");
+  const pictureOptions = game.options.every((option) => option.face._tag !== "Text");
   return h.div.class("step").children(
     h.div.class("step-body").children(
       StepTitle(h, model),
-      h.div.class("prompt").children(FaceView(h, game.prompt, { flagAlt: "Drapeau à identifier" })),
+      h.div.class("prompt").children(FaceView(h, game.prompt, { alt: promptAlt(game.prompt) })),
       h.ol
         .class("options")
-        .attr("data-layout", flagOptions ? "flags" : undefined)
+        .attr("data-layout", pictureOptions ? "pictures" : undefined)
         .children(
           ...game.options.map((option, index) => {
             const isSolution = option.id === solution;
@@ -414,7 +419,9 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
                     .children(String(index + 1)),
                   h.span
                     .class("option-label")
-                    .children(FaceView(h, option.face, { flagAlt: flagOptionName(index) })),
+                    .children(
+                      FaceView(h, option.face, { alt: pictureOptionName(option.face, index) }),
+                    ),
                   isSolution && Icon(h, "check"),
                   isSolution && h.span.class("visually-hidden").children("(bonne réponse)"),
                   isWrongPick && Icon(h, "cross"),
@@ -425,7 +432,7 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
         ),
     ),
     FeedbackFooter(h, model, (face) =>
-      face._tag === "Text" ? face.text : flagOptionName(solutionIndex).toLowerCase(),
+      face._tag === "Text" ? face.text : pictureOptionName(face, solutionIndex).toLowerCase(),
     ),
   );
 };

@@ -34,7 +34,7 @@ export const TypeAnswer = <M>(
   return h.div.class("step").children(
     h.div.class("step-body").children(
       heading,
-      h.div.class("prompt").children(FaceView(h, game.prompt, { flagAlt: "Drapeau à identifier" })),
+      h.div.class("prompt").children(FaceView(h, game.prompt, { alt: "Drapeau à identifier" })),
       // Keyed by Exercise, so a new Exercise starts with an empty field.
       h.form
         .key(exerciseId)
