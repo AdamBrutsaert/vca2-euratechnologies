@@ -26,7 +26,6 @@ const makeApp = () =>
       ]),
       Layer.provide(HttpServer.layerServices),
     ),
-    { disableLogger: true },
   );
 
 export default {
