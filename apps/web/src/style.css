@@ -838,8 +838,27 @@ button:disabled {
   cursor: default;
 }
 
+/* A long name breaks rather than widen its column past the screen. */
+.pair-item .option-label {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
 .pair-item[data-layout="flag"] {
   padding: var(--space-2);
+}
+
+/* A flag is as tall as the screen allows five pairs and the feedback to fit, not as wide as its column. */
+.pair-item[data-layout="flag"] .option-label {
+  display: flex;
+  justify-content: center;
+}
+
+.pair-item .flag {
+  width: auto;
+  max-width: 100%;
+  height: min(5.5rem, 8dvh);
+  object-fit: contain;
 }
 
 .pair-item[data-layout="flag"] .option-key {
@@ -2633,11 +2652,12 @@ button.lesson-badge {
   gap: var(--space-3);
 }
 
-/* Tall enough to aim at a country, short enough to leave the controls in view. */
+/* Tall enough to aim at a country, short enough to leave the controls and,
+   once answered, the legend in view above the feedback. */
 .map-canvas {
   display: block;
   width: 100%;
-  height: clamp(13rem, 42dvh, 28rem);
+  height: clamp(13rem, 37dvh, 28rem);
   border-radius: var(--radius-md);
   background: var(--color-map-sea);
   outline: 1px solid oklch(0 0 0 / 0.1);
@@ -2791,9 +2811,8 @@ button.lesson-badge {
   gap: var(--space-3);
 }
 
-/* The whole table fits a phone's width, so no group is out of sight; cells are
-   small there, but a tap only selects one, and the Learner sees which before
-   confirming. Below about 360px, the table scrolls sideways. */
+/* Every cell is at least 24px, big enough to tap: on a phone, the table is
+   wider than the screen and scrolls sideways. */
 .ptable-scroll {
   overflow-x: auto;
   padding: 4px;
@@ -2802,7 +2821,7 @@ button.lesson-badge {
 /* A label column and row, the 7 periods, a gap, then the lanthanides and actinides. */
 .ptable-grid {
   display: grid;
-  grid-template-columns: 0.75rem repeat(18, minmax(1.125rem, 1fr));
+  grid-template-columns: 0.75rem repeat(18, minmax(1.5rem, 1fr));
   grid-template-rows: auto repeat(7, auto) var(--space-2) repeat(2, auto);
   gap: 1px;
   max-width: 40rem;
