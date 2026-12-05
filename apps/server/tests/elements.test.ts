@@ -51,6 +51,9 @@ const answerRight = (exercise: Exercise): Answer => {
         : asked.symbol.toLowerCase();
     return { _tag: "TypeAnswer", text };
   }
+  if (game._tag === "PlaceInPeriodicTable") {
+    return { _tag: "PlaceInPeriodicTable", number: elementOf(textOf(game.prompt)).number };
+  }
   if (game._tag !== "MultipleChoice") throw new Error(`Unexpected ${game._tag}`);
   const prompt = textOf(game.prompt);
   const asked = elementOf(prompt);
@@ -60,8 +63,12 @@ const answerRight = (exercise: Exercise): Answer => {
   return { _tag: "MultipleChoice", optionId: options[0]!.id };
 };
 
-/** Plays one Session of the Science fixture to its end, answering everything right. */
-const playScience = (client: Client, learnerId: string) =>
+/** Plays one Session of the Science fixture to its end, answering everything right unless `answer` says otherwise. */
+const playScience = (
+  client: Client,
+  learnerId: string,
+  answer: (exercise: Exercise) => Answer = answerRight,
+) =>
   Effect.gen(function* () {
     const started = yield* client.sessions.start({
       payload: { learnerId, courseId: science.id },
@@ -71,7 +78,7 @@ const playScience = (client: Client, learnerId: string) =>
     while (turns.length < 100) {
       const answered = yield* client.sessions.answer({
         params: { sessionId: started.sessionId },
-        payload: { exerciseId: exercise.id, answer: answerRight(exercise) },
+        payload: { exerciseId: exercise.id, answer: answer(exercise) },
       });
       turns.push({ exercise, answered });
       if (answered.next._tag === "Finished") return { turns, summary: answered.next.summary };
@@ -109,7 +116,7 @@ test("the Science Course is listed, its Lessons the rows of the periodic table",
   expect(progress.unseen).toBe(118);
 });
 
-test("a Science Session introduces elements in Course order, by symbol, name and family", async () => {
+test("a Science Session introduces elements in Course order, by symbol, name and family, each shown in its cell of the periodic table", async () => {
   const { turns } = await runScenario((client) => playScience(client, "learner"), {
     courses: [science],
   });
@@ -121,18 +128,21 @@ test("a Science Session introduces elements in Course order, by symbol, name and
       heading: "Nouveau non-métal",
       fact: { _tag: "Text", text: "H" },
       subject: { _tag: "Text", text: "Hydrogène" },
+      context: { _tag: "PeriodicTable", number: 1 },
     },
     {
       conceptId: "element/He",
       heading: "Nouveau gaz noble",
       fact: { _tag: "Text", text: "He" },
       subject: { _tag: "Text", text: "Hélium" },
+      context: { _tag: "PeriodicTable", number: 2 },
     },
     {
       conceptId: "element/Li",
       heading: "Nouveau métal alcalin",
       fact: { _tag: "Text", text: "Li" },
       subject: { _tag: "Text", text: "Lithium" },
+      context: { _tag: "PeriodicTable", number: 3 },
     },
   ]);
   const names = turns.flatMap(({ answered }) =>
@@ -172,5 +182,34 @@ test("a family question offers other families as its wrong options", async () =>
     const options = game.options.map(({ face }) => textOf(face));
     expect(new Set(options).size).toBe(options.length);
     expect(options.every((option) => families.has(option))).toBe(true);
+  }
+});
+
+test("at Recall level, an element is placed in the periodic table: its own cell is right, any other is wrong", async () => {
+  const seeded = inFixture.map(({ symbol }) => ({ conceptId: `element/${symbol}`, mastery: 3 }));
+  let placements = 0;
+  const { turns } = await runScenario(
+    (client) =>
+      playScience(client, "learner", (exercise) => {
+        const right = answerRight(exercise);
+        if (right._tag !== "PlaceInPeriodicTable") return right;
+        // Every other placement taps the next cell along.
+        placements++;
+        return placements % 2 === 1 ? { ...right, number: right.number + 1 } : right;
+      }),
+    { courses: [science], mastery: { learner: seeded } },
+  );
+
+  const placed = turns.filter(({ exercise }) => exercise.game._tag === "PlaceInPeriodicTable");
+  expect(placed.length).toBeGreaterThanOrEqual(2);
+  for (const [index, { exercise, answered }] of placed.entries()) {
+    if (exercise.game._tag !== "PlaceInPeriodicTable") continue;
+    const { number } = elementOf(textOf(exercise.game.prompt));
+    expect(exercise.game.instruction).toBe("Où se trouve cet élément dans le tableau périodique ?");
+    expect(answered.feedback).toMatchObject({
+      verdict: index % 2 === 0 ? "wrong" : "correct",
+      correctAnswer: { _tag: "PeriodicTable", number },
+      solution: { _tag: "PlaceInPeriodicTable", number },
+    });
   }
 });

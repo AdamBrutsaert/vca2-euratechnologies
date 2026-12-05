@@ -33,6 +33,7 @@ interface TemplateBase<G extends Game["_tag"]> {
 type TextFace = Extract<Face, { readonly _tag: "Text" }>;
 type MapFace = Extract<Face, { readonly _tag: "Map" }>;
 type LanguagesFace = Extract<Face, { readonly _tag: "Languages" }>;
+type PeriodicTableFace = Extract<Face, { readonly _tag: "PeriodicTable" }>;
 
 /**
  * One way an Exercise can ask about a Concept: in which Game, and from which
@@ -49,7 +50,8 @@ export type ExerciseTemplate =
       /** Every name the Learner may type; the first is the spelling given as the solution. */
       readonly accepted: readonly [string, ...Array<string>];
     })
-  | (TemplateBase<"PickOnMap"> & { readonly answer: MapFace });
+  | (TemplateBase<"PickOnMap"> & { readonly answer: MapFace })
+  | (TemplateBase<"PlaceInPeriodicTable"> & { readonly answer: PeriodicTableFace });
 
 /**
  * What the Session engine knows about a Course. Everything specific to a
