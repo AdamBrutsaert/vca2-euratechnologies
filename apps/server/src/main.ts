@@ -25,6 +25,10 @@ const AuthLive = Layer.unwrap(
       baseURL: yield* Config.String("BETTER_AUTH_URL").pipe(
         Config.withDefault("http://localhost:5173"),
       ),
+      google: {
+        clientId: yield* Config.String("GOOGLE_CLIENT_ID").pipe(Config.withDefault("")),
+        clientSecret: yield* Config.String("GOOGLE_CLIENT_SECRET").pipe(Config.withDefault("")),
+      },
     };
     return Option.isSome(url)
       ? Auth.layerPostgres({ ...options, connectionString: Redacted.value(url.value) })

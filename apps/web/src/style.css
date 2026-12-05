@@ -1954,6 +1954,18 @@ button:disabled {
   display: none;
 }
 
+.account-alternative {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.account-or {
+  margin: 0;
+  text-align: center;
+  font: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+
 .account-switch {
   margin: 0;
   color: var(--color-text-secondary);
