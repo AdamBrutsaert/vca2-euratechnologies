@@ -1,9 +1,10 @@
 import { Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Dialog } from "@effect/ui-kit";
-import { CourseProgress, type LessonProgress } from "@vca2/contracts";
+import { CourseIcon, CourseProgress, type LessonProgress } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { Icon } from "../components/Icon.ts";
+import { CourseIconView } from "../courses/courseLook.ts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { type LessonState, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { layOutLessonGraph } from "./lessonGraphLayout.ts";
@@ -22,6 +23,8 @@ export const LessonGraphProps = Schema.Struct({
   progress: CourseProgress,
   /** The Lessons a Session just changed, played once as the graph appears. */
   opening: Schema.NullOr(LessonOpening),
+  /** The Course's icon, drawn on each open Lesson's node; its colour comes from the themed page. */
+  courseIcon: Schema.NullOr(CourseIcon),
 });
 
 const LessonGraphModel = Schema.Struct({
@@ -44,12 +47,15 @@ export const LessonGraphEvents = UiSchema.TaggedEnum({
 });
 
 // Sizes in CSS pixels; the stylesheet gives the nodes the same width and height.
-const nodeWidth = 168;
-const nodeHeight = 64;
-const columnWidth = 188;
-const rowHeight = 104;
+// A node is a round button with its title under it; the edges leave from under
+// the title and land on the top of the next round.
+const nodeWidth = 136;
+const nodeHeight = 148;
+const columnWidth = 156;
+const rowHeight = 184;
 
-const ringRadius = 15;
+// The ring around the round, in its 88×88 box.
+const ringRadius = 40;
 
 const nodeIdPrefix = "lesson-node-";
 const nodeId = (lessonId: string) => `${nodeIdPrefix}${lessonId}`;
@@ -83,35 +89,59 @@ const nodeCaption = (lesson: LessonProgress, state: LessonState, suggested: bool
         ? "Conseillée"
         : `${lesson.mastered} / ${totalOf(lesson)} maîtrisés`;
 
-/** A ring filled by the share of the Lesson's Concepts Mastered, with a lock or a check in it. */
-const ProgressRing = <M>(h: Html.H<M>, lesson: LessonProgress, state: LessonState) => {
+/**
+ * The node's round: a 3D disc in the Course colour with the Course icon,
+ * grey with a lock when Locked, gold with a star when Completed, in a ring
+ * filled by the share of the Lesson's Concepts Mastered. When its lock just
+ * broke, the lock is drawn over it, breaking.
+ */
+const LessonRound = <M>(
+  h: Html.H<M>,
+  lesson: LessonProgress,
+  state: LessonState,
+  courseIcon: CourseIcon | null,
+  unlocking: boolean,
+) => {
   const total = totalOf(lesson);
   const share = total === 0 ? 0 : (lesson.mastered / total) * 100;
   return h.span
-    .class("lesson-node-ring")
+    .class("lesson-node-round")
     .attr("aria-hidden", "true")
     .children(
-      h.svg.attrs({ viewBox: "0 0 36 36", width: "36", height: "36" }).children(
-        h.circle
-          .class("lesson-node-ring-track")
-          .attrs({ cx: "18", cy: "18", r: String(ringRadius) }),
-        share > 0 &&
-          h.circle.class("lesson-node-ring-fill").attrs({
-            cx: "18",
-            cy: "18",
-            r: String(ringRadius),
-            pathLength: "100",
-            "stroke-dasharray": `${share} 100`,
-            transform: "rotate(-90 18 18)",
-          }),
-      ),
-      state === "locked" ? Icon(h, "lock") : state === "completed" ? Icon(h, "check") : undefined,
+      h.svg
+        .class("lesson-node-ring")
+        .attrs({ viewBox: "0 0 88 88", width: "88", height: "88" })
+        .children(
+          h.circle
+            .class("lesson-node-ring-track")
+            .attrs({ cx: "44", cy: "44", r: String(ringRadius) }),
+          share > 0 &&
+            h.circle.class("lesson-node-ring-fill").attrs({
+              cx: "44",
+              cy: "44",
+              r: String(ringRadius),
+              pathLength: "100",
+              "stroke-dasharray": `${share} 100`,
+              transform: "rotate(-90 44 44)",
+            }),
+        ),
+      h.span
+        .class("lesson-node-face")
+        .children(
+          state === "locked"
+            ? Icon(h, "lock")
+            : state === "completed"
+              ? Icon(h, "star")
+              : courseIcon !== null && CourseIconView(h, courseIcon),
+        ),
+      // The lock it had, breaking: drawn only, the Lesson is open now.
+      unlocking && h.span.class("lesson-node-breaking-lock").children(Icon(h, "lock")),
     );
 };
 
 /**
  * The Course's Lessons as the graph of their Prerequisites, top to bottom:
- * each Lesson a small node with its progress, linked to the Lessons it opens.
+ * each Lesson a round node with its progress, linked to the Lessons it opens.
  * A tap on a node opens the Lesson's card in a dialog, a bottom sheet on a
  * phone, with its counts and the button to play it. The nodes come in Course
  * order, so a screen reader reads them as the list; the lines are only drawn.
@@ -228,13 +258,13 @@ export const LessonGraph = Html.component({
                                 ),
                             )
                             .children(
-                              ProgressRing(h, lesson, state),
-                              // The lock it had, breaking: drawn only, the Lesson is open now.
-                              beat?.kind === "unlock" &&
-                                h.span
-                                  .class("lesson-node-breaking-lock")
-                                  .attr("aria-hidden", "true")
-                                  .children(Icon(h, "lock")),
+                              LessonRound(
+                                h,
+                                lesson,
+                                state,
+                                h.props.courseIcon,
+                                beat?.kind === "unlock",
+                              ),
                               h.span
                                 .class("lesson-node-text")
                                 .children(

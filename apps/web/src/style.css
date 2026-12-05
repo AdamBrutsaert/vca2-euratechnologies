@@ -65,6 +65,26 @@
   --bronze-700: oklch(0.5 0.09 50);
   --silver-300: oklch(0.86 0.01 250);
   --silver-600: oklch(0.58 0.015 250);
+  /* The other seven Divisions, each a gem: a light fill and a dark edge. */
+  --sapphire-400: oklch(0.72 0.13 255);
+  --sapphire-700: oklch(0.5 0.15 260);
+  --ruby-400: oklch(0.68 0.17 15);
+  --ruby-700: oklch(0.5 0.17 15);
+  --emerald-400: oklch(0.78 0.13 165);
+  --emerald-700: oklch(0.5 0.1 165);
+  --amethyst-400: oklch(0.72 0.13 305);
+  --amethyst-700: oklch(0.48 0.16 305);
+  --pearl-200: oklch(0.94 0.02 80);
+  --pearl-600: oklch(0.58 0.03 70);
+  --obsidian-600: oklch(0.42 0.05 285);
+  --obsidian-900: oklch(0.26 0.03 285);
+  --diamond-200: oklch(0.9 0.07 210);
+  --diamond-600: oklch(0.55 0.1 220);
+  /* Achievement badges: mid-tone discs that carry a white pictogram. */
+  --badge-orange-600: oklch(0.55 0.17 40);
+  --badge-amber-600: oklch(0.58 0.13 78);
+  --badge-teal-600: oklch(0.55 0.1 195);
+  --badge-teal-800: oklch(0.4 0.07 200);
 
   --color-bg-page: var(--gray-50);
   --color-bg-surface: var(--gray-0);
@@ -95,10 +115,20 @@
   --color-danger-bg: var(--red-100);
   --color-danger-border: var(--red-600);
   --color-danger-text: var(--red-800);
+  /* The feedback banner's button: white on success solid 7.0:1, on danger
+     solid 6.6:1; its edge on the banner's background 7.7:1 and 7.5:1. */
+  --color-success-solid: var(--green-700);
+  --color-success-edge: var(--green-800);
+  --color-danger-solid: var(--red-700);
+  --color-danger-edge: var(--red-800);
   --color-streak: var(--orange-600);
   --color-streak-bg: var(--orange-100);
   --color-gold: var(--gold-500);
   --color-gold-bg: var(--gold-100);
+  /* On gold, icons and text are dark: 9.2:1. Gold on surface is only 1.9:1,
+     so a gold shape wears its edge, 4.0:1 on surface. */
+  --color-on-gold: var(--gray-900);
+  --color-gold-edge: var(--xp-700);
   /* Text on the streak background: 6.2:1. The hottest Run's flame and ring: 4.0:1 on it. */
   --color-streak-text: var(--orange-800);
   --color-run-hot: var(--red-600);
@@ -115,6 +145,46 @@
   --color-medal-silver-edge: var(--silver-600);
   --color-medal-gold: var(--xp-400);
   --color-medal-gold-edge: var(--xp-700);
+  /* The other Divisions' edges on surface: sapphire 6.1:1, ruby 6.6:1,
+     emerald 5.7:1, amethyst 7.1:1, pearl 4.3:1, obsidian 15.6:1 (its fill
+     8.6:1), diamond 4.7:1. */
+  --color-medal-sapphire: var(--sapphire-400);
+  --color-medal-sapphire-edge: var(--sapphire-700);
+  --color-medal-ruby: var(--ruby-400);
+  --color-medal-ruby-edge: var(--ruby-700);
+  --color-medal-emerald: var(--emerald-400);
+  --color-medal-emerald-edge: var(--emerald-700);
+  --color-medal-amethyst: var(--amethyst-400);
+  --color-medal-amethyst-edge: var(--amethyst-700);
+  --color-medal-pearl: var(--pearl-200);
+  --color-medal-pearl-edge: var(--pearl-600);
+  --color-medal-obsidian: var(--obsidian-600);
+  --color-medal-obsidian-edge: var(--obsidian-900);
+  --color-medal-diamond: var(--diamond-200);
+  --color-medal-diamond-edge: var(--diamond-600);
+  /* A filled icon's highlight, and a muted one (no Streak yet, locked). */
+  --color-icon-shine: var(--gray-0);
+  --color-icon-muted: var(--gray-200);
+  --color-icon-muted-edge: var(--gray-500);
+  /* Daily goal target: coral, its edge on surface 9.2:1. */
+  --color-icon-goal: var(--coral-600);
+  --color-icon-goal-edge: var(--coral-800);
+  /* Achievement badges: the white pictogram on its disc reaches 4.4:1 or
+     more (coral 4.7, orange 5.2, amber 4.4, sky 4.6, violet 5.5, teal 4.6),
+     and so does the disc on surface. The edge is a darker ring. */
+  --color-on-badge: var(--gray-0);
+  --color-badge-coral: var(--coral-600);
+  --color-badge-coral-edge: var(--coral-800);
+  --color-badge-orange: var(--badge-orange-600);
+  --color-badge-orange-edge: var(--orange-800);
+  --color-badge-amber: var(--badge-amber-600);
+  --color-badge-amber-edge: var(--amber-800);
+  --color-badge-sky: var(--sky-600);
+  --color-badge-sky-edge: var(--sky-800);
+  --color-badge-violet: var(--violet-600);
+  --color-badge-violet-edge: var(--violet-800);
+  --color-badge-teal: var(--badge-teal-600);
+  --color-badge-teal-edge: var(--badge-teal-800);
   /* Map: highlight on land 3.8:1, on sea 5.0:1; land on sea 1.3:1. It stays
      blue: a map semantic, not the brand. */
   --color-map-sea: var(--gray-100);
@@ -495,6 +565,9 @@ button:disabled {
 
 .session {
   padding: 0;
+  /* Hides the feedback banner while it slides up from below; a clip, so the
+     footer still sticks. */
+  overflow-y: clip;
 }
 
 .session-header {
@@ -521,7 +594,7 @@ button:disabled {
   position: absolute;
   inset-block: 0;
   border-radius: inherit;
-  background: var(--color-accent-solid);
+  background: var(--course-solid);
   transition: width 300ms var(--ease-out);
 }
 
@@ -670,7 +743,7 @@ button:disabled {
   place-items: center;
   min-height: 9rem;
   padding: var(--space-8) var(--space-6);
-  background: var(--color-accent-subtle);
+  background: var(--course-subtle);
   animation: intro-card-fact-in 500ms var(--ease-out) both;
 }
 
@@ -687,7 +760,7 @@ button:disabled {
 .intro-card-fact > .face-text {
   font: var(--text-title);
   font-size: 2.25rem;
-  color: var(--color-accent-text);
+  color: var(--course-on-subtle);
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -864,8 +937,8 @@ button:disabled {
 }
 
 .option[data-picked] {
-  border-color: var(--color-accent-solid);
-  background: var(--color-accent-subtle);
+  border-color: var(--course-solid);
+  background: var(--course-subtle);
 }
 
 .option[data-state="correct"] {
@@ -1169,8 +1242,8 @@ button:disabled {
 }
 
 .timeline-place:hover:not(:has(:disabled)) {
-  border-color: var(--color-accent-solid);
-  background: var(--color-accent-subtle);
+  border-color: var(--course-solid);
+  background: var(--course-subtle);
 }
 
 .timeline-place:has(:focus-visible) {
@@ -1190,8 +1263,8 @@ button:disabled {
 .timeline-place:has(:checked),
 .timeline-place[data-state] {
   border-style: solid;
-  border-color: var(--color-accent-solid);
-  background: var(--color-accent-subtle);
+  border-color: var(--course-solid);
+  background: var(--course-subtle);
 }
 
 .timeline-place:has(:checked) .timeline-place-hint,
@@ -1250,12 +1323,66 @@ button:disabled {
   cursor: default;
 }
 
+/* The feedback banner: once answered, the footer becomes a green or red
+   panel with a rounded top, Lolo peeking over its rim. It slides up from the
+   bottom when motion is allowed and simply appears otherwise. Green and red
+   only say right and wrong, so its button leaves the coral too. */
 .feedback[data-verdict="correct"] {
-  background: var(--color-success-bg);
+  --banner-bg: var(--color-success-bg);
+  --banner-rim: var(--color-success-border);
+  --banner-ink: var(--color-success-text);
+  --banner-solid: var(--color-success-solid);
+  --banner-edge: var(--color-success-edge);
 }
 
 .feedback[data-verdict="wrong"] {
-  background: var(--color-danger-bg);
+  --banner-bg: var(--color-danger-bg);
+  --banner-rim: var(--color-danger-border);
+  --banner-ink: var(--color-danger-text);
+  --banner-solid: var(--color-danger-solid);
+  --banner-edge: var(--color-danger-edge);
+}
+
+.feedback[data-verdict] {
+  /* How far Lolo rises above the rim. */
+  --banner-peek: 1.25rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-lg);
+  background: var(--banner-bg);
+  box-shadow:
+    inset 0 3px 0 var(--banner-rim),
+    0 -8px 24px oklch(0 0 0 / 0.08);
+  color: var(--banner-ink);
+}
+
+.feedback[data-verdict] > .feedback-lolo {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-block-start: calc(-1 * (var(--space-4) + var(--banner-peek)));
+}
+
+.feedback[data-verdict] > .feedback-message {
+  grid-column: 2;
+}
+
+.feedback[data-verdict] > .button,
+.feedback[data-verdict] > .mastered-burst {
+  grid-column: 1 / -1;
+}
+
+.feedback[data-verdict] > .button-primary {
+  --button-edge: var(--banner-edge);
+  background: var(--banner-solid);
+  color: var(--color-on-accent);
+}
+
+@media (hover: hover) {
+  .feedback[data-verdict] > .button-primary:hover {
+    background: color-mix(in oklch, var(--banner-solid), var(--banner-edge));
+  }
 }
 
 .feedback-message {
@@ -1267,16 +1394,39 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font: var(--text-heading);
+  font: var(--text-title);
+  font-size: 1.5rem;
 }
 
-.feedback[data-verdict="correct"] .feedback-verdict {
-  color: var(--color-success-text);
+/* The verdict's mark on a disc: white on the rim colour, 3.7:1 and 4.7:1. */
+.feedback-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  background: var(--banner-rim);
+  color: var(--color-on-accent);
 }
 
-.feedback[data-verdict="wrong"] .feedback-verdict,
-.feedback[data-verdict="wrong"] .feedback-detail {
-  color: var(--color-danger-text);
+.feedback-badge .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 3;
+}
+
+.feedback-answer {
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.feedback-answer-label {
+  font-weight: 700;
+}
+
+.feedback-answer strong {
+  font-weight: 900;
 }
 
 .feedback-status {
@@ -1314,13 +1464,35 @@ button:disabled {
     }
   }
 
-  /* The verdict icon lands with a bounce when right, a wobble when wrong. */
-  .feedback[data-verdict="correct"] .feedback-verdict .icon {
+  /* The banner rises from below the window, then Lolo pops over its rim. */
+  .feedback[data-verdict] {
+    animation: banner-up 300ms var(--ease-out) both;
+  }
+
+  .feedback-lolo {
+    animation: lolo-peek 450ms var(--ease-overshoot) 150ms both;
+  }
+
+  /* The verdict mark lands with a bounce when right, a wobble when wrong. */
+  .feedback[data-verdict="correct"] .feedback-badge {
     animation: verdict-right 400ms var(--ease-overshoot) both;
   }
 
-  .feedback[data-verdict="wrong"] .feedback-verdict .icon {
+  .feedback[data-verdict="wrong"] .feedback-badge {
     animation: verdict-wrong 400ms var(--ease-out) both;
+  }
+}
+
+@keyframes banner-up {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes lolo-peek {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
   }
 }
 
@@ -1411,7 +1583,10 @@ button:disabled {
 /* Settings above the page intro, such as the mute toggle. */
 .page-toolbar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  row-gap: var(--space-1);
   margin-block: calc(-1 * var(--space-4));
 }
 
@@ -1552,6 +1727,13 @@ button:disabled {
 .course-badge .icon {
   width: 1.75rem;
   height: 1.75rem;
+}
+
+/* The Course page's title, its badge before it. */
+.course-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .back-link {
@@ -1975,16 +2157,18 @@ button.lesson-badge {
   overflow: visible;
 }
 
-/* Dashed until the Prerequisite is Completed, then solid green like every Mastered sign. */
+/* Dashed until the Prerequisite is Completed, then a solid path in the Course colour. */
 .lesson-graph-edge {
   fill: none;
   stroke: var(--color-border-control);
-  stroke-width: 2;
-  stroke-dasharray: 4 4;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 7;
 }
 
 .lesson-graph-edge[data-done] {
-  stroke: var(--color-success-border);
+  stroke: var(--course-solid);
+  stroke-width: 4;
   stroke-dasharray: none;
 }
 
@@ -1997,76 +2181,118 @@ button.lesson-badge {
 /* The same size as the layout in LessonGraph.ts. */
 .lesson-graph-item {
   position: absolute;
-  width: 168px;
-  height: 64px;
+  width: 136px;
+  height: 148px;
 }
 
+/* A round 3D button in the Course colour, its title under it. The whole item
+   is the button, so the title is part of its name and of its tap target. */
 .lesson-node {
+  --round-edge: var(--course-solid-edge);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   width: 100%;
   height: 100%;
-  padding: 0 var(--space-3) 0 var(--space-2);
-  border: 1px solid var(--color-border-subtle);
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
-  box-shadow: 0 1px 2px color-mix(in oklch, var(--gray-900) 8%, transparent);
-  text-align: start;
-  transition: background-color 150ms ease-out;
+  background: none;
+  text-align: center;
 }
 
-.lesson-node-ring {
+/* The ring (88px) around the face (64px), which stands on its 3D edge. */
+.lesson-node-round {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  color: var(--color-text-secondary);
+  width: 88px;
+  height: 88px;
 }
 
-.lesson-node-ring svg {
+.lesson-node-ring {
   position: absolute;
-  inset: 0;
-}
-
-.lesson-node-ring .icon {
-  position: relative;
-  width: 1rem;
-  height: 1rem;
+  top: 0;
+  left: 0;
 }
 
 .lesson-node-ring-track {
   fill: none;
   stroke: var(--color-bg-track);
-  stroke-width: 4;
+  stroke-width: 6;
 }
 
+/* Mastered is green everywhere, as in the Lesson's card. */
 .lesson-node-ring-fill {
   fill: none;
   stroke: var(--color-success-border);
-  stroke-width: 4;
+  stroke-width: 6;
   stroke-linecap: round;
+}
+
+.lesson-node-face {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background: var(--course-solid);
+  box-shadow:
+    0 var(--press-depth) 0 var(--round-edge),
+    inset 0 3px 0 color-mix(in oklch, var(--gray-0) 25%, transparent);
+  color: var(--course-on-solid);
+  transition:
+    translate 100ms ease-out,
+    box-shadow 100ms ease-out,
+    filter 150ms ease-out;
+}
+
+.lesson-node-face .icon {
+  width: 2rem;
+  height: 2rem;
+  stroke-width: 2.25;
+}
+
+.lesson-node:active .lesson-node-face {
+  translate: 0 var(--press-depth);
+  box-shadow:
+    0 0 0 var(--round-edge),
+    inset 0 3px 0 color-mix(in oklch, var(--gray-0) 25%, transparent);
+}
+
+@media (hover: hover) {
+  .lesson-node:hover .lesson-node-face {
+    filter: brightness(1.08);
+  }
 }
 
 .lesson-node-text {
   display: grid;
   gap: 0.125rem;
+  justify-items: center;
   min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--space-1);
 }
 
 .lesson-node-title {
   display: -webkit-box;
   overflow: hidden;
   font: var(--text-caption);
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 800;
   color: var(--color-text);
+  text-wrap: balance;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .lesson-node-caption {
+  max-width: 100%;
   overflow: hidden;
   color: var(--color-text-secondary);
   font: var(--text-caption);
@@ -2075,55 +2301,73 @@ button.lesson-badge {
   text-overflow: ellipsis;
 }
 
+/* Completed: gold with a star, the star dark on the gold (9.2:1). */
 .lesson-node[data-state="completed"] {
-  border-color: var(--color-success-border);
+  --round-edge: var(--color-gold-edge);
 }
 
-.lesson-node[data-state="completed"] .lesson-node-ring,
-.lesson-node[data-state="completed"] .lesson-node-caption {
-  color: var(--color-success-text);
+.lesson-node[data-state="completed"] .lesson-node-face {
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  outline: 2px solid var(--color-gold-edge);
+  outline-offset: -2px;
 }
 
-/* A Locked Lesson steps back, as in the list. */
+.lesson-node[data-state="completed"] .lesson-node-face .icon {
+  fill: currentColor;
+}
+
+/* A Locked Lesson steps back: grey, with a lock (5.3:1), outlined like a control. */
 .lesson-node[data-state="locked"] {
-  border-style: dashed;
-  border-color: var(--color-border-control);
-  background: var(--color-bg-subtle);
-  box-shadow: none;
+  --round-edge: var(--color-border-control);
+}
+
+.lesson-node[data-state="locked"] .lesson-node-face {
+  background: var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  outline: 2px solid var(--color-border-control);
+  outline-offset: -2px;
 }
 
 .lesson-node[data-state="locked"] .lesson-node-title {
   color: var(--color-text-secondary);
 }
 
-.lesson-node[data-suggested] {
-  border-color: var(--color-accent-solid);
-  box-shadow: 0 0 0 1px var(--color-accent-solid);
+/* The Lesson to play next stands out: a coral halo around its round. */
+.lesson-node[data-suggested] .lesson-node-round::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: 100px;
+  height: 100px;
+  border: 3px solid var(--color-accent-solid);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
 }
 
 .lesson-node[data-suggested] .lesson-node-caption {
   color: var(--color-accent-text);
+  font-weight: 800;
 }
 
-@media (hover: hover) {
-  .lesson-node:hover {
-    background: var(--color-bg-subtle);
+@media (prefers-reduced-motion: no-preference) {
+  /* The halo breathes, softly, to say "here". */
+  .lesson-node[data-suggested] .lesson-node-round::before {
+    animation: lesson-suggested-breathe 2400ms ease-in-out infinite;
   }
 }
 
-/* Lesson opening: after a Session, each Lesson it Completed fills with gold,
-   then the edges to each Lesson it opened light up and its lock breaks. Each
-   beat starts at its --opening-at, from lessonOpening.ts. With reduced motion,
-   the graph shows its final state and the list only highlights. */
-.lesson-node[data-opening] {
-  position: relative;
-  isolation: isolate;
+@keyframes lesson-suggested-breathe {
+  50% {
+    scale: 1.06;
+  }
 }
 
-.lesson-node[data-opening] .lesson-node-text {
-  position: relative;
-}
-
+/* Lesson opening: after a Session, each Lesson it Completed turns gold, then
+   the edges to each Lesson it opened light up and its lock breaks. Each beat
+   starts at its --opening-at, from lessonOpening.ts. With reduced motion, the
+   graph shows its final state and the list only highlights. */
 .lesson-node-breaking-lock {
   display: none;
 }
@@ -2141,39 +2385,44 @@ button.lesson-badge {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lesson-node[data-opening="fill"]::before {
+  /* The Course colour it had wipes away, uncovering the gold. */
+  .lesson-node[data-opening="fill"] .lesson-node-face::before {
     content: "";
     position: absolute;
     z-index: -1;
     inset: 0;
     border-radius: inherit;
-    background: var(--color-gold);
-    opacity: 0;
+    background: var(--course-solid);
     animation: lesson-gold-fill 1200ms var(--ease-out) var(--opening-at) both;
   }
 
-  .lesson-node[data-opening="unlock"] {
+  .lesson-node[data-opening="fill"] .lesson-node-face .icon {
+    animation: lesson-star-pop 1200ms var(--ease-overshoot) var(--opening-at) both;
+  }
+
+  .lesson-node[data-opening="unlock"] .lesson-node-face {
     animation: lesson-unlock 600ms var(--ease-overshoot) var(--opening-at) both;
   }
 
+  /* Over the face, the same size, grey like a Locked face. */
   .lesson-node-breaking-lock {
     position: absolute;
-    top: 50%;
-    left: var(--space-2);
+    top: 12px;
+    left: 12px;
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    margin-top: -18px;
+    width: 64px;
+    height: 64px;
     border-radius: var(--radius-full);
-    background: var(--color-bg-subtle);
+    background: var(--color-border-subtle);
+    box-shadow: inset 0 0 0 2px var(--color-border-control);
     color: var(--color-text-secondary);
     animation: lesson-lock-break 600ms var(--ease-out) var(--opening-at) both;
   }
 
   .lesson-node-breaking-lock .icon {
-    width: 1rem;
-    height: 1rem;
+    width: 2rem;
+    height: 2rem;
   }
 
   .lesson-graph-edge[data-opening="light"] {
@@ -2185,23 +2434,32 @@ button.lesson-badge {
   }
 }
 
-/* Sweeps in from the left, glows, then fades to the Completed look. */
+/* The Course colour covers the gold, then wipes off it from the left. */
 @keyframes lesson-gold-fill {
-  0% {
-    opacity: 1;
-    clip-path: inset(0 100% 0 0);
-  }
-  45% {
-    opacity: 1;
+  0%,
+  20% {
     clip-path: inset(0 0 0 0);
   }
-  60% {
+  70%,
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+/* The star lands as the gold shows. */
+@keyframes lesson-star-pop {
+  0%,
+  30% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  70% {
     opacity: 1;
-    clip-path: inset(0 0 0 0);
+    scale: 1.2;
   }
   100% {
-    opacity: 0;
-    clip-path: inset(0 0 0 0);
+    opacity: 1;
+    scale: 1;
   }
 }
 
@@ -2361,6 +2619,202 @@ button.lesson-badge {
 }
 
 /* ==========================================================================
+   Reward icons, and the rewards in a page's toolbar
+   ========================================================================== */
+
+/* A filled reward: the body in its colour outlined by its darker edge (the
+   edge carries the 3:1), a lighter core and a white shine. */
+.reward-icon {
+  --reward-fill: var(--color-medal-gold);
+  --reward-core: var(--color-icon-xp);
+  --reward-edge: var(--color-medal-gold-edge);
+  overflow: visible;
+}
+
+.reward-icon .reward-body {
+  fill: var(--reward-fill);
+  stroke: var(--reward-edge);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.reward-icon .reward-core {
+  fill: var(--reward-core);
+}
+
+.reward-icon .reward-edge {
+  fill: var(--reward-edge);
+}
+
+.reward-icon .reward-line {
+  fill: none;
+  stroke: var(--reward-edge);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.reward-icon .reward-shine {
+  fill: none;
+  stroke: var(--color-icon-shine);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.reward-icon[data-reward="flame"] {
+  --reward-fill: var(--color-icon-flame);
+  --reward-core: var(--color-icon-flame-core);
+  --reward-edge: var(--color-icon-flame-edge);
+}
+
+.reward-icon[data-reward="bolt"] {
+  --reward-fill: var(--color-icon-xp);
+  --reward-core: var(--color-icon-shine);
+  --reward-edge: var(--color-icon-xp-edge);
+}
+
+.reward-icon[data-reward="goal"] {
+  --reward-fill: var(--color-icon-goal);
+  --reward-core: var(--color-bg-surface);
+  --reward-edge: var(--color-icon-goal-edge);
+}
+
+/* The trophy's cup takes its Division's colour, its star a lighter core. */
+.reward-icon[data-reward="trophy"] {
+  --reward-core: var(--color-icon-shine);
+}
+
+.reward-icon[data-division="Bronze"] {
+  --reward-fill: var(--color-medal-bronze);
+  --reward-edge: var(--color-medal-bronze-edge);
+}
+
+.reward-icon[data-division="Silver"] {
+  --reward-fill: var(--color-medal-silver);
+  --reward-edge: var(--color-medal-silver-edge);
+}
+
+.reward-icon[data-division="Sapphire"] {
+  --reward-fill: var(--color-medal-sapphire);
+  --reward-edge: var(--color-medal-sapphire-edge);
+}
+
+.reward-icon[data-division="Ruby"] {
+  --reward-fill: var(--color-medal-ruby);
+  --reward-edge: var(--color-medal-ruby-edge);
+}
+
+.reward-icon[data-division="Emerald"] {
+  --reward-fill: var(--color-medal-emerald);
+  --reward-edge: var(--color-medal-emerald-edge);
+}
+
+.reward-icon[data-division="Amethyst"] {
+  --reward-fill: var(--color-medal-amethyst);
+  --reward-edge: var(--color-medal-amethyst-edge);
+}
+
+.reward-icon[data-division="Pearl"] {
+  --reward-fill: var(--color-medal-pearl);
+  --reward-edge: var(--color-medal-pearl-edge);
+}
+
+.reward-icon[data-division="Obsidian"] {
+  --reward-fill: var(--color-medal-obsidian);
+  --reward-edge: var(--color-medal-obsidian-edge);
+}
+
+.reward-icon[data-division="Diamond"] {
+  --reward-fill: var(--color-medal-diamond);
+  --reward-edge: var(--color-medal-diamond-edge);
+}
+
+/* Not earned yet: grey, outlined like a control. */
+.reward-icon[data-muted] {
+  --reward-fill: var(--color-icon-muted);
+  --reward-core: var(--color-bg-surface);
+  --reward-edge: var(--color-icon-muted-edge);
+}
+
+/* The Streak and XP total, large, at the start of a main screen's buttons. */
+.reward-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* On a phone they share a row with the back link: compact. */
+.reward-bar-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-bar-item .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+@media (min-width: 30rem) {
+  .reward-bar {
+    gap: var(--space-3);
+    margin-inline-end: var(--space-2);
+  }
+
+  .reward-bar-item {
+    font: var(--text-heading);
+  }
+
+  .reward-bar-item .icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+
+.reward-bar-item[data-reward="streak"][data-active] {
+  color: var(--color-streak-text);
+}
+
+.reward-bar-item[data-reward="streak"]:not([data-active]) {
+  color: var(--color-text-secondary);
+}
+
+.reward-bar-unit {
+  font: var(--text-label);
+  color: var(--color-text-secondary);
+}
+
+/* A lit flame flickers twice once the bar shows it. */
+@media (prefers-reduced-motion: no-preference) {
+  .reward-bar-item[data-reward="streak"][data-active] .icon {
+    transform-origin: 50% 90%;
+    animation: reward-flicker 2.4s ease-in-out 1s 2;
+  }
+}
+
+@keyframes reward-flicker {
+  0%,
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+  25% {
+    scale: 1.06 0.96;
+    rotate: -3deg;
+  }
+  60% {
+    scale: 0.97 1.05;
+    rotate: 2deg;
+  }
+}
+
+/* ==========================================================================
    Daily goal and Streak
    ========================================================================== */
 
@@ -2383,16 +2837,15 @@ button.lesson-badge {
   gap: var(--space-2);
 }
 
-/* Grey until there is a Streak to keep. */
+/* The flame is grey until there is a Streak to keep. */
 .streak .icon {
-  width: 1.75rem;
-  height: 1.75rem;
-  color: var(--color-border-control);
+  width: 2rem;
+  height: 2rem;
 }
 
-.streak[data-active] .icon {
-  color: var(--color-streak);
-  fill: var(--color-streak);
+.daily-goal-progress .icon {
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 /* Holds the flame and, when the Streak goes up, its burst. */
@@ -2552,10 +3005,8 @@ button.lesson-badge {
 }
 
 .daily-goal-met .streak-flame .icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--color-streak);
-  fill: var(--color-streak);
+  width: 3rem;
+  height: 3rem;
 }
 
 .daily-goal-met-text {
@@ -2583,25 +3034,12 @@ button.lesson-badge {
    XP
    ========================================================================== */
 
-.xp-total,
 .xp-earned-value {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.xp-total .icon,
-.xp-earned-value .icon {
-  color: var(--color-accent-text);
-  fill: var(--color-accent-subtle);
-}
-
-.xp-total-value {
-  font: var(--text-label);
-  font-variant-numeric: tabular-nums;
-}
-
-.xp-total-label,
 .xp-earned-detail {
   color: var(--color-text-secondary);
   text-wrap: pretty;
@@ -2619,8 +3057,8 @@ button.lesson-badge {
 }
 
 .xp-earned-value .icon {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2rem;
+  height: 2rem;
 }
 
 /* ==========================================================================
@@ -2646,23 +3084,131 @@ button.lesson-badge {
   background: var(--color-bg-surface);
 }
 
+/* The badge, with a padlock pinned to it while locked. */
 .achievement-emblem {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.achievement-emblem .achievement-badge {
+  width: 100%;
+  height: 100%;
 }
 
 .achievement[data-unlocked] {
   border-color: var(--color-streak);
 }
 
-.achievement[data-unlocked] .achievement-emblem {
-  background: var(--color-streak-bg);
-  color: var(--color-streak);
+/* Locked: the badge loses its colour and fades back; the padlock says why. */
+.achievement:not([data-unlocked]) .achievement-badge {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.achievement-lock {
+  position: absolute;
+  right: -0.125rem;
+  bottom: -0.125rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  box-shadow: 0 0 0 1px var(--color-border-control);
+  color: var(--color-text-secondary);
+}
+
+.achievement-lock .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* An Achievement's badge: a disc with a darker rim, a white pictogram, and the
+   number it counts on a ribbon. Its tone picks the colours. */
+.achievement-badge {
+  --badge: var(--color-badge-coral);
+  --badge-edge: var(--color-badge-coral-edge);
+  display: block;
+}
+
+.achievement-badge[data-tone="orange"] {
+  --badge: var(--color-badge-orange);
+  --badge-edge: var(--color-badge-orange-edge);
+}
+
+.achievement-badge[data-tone="amber"] {
+  --badge: var(--color-badge-amber);
+  --badge-edge: var(--color-badge-amber-edge);
+}
+
+.achievement-badge[data-tone="sky"] {
+  --badge: var(--color-badge-sky);
+  --badge-edge: var(--color-badge-sky-edge);
+}
+
+.achievement-badge[data-tone="violet"] {
+  --badge: var(--color-badge-violet);
+  --badge-edge: var(--color-badge-violet-edge);
+}
+
+.achievement-badge[data-tone="teal"] {
+  --badge: var(--color-badge-teal);
+  --badge-edge: var(--color-badge-teal-edge);
+}
+
+.achievement-badge-disc {
+  fill: var(--badge);
+  stroke: var(--badge-edge);
+  stroke-width: 3;
+}
+
+.achievement-badge-ring {
+  fill: none;
+  stroke: var(--color-on-badge);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
+  opacity: 0.45;
+}
+
+.achievement-badge-shine {
+  fill: none;
+  stroke: var(--color-icon-shine);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.achievement-badge-fill {
+  fill: var(--color-on-badge);
+}
+
+.achievement-badge-stroke {
+  fill: none;
+  stroke: var(--color-on-badge);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.achievement-badge-cut {
+  fill: var(--badge);
+}
+
+.achievement-badge-ribbon rect {
+  fill: var(--color-on-badge);
+  stroke: var(--badge-edge);
+  stroke-width: 1.5;
+}
+
+.achievement-badge-ribbon text {
+  fill: var(--badge-edge);
+  font-family: var(--font-sans);
+  font-size: 8px;
+  font-weight: 900;
 }
 
 .achievement-text {
@@ -2739,16 +3285,13 @@ button.lesson-badge {
 .achievement-card-emblem {
   display: grid;
   place-items: center;
-  width: 8rem;
-  height: 8rem;
-  border-radius: var(--radius-full);
-  background: var(--color-streak-bg);
-  color: var(--color-streak);
+  width: 9rem;
+  height: 9rem;
 }
 
-.achievement-card-emblem .icon {
-  width: 4.5rem;
-  height: 4.5rem;
+.achievement-card-emblem .achievement-badge {
+  width: 100%;
+  height: 100%;
 }
 
 .achievement-card-title {
@@ -3444,10 +3987,9 @@ button.lesson-badge {
 }
 
 .league-button .icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
   flex: none;
-  color: var(--color-streak);
 }
 
 .league,
@@ -3461,6 +4003,9 @@ button.lesson-badge {
 }
 
 .league-week {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font: var(--text-caption);
   color: var(--color-text-secondary);
@@ -3911,7 +4456,16 @@ button.lesson-badge {
   }
 
   .feedback[data-verdict] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
     border-block-start-color: transparent;
+  }
+
+  .feedback[data-verdict] > .feedback-lolo {
+    margin-block-start: calc(-1 * (var(--space-6) + var(--banner-peek)));
+  }
+
+  .feedback[data-verdict] > .button {
+    grid-column: 3;
   }
 
   /* Before an answer, the feedback bar is empty: no line, no room taken. */
@@ -4007,9 +4561,8 @@ button.lesson-badge {
 
 .league-climb-place .icon {
   align-self: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  fill: var(--color-accent-subtle);
+  width: 2rem;
+  height: 2rem;
 }
 
 .league-climb-place .count-up-value[data-animated] {

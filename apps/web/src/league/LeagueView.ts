@@ -9,6 +9,7 @@ import {
 import { Icon } from "../components/Icon.ts";
 import { LoloScene } from "../components/LoloScene.ts";
 import { Lolo, type LoloExpression } from "../components/Lolo.ts";
+import { RewardIcon } from "../components/RewardIcon.ts";
 
 /** Each Division as the Learner reads it. */
 export const divisionNames: Record<Division, string> = {
@@ -174,7 +175,12 @@ export const LeagueView = <M>(
         .children(
           league.lastWeek !== undefined && LastWeekView(h, league.lastWeek),
           league.lastWeek === undefined && LoloScene(h, { scene: "league-not-started" }),
-          h.p.class("league-week").children(weekLine(league.division, league.weekEndsAt)),
+          h.p
+            .class("league-week")
+            .children(
+              RewardIcon(h, "trophy", { division: league.division }),
+              weekLine(league.division, league.weekEndsAt),
+            ),
           h.p
             .class("lead")
             .children(
@@ -188,7 +194,12 @@ export const LeagueView = <M>(
         .class("league")
         .children(
           league.lastWeek !== undefined && LastWeekView(h, league.lastWeek),
-          h.p.class("league-week").children(weekLine(league.division, league.weekEndsAt)),
+          h.p
+            .class("league-week")
+            .children(
+              RewardIcon(h, "trophy", { division: league.division }),
+              weekLine(league.division, league.weekEndsAt),
+            ),
           h.div
             .class("league-mood")
             .children(

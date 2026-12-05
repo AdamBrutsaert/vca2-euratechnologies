@@ -7,6 +7,7 @@ import {
   CourseListing,
   CourseProgress,
   DailyGoal,
+  Division,
   LeagueStatus,
   SessionKind,
   SessionSummary,
@@ -18,13 +19,16 @@ import { AchievementCard } from "./achievements/AchievementCard.ts";
 import { AchievementsView, unlockedCount } from "./achievements/AchievementsView.ts";
 import { Account, AccountState, loadAccount, ResetLink } from "./account/Account.ts";
 import { CourseListView } from "./courses/CourseListView.ts";
+import { CourseBadge, courseTheme } from "./courses/courseLook.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
 import { greetingScene, LoloScene } from "./components/LoloScene.ts";
+import { RewardBar } from "./components/RewardBar.ts";
+import { RewardIcon } from "./components/RewardIcon.ts";
 import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloPopup.ts";
 import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
-import { LeagueView } from "./league/LeagueView.ts";
+import { divisionNames, LeagueView } from "./league/LeagueView.ts";
 import { browserTimeZone, forgetLearnerId } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { LessonGraph } from "./progress/LessonGraph.ts";
@@ -57,7 +61,6 @@ import {
   tipsToFind,
   TipsState,
 } from "./tips/tips.ts";
-import { XpTotalView } from "./xp/XpView.ts";
 import { back, forward, sessionIn } from "./screenTransitions.ts";
 
 export const AppProps = Schema.Struct({
@@ -151,6 +154,11 @@ export const AppModel = Schema.Struct({
   /** The Locked Lesson touched last: the Locked Tip points at it. */
   lockedLessonTouched: Schema.NullOr(Schema.String),
   league: LeagueState,
+  /**
+   * The Division of the Account's League, for the toolbar's trophy; null until
+   * known, or without an Account.
+   */
+  division: Schema.NullOr(Division),
   /** The summary of the Session that just ended. */
   summary: Schema.NullOr(SessionSummary),
   /**
@@ -489,8 +497,18 @@ const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
     .on("click", onClick)
     .children(Icon(h, "user"), account._tag === "SignedIn" ? account.name : "Se connecter");
 
-/** What every main screen's toolbar ends with, in the same order: Achievements, League, sound. */
-const PageButtons = (h: Html.H<typeof AppMessage.Type>, muted: boolean) => [
+/** The Streak and XP total, as far as they are known, for a main screen's toolbar. */
+const PageRewards = (h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.Type) =>
+  RewardBar(h, {
+    streak: model.dailyGoal?.streak ?? null,
+    xp: model.courseProgress._tag === "Loaded" ? model.courseProgress.progress.xp : null,
+  });
+
+/**
+ * What every main screen's toolbar ends with, in the same order: Achievements,
+ * League (its trophy coloured by Division), sound.
+ */
+const PageButtons = (h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.Type) => [
   h.button
     .class("icon-button")
     .attrs({ type: "button", "aria-label": "Mes succès" })
@@ -500,8 +518,12 @@ const PageButtons = (h: Html.H<typeof AppMessage.Type>, muted: boolean) => [
     .class("league-button")
     .attr("type", "button")
     .on("click", AppMessage.ClickedLeague())
-    .children(Icon(h, "trophy"), "Ligue"),
-  MuteToggle(h, muted, AppMessage.ToggledMute()),
+    .children(
+      RewardIcon(h, "trophy", { division: model.division ?? undefined }),
+      model.division !== null && h.span.class("visually-hidden").children("Ligue "),
+      model.division === null ? "Ligue" : divisionNames[model.division],
+    ),
+  MuteToggle(h, model.muted, AppMessage.ToggledMute()),
 ];
 
 /** The Course progress on the Course page: each Lesson playable, as a graph or a list. */
@@ -523,7 +545,7 @@ const HomeCourseProgress = (
     opening: playingOpening,
     graph: () =>
       LessonGraph(h, {
-        props: { progress, opening: playingOpening },
+        props: { progress, opening: playingOpening, courseIcon: model.course?.icon ?? null },
         onEmit: {
           RequestedPlay: ({ lessonId }) => AppMessage.RequestedPlayLessonGraph({ lessonId }),
           TouchedLocked: ({ lessonId }) => AppMessage.TouchedLockedLesson({ lessonId }),
@@ -585,6 +607,7 @@ export const AppNoDeps = Html.component({
       lessonOpening: null,
       lockedLessonTouched: null,
       league: loadingLeague,
+      division: null,
       summary: null,
       achievementCards: [],
       streakWentUp: false,
@@ -597,6 +620,7 @@ export const AppNoDeps = Html.component({
       LoadCourses.make({}),
       LoadDailyGoal.make({ learnerId: $.props.learnerId }),
       LoadAccount.make({}),
+      LoadLeague.make({}),
       LoadTipsSeen.make({ learnerId: $.props.learnerId }).pipe(
         Command.map((seen) =>
           seen === null
@@ -689,6 +713,7 @@ export const AppNoDeps = Html.component({
         achievementCards: () => cards,
         streakWentUp: () => summary.dailyGoalJustMet,
         dailyGoal: () => summary.courseProgress.dailyGoal,
+        division: (division) => summary.league?.division ?? division,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
         tips: (tips) =>
@@ -756,7 +781,7 @@ export const AppNoDeps = Html.component({
     // Signing in or out may change whose Daily goal it is.
     LeftAccount: ($) =>
       $.evolve({ screen: () => "courses" as const, resetLink: () => null })
-        .run(focusTitle, LoadDailyGoal.make({ learnerId: $.props.learnerId }))
+        .run(focusTitle, LoadDailyGoal.make({ learnerId: $.props.learnerId }), LoadLeague.make({}))
         .viewTransition(back),
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ClickedLeague: ($) =>
@@ -770,7 +795,10 @@ export const AppNoDeps = Html.component({
         .run(focusTitle, LoadLeague.make({}))
         .viewTransition(forward),
     SucceededLoadLeague: ($, { league }) =>
-      $.evolve({ league: () => LeagueState.cases.Loaded.make({ league }) }),
+      $.evolve({
+        league: () => LeagueState.cases.Loaded.make({ league }),
+        division: () => (league._tag === "NoAccount" ? null : league.division),
+      }),
     FailedLoadLeague: ($) => $.evolve({ league: () => LeagueState.cases.FailedToLoad.make({}) }),
     ClickedRetryLoadLeague: ($) =>
       $.evolve({ league: () => loadingLeague }).run(LoadLeague.make({})),
@@ -883,7 +911,8 @@ export const AppNoDeps = Html.component({
               .class("page-toolbar")
               .children(
                 AccountButton(h, model.account, AppMessage.ClickedAccount()),
-                ...PageButtons(h, model.muted),
+                PageRewards(h, model),
+                ...PageButtons(h, model),
               ),
             h.div.class("page-intro").children(
               model.courses._tag === "Loaded"
@@ -932,7 +961,7 @@ export const AppNoDeps = Html.component({
         ),
       model.screen === "home" &&
         model.course !== null &&
-        h.div.class("screen screen-page").children(
+        h.div.attrs({ class: "screen screen-page", ...courseTheme(model.course.color) }).children(
           h.div.class("page-body page-body-course").children(
             h.div
               .class("page-toolbar")
@@ -942,7 +971,8 @@ export const AppNoDeps = Html.component({
                   .attr("type", "button")
                   .on("click", AppMessage.ClickedAllCourses())
                   .children(Icon(h, "arrow-left"), "Tous les cours"),
-                ...PageButtons(h, model.muted),
+                PageRewards(h, model),
+                ...PageButtons(h, model),
               ),
             h.div.class("page-intro").children(
               Lolo(h, {
@@ -956,9 +986,9 @@ export const AppNoDeps = Html.component({
               }),
               h.h1
                 .ref(ScreenTitle)
-                .class("title")
+                .class("title course-title")
                 .attr("tabindex", "-1")
-                .children(model.course.title),
+                .children(CourseBadge(h, model.course.icon), model.course.title),
               // Rendered before it has text, so screen readers announce what lands in it.
               h.div
                 .class("course-progress-status")
@@ -975,8 +1005,6 @@ export const AppNoDeps = Html.component({
                       .children("Ta progression n’a pas pu être chargée. Vérifie ta connexion."),
                 ),
             ),
-            model.courseProgress._tag === "Loaded" &&
-              XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
               HomeCourseProgress(h, model.courseProgress.progress, model),
           ),
@@ -1063,6 +1091,7 @@ export const AppNoDeps = Html.component({
           props: {
             learnerId: h.props.learnerId,
             courseId: model.course.courseId,
+            color: model.course.color,
             lessonId: model.lessonId,
             kind: model.sessionKind,
             muted: model.muted,

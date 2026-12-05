@@ -1,6 +1,6 @@
 import type { Html } from "@effect/ui/html";
 import type { AchievementListing } from "@vca2/contracts";
-import { Icon } from "../components/Icon.ts";
+import { AchievementBadge } from "./AchievementBadge.ts";
 
 /** How many confetti pieces fall on a card. */
 const confettiCount = 28;
@@ -66,7 +66,9 @@ export const AchievementCard = <M>(
                   ? `Succès débloqué · ${options.position} sur ${options.count}`
                   : "Succès débloqué",
               ),
-            h.span.class("achievement-card-emblem").children(Icon(h, "award")),
+            h.span
+              .class("achievement-card-emblem")
+              .children(AchievementBadge(h, achievement.achievementId)),
             h.h2.class("achievement-card-title").attr("id", titleId).children(achievement.title),
             h.p
               .class("achievement-card-description")

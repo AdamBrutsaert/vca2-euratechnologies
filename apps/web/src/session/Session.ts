@@ -5,8 +5,10 @@ import {
   Answer,
   AnsweredExercise,
   Api,
+  CourseColor,
   Exercise,
   type Face,
+  type Feedback,
   type Introduction,
   PairingAttempt,
   recallGames,
@@ -19,6 +21,8 @@ import {
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { FaceView } from "../components/FaceView.ts";
+import { Lolo } from "../components/Lolo.ts";
+import { courseTheme } from "../courses/courseLook.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
 import { IntroductionCard } from "./IntroductionCard.ts";
@@ -78,6 +82,8 @@ type PlayingModel = Extract<SessionModel, { _tag: "Playing" }>;
 export const SessionProps = Schema.Struct({
   learnerId: Schema.String,
   courseId: Schema.String,
+  /** The Course's colour, worn by the progress bar, Introduction cards and picked options. */
+  color: CourseColor,
   /** The Lesson a Regular Session is played in; null for Weak spots, which spans the Course. */
   lessonId: Schema.NullOr(Schema.String),
   kind: SessionKind,
@@ -476,6 +482,7 @@ export const SessionNoDeps = Html.component({
       case "Starting":
         return h.div
           .class("screen session")
+          .attrs(courseTheme(h.props.color))
           .children(
             SessionHeader(h, h.props, null),
             h.div
@@ -553,28 +560,31 @@ export const SessionNoDeps = Html.component({
           );
       case "Playing": {
         const introduction = currentIntroduction(model);
-        return h.div.class("screen session").children(
-          SessionHeader(h, h.props, model),
-          // Rendered before it has text, so screen readers announce what lands in it.
-          h.div
-            .class("session-notice")
-            .attrs({ role: "status" })
-            .children(
-              model.replacedLostSession &&
-                h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
-            ),
-          introduction !== undefined
-            ? IntroductionCard(h, {
-                introduction,
-                heading: h.h1
-                  .ref(StepHeading)
-                  .class("step-heading")
-                  .attr("tabindex", "-1")
-                  .children(introduction.heading),
-                onContinue: SessionMessage.ClickedContinueIntroduction(),
-              })
-            : GameStep(h, model),
-        );
+        return h.div
+          .class("screen session")
+          .attrs(courseTheme(h.props.color))
+          .children(
+            SessionHeader(h, h.props, model),
+            // Rendered before it has text, so screen readers announce what lands in it.
+            h.div
+              .class("session-notice")
+              .attrs({ role: "status" })
+              .children(
+                model.replacedLostSession &&
+                  h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
+              ),
+            introduction !== undefined
+              ? IntroductionCard(h, {
+                  introduction,
+                  heading: h.h1
+                    .ref(StepHeading)
+                    .class("step-heading")
+                    .attr("tabindex", "-1")
+                    .children(introduction.heading),
+                  onContinue: SessionMessage.ClickedContinueIntroduction(),
+                })
+              : GameStep(h, model),
+          );
       }
     }
   },
@@ -859,8 +869,27 @@ const PlaceInPeriodicTableStep = (
 };
 
 /**
- * The feedback under an Exercise, and the button to go on. `answerText` names
- * the correct answer in words.
+ * The Concept's Description, when the API sends one with the Feedback. The
+ * contract has no such field yet, so this reads it only if it is there.
+ */
+const descriptionOf = (feedback: Feedback): string | undefined =>
+  "description" in feedback && typeof feedback.description === "string"
+    ? feedback.description
+    : undefined;
+
+/** Lolo's face on the banner: a cheer when a Concept is Mastered, a pout when wrong. */
+const bannerLolo = (feedback: Feedback) =>
+  feedback.verdict === "wrong"
+    ? "sad"
+    : feedback.masteryChanges.some((change) => change.became === "Mastered")
+      ? "celebrating"
+      : "happy";
+
+/**
+ * The feedback banner under an Exercise: once answered, a green or red panel
+ * rises from the bottom with Lolo peeking over its rim, a short verdict, the
+ * right answer when wrong, and the button to go on. `answerText` names the
+ * correct answer in words.
  */
 const FeedbackFooter = (
   h: Html.H<typeof SessionMessage.Type>,
@@ -869,88 +898,105 @@ const FeedbackFooter = (
 ) => {
   const feedback = model.answered?.feedback ?? null;
   const pairs = model.exercise.game._tag === "MatchPairs";
-  return (
-    // Rendered before it has text, so screen readers announce what lands in it.
-    h.div
-      .class("step-footer feedback")
-      .attrs({
-        "data-verdict": feedback?.verdict,
-        ...(feedback?.verdict === "wrong" ? tipAnchor("retry") : {}),
-      })
-      .children(
+  const description = feedback === null ? undefined : descriptionOf(feedback);
+  return h.div
+    .class("step-footer feedback")
+    .attrs({
+      "data-verdict": feedback?.verdict,
+      ...(feedback?.verdict === "wrong" ? tipAnchor("retry") : {}),
+    })
+    .children(
+      feedback !== null &&
         h.div
-          .attrs({ role: "status" })
-          .class("feedback-message")
-          .children(
-            feedback !== null &&
-              h.p.class("feedback-verdict").children(
-                Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
-                pairs
-                  ? feedback.verdict === "correct"
-                    ? "Toutes les paires du premier coup"
-                    : "Paires trouvées, avec des erreurs"
-                  : feedback.verdict === "correct"
-                    ? "Bonne réponse"
-                    : "Mauvaise réponse",
-                // Keyed, so each fly-up mounts and plays afresh.
-                feedback.xpEarned > 0 &&
-                  h.span
-                    .key(`xp-fly-${answerKey(model)}`)
-                    .class("xp-fly")
-                    .children(`+${feedback.xpEarned}\u00a0XP`),
-              ),
-            feedback?.runMilestone != null &&
-              h.p
-                .class("visually-hidden")
-                .children(
-                  `Série de ${feedback.runMilestone.run}\u00a0: +${feedback.runMilestone.bonus}\u00a0XP en bonus`,
-                ),
-            feedback !== null &&
-              feedback.verdict === "wrong" &&
-              h.p
-                .class("feedback-detail")
-                .children(
-                  pairs
-                    ? "Celles que tu as ratées reviendront à la fin de la session."
-                    : `Réponse\u00a0: ${answerText(feedback.correctAnswer)}`,
-                ),
-            feedback?.watchSpelling !== undefined &&
-              h.p
-                .class("feedback-detail")
-                .children(`Attention à l’orthographe\u00a0: ${feedback.watchSpelling}`),
-            ...(feedback?.masteryChanges ?? []).map(
-              (change) =>
-                change.became !== null &&
-                h.p
-                  .class("feedback-detail feedback-status")
-                  .attr("data-became", change.became)
-                  .children(
-                    change.became === "Mastered" && Icon(h, "star"),
-                    change.became === "Mastered"
-                      ? `Maîtrise atteinte\u00a0: ${change.name}`
-                      : `À retravailler\u00a0: ${change.name}`,
-                  ),
+          .key(`lolo-${answerKey(model)}`)
+          .class("feedback-lolo")
+          .children(Lolo(h, { expression: bannerLolo(feedback), size: "small" })),
+      // Rendered before it has text, so screen readers announce what lands in it.
+      h.div
+        .attrs({ role: "status" })
+        .class("feedback-message")
+        .children(
+          feedback !== null &&
+            h.p.class("feedback-verdict").children(
+              h.span
+                .class("feedback-badge")
+                .children(Icon(h, feedback.verdict === "correct" ? "check" : "cross")),
+              feedback.verdict === "correct"
+                ? "Bravo\u202f!"
+                : pairs
+                  ? "Presque\u202f!"
+                  : "Oups\u202f!",
+              // Keyed, so each fly-up mounts and plays afresh.
+              feedback.xpEarned > 0 &&
+                h.span
+                  .key(`xp-fly-${answerKey(model)}`)
+                  .class("xp-fly")
+                  .children(`+${feedback.xpEarned}\u00a0XP`),
             ),
-            model.failedToSubmit &&
-              h.p.class("feedback-detail").children(resendHints[model.exercise.game._tag]),
+          feedback?.runMilestone != null &&
+            h.p
+              .class("visually-hidden")
+              .children(
+                `Série de ${feedback.runMilestone.run}\u00a0: +${feedback.runMilestone.bonus}\u00a0XP en bonus`,
+              ),
+          feedback !== null &&
+            pairs &&
+            h.p
+              .class("feedback-detail")
+              .children(
+                feedback.verdict === "correct"
+                  ? "Toutes les paires du premier coup."
+                  : "Celles que tu as ratées reviendront à la fin de la session.",
+              ),
+          feedback !== null &&
+            !pairs &&
+            feedback.verdict === "wrong" &&
+            h.p
+              .class("feedback-answer")
+              .children(
+                h.span.class("feedback-answer-label").children("Bonne réponse\u00a0:"),
+                " ",
+                h.strong.children(answerText(feedback.correctAnswer)),
+              ),
+          description !== undefined &&
+            feedback?.verdict === "wrong" &&
+            h.p.class("feedback-detail feedback-description").children(description),
+          feedback?.watchSpelling !== undefined &&
+            h.p
+              .class("feedback-detail")
+              .children(`Attention à l’orthographe\u00a0: ${feedback.watchSpelling}`),
+          ...(feedback?.masteryChanges ?? []).map(
+            (change) =>
+              change.became !== null &&
+              h.p
+                .class("feedback-detail feedback-status")
+                .attr("data-became", change.became)
+                .children(
+                  change.became === "Mastered" && Icon(h, "star"),
+                  change.became === "Mastered"
+                    ? `Maîtrise atteinte\u00a0: ${change.name}`
+                    : `À retravailler\u00a0: ${change.name}`,
+                ),
           ),
-        feedback !== null &&
-          model.masteredBurst &&
-          MasteredBurst(h, answerKey(model), masteredNames(feedback)),
-        pairs &&
           model.failedToSubmit &&
-          h.button
-            .class("button button-primary")
-            .attr("type", "button")
-            .on("click", SessionMessage.ClickedResendPairs())
-            .children("Renvoyer"),
-        feedback !== null &&
-          h.button
-            .ref(ContinueButton)
-            .class("button button-primary")
-            .attr("type", "button")
-            .on("click", SessionMessage.ClickedContinue())
-            .children("Continuer"),
-      )
-  );
+            h.p.class("feedback-detail").children(resendHints[model.exercise.game._tag]),
+        ),
+      feedback !== null &&
+        model.masteredBurst &&
+        MasteredBurst(h, answerKey(model), masteredNames(feedback)),
+      pairs &&
+        model.failedToSubmit &&
+        h.button
+          .class("button button-primary")
+          .attr("type", "button")
+          .on("click", SessionMessage.ClickedResendPairs())
+          .children("Renvoyer"),
+      feedback !== null &&
+        h.button
+          .ref(ContinueButton)
+          .class("button button-primary")
+          .attr("type", "button")
+          .on("click", SessionMessage.ClickedContinue())
+          .children("Continuer"),
+    );
 };
