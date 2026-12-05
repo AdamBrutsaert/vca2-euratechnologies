@@ -407,6 +407,7 @@ button:disabled {
 .introduction-subject {
   font: var(--text-display);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* A Fact shown as text, such as a capital: the largest thing on the card. */
