@@ -116,6 +116,12 @@ _Avoid_: Leaderboard, ranking
 A tier of **Leagues**, such as Bronze or Silver. At the end of the week the top of each **League** moves up a Division and the bottom moves down.
 _Avoid_: Rank, tier, level
 
+### Guidance
+
+**Tip**:
+A one-time explanation Lolo, the app's mascot, gives the first time a **Learner** meets a part of the app, such as a **Locked** **Lesson**, a **Retry** or the **Streak**. Once seen it does not come back, unless the Learner asks to see the Tips again. Unlike an **Introduction**, it teaches the app, not a **Concept**.
+_Avoid_: Onboarding (for one Tip), tutorial, hint, coach mark
+
 ### People
 
 **Learner**:
