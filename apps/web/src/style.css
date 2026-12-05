@@ -2264,6 +2264,19 @@ button:disabled {
   display: none;
 }
 
+.account-notice {
+  margin: 0;
+  color: var(--color-success-text);
+}
+
+.account-notice:empty {
+  display: none;
+}
+
+.account-forgot {
+  justify-self: start;
+}
+
 .account-alternative {
   display: grid;
   gap: var(--space-3);

@@ -3,7 +3,7 @@ import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Api, CourseListing, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { Account, AccountState, loadAccount } from "./account/Account.ts";
+import { Account, AccountState, loadAccount, ResetLink } from "./account/Account.ts";
 import { CourseListView } from "./courses/CourseListView.ts";
 import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
@@ -21,6 +21,8 @@ export const AppProps = Schema.Struct({
   learnerId: Schema.String,
   /** Whether sounds were muted on this device when the app opened. */
   muted: Schema.Boolean,
+  /** The password reset link the page was opened from: it opens the Account screen. */
+  resetLink: Schema.NullOr(ResetLink),
 });
 
 /** The Course list as the Courses screen knows it. */
@@ -41,6 +43,8 @@ export const AppModel = Schema.Struct({
   /** `courses` lists the Courses; `home` is the chosen Course's page; `account` signs in and out. */
   screen: Schema.Literals(["courses", "home", "session", "summary", "account"]),
   account: AccountState,
+  /** Until the Learner leaves the Account screen it opened. */
+  resetLink: Schema.NullOr(ResetLink),
   courses: CoursesState,
   /** The Course picked last; set on every screen but `courses` at first. */
   course: Schema.NullOr(CourseListing),
@@ -207,8 +211,9 @@ export const AppNoDeps = Html.component({
 }).make({
   init: ($) =>
     $.set({
-      screen: "courses" as const,
+      screen: $.props.resetLink === null ? ("courses" as const) : ("account" as const),
       account: AccountState.cases.Loading.make({}),
+      resetLink: $.props.resetLink,
       courses: loadingCourses,
       course: null,
       sessions: 0,
@@ -296,7 +301,8 @@ export const AppNoDeps = Html.component({
     ClickedBackHome: ($) => $.evolve({ screen: () => "home" as const }).run(focusTitle),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
     ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
-    LeftAccount: ($) => $.evolve({ screen: () => "courses" as const }).run(focusTitle),
+    LeftAccount: ($) =>
+      $.evolve({ screen: () => "courses" as const, resetLink: () => null }).run(focusTitle),
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ToggledMute: ($) => {
       const muted = !$.model.muted;
@@ -485,7 +491,7 @@ export const AppNoDeps = Html.component({
       model.screen === "account" &&
         Account(h, {
           key: model.account._tag,
-          props: { account: model.account },
+          props: { account: model.account, resetLink: model.resetLink },
           onEmit: { RequestedBack: () => AppMessage.LeftAccount() },
         }),
       model.screen === "summary" &&

@@ -4,6 +4,7 @@ import { Context, Effect, Layer, Option } from "effect";
 import { HttpRouter, type Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Pool } from "pg";
 import { CurrentAccount } from "./CurrentLearner.ts";
+import { emailSender, passwordResetEmail, type SendEmail } from "./email.ts";
 
 // Accounts with Better Auth, inside the API, on the app's own Postgres
 // (ADR 0005). Better Auth serves its own routes under `/api/auth`; the app only
@@ -44,6 +45,13 @@ export interface AuthOptions {
   readonly secret: string;
   /** Where the Learner opens the app, e.g. "https://curio.example". */
   readonly baseURL: string;
+  /** Sends the password reset emails; logs them when absent. */
+  readonly sendEmail?: SendEmail | undefined;
+  /**
+   * Keeps a task (sending an email) running after the response, so a reset
+   * answers as fast whether or not the email has an Account. Awaited when absent.
+   */
+  readonly waitUntil?: ((task: Promise<unknown>) => void) | undefined;
   /**
    * Google's OAuth client, for "Continuer avec Google". Google sign-in is off
    * unless both are set. Google calls back `<baseURL>/api/auth/callback/google`.
@@ -52,12 +60,18 @@ export interface AuthOptions {
 }
 
 const make = (database: BetterAuthOptions["database"], options: AuthOptions) => {
+  const sendEmail = options.sendEmail ?? emailSender({});
   const auth = betterAuth({
     database,
     secret: options.secret,
     baseURL: options.baseURL,
     basePath: "/api/auth",
-    emailAndPassword: { enabled: true },
+    emailAndPassword: {
+      enabled: true,
+      // Better Auth answers the same whether or not the email has an Account.
+      sendResetPassword: ({ user, url }) => sendEmail(passwordResetEmail(user.email, url)),
+    },
+    ...(options.waitUntil && { advanced: { backgroundTasks: { handler: options.waitUntil } } }),
     socialProviders:
       options.google?.clientId && options.google.clientSecret ? { google: options.google } : {},
     telemetry: { enabled: false },

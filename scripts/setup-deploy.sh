@@ -200,7 +200,7 @@ finish() {
 
 run_wizard() {
 
-TOTAL_STAGES=9
+TOTAL_STAGES=10
 ENV_FILE="apps/server/.env"
 
 banner "Deploy on Supabase + Cloudflare (free tiers)"
@@ -342,13 +342,45 @@ fi
 pause
 
 # ── 9 ─────────────────────────────────────────────────────────────────────
+stage "Accounts: password reset emails (Resend)"
+say "Learners who forget their password get a reset link by email, sent through Resend."
+say "Optional: without it the app works, but reset emails only show up in the Worker's logs."
+RESEND_API_KEY=$(_existing RESEND_API_KEY || true)
+EMAIL_FROM=$(_existing EMAIL_FROM || true)
+if confirm "Set up Resend now?"; then
+  open_url "https://resend.com/domains"
+  step "Sign up (free plan), then 'Add Domain' and add the DNS records it shows at your DNS host."
+  step "Wait until the domain shows 'Verified'."
+  note "No domain? Leave the sender empty: Resend's test sender then only delivers to your own Resend address."
+  ask EMAIL_FROM "Sender, e.g. Curio <lolo@your-domain> (Enter for the test sender):" || EMAIL_FROM=""
+  open_url "https://resend.com/api-keys"
+  step "Click 'Create API Key', permission 'Sending access', then copy the key (shown once)."
+  ask_secret RESEND_API_KEY "Paste the API key:"
+  write_env RESEND_API_KEY "$RESEND_API_KEY"
+  set_secret RESEND_API_KEY "$RESEND_API_KEY"   # the deploy uploads it to the Worker
+  if [[ -n "$EMAIL_FROM" ]]; then
+    write_env EMAIL_FROM "$EMAIL_FROM"
+    set_secret EMAIL_FROM "$EMAIL_FROM"
+  fi
+else
+  note "Skipped: reset links are logged instead of sent. Re-run the wizard to add Resend later."
+fi
+pause
+
+# ── 10 ────────────────────────────────────────────────────────────────────
 stage "First deploy"
 say "Pushing to main deploys from GitHub Actions. You can also deploy once from here."
 if confirm "Build the web app and deploy the Worker now?"; then
   (cd apps/web && vp run build)
   secrets_file=$(mktemp)
-  printf '{"BETTER_AUTH_SECRET":"%s","GOOGLE_CLIENT_ID":"%s","GOOGLE_CLIENT_SECRET":"%s"}\n' \
-    "$BETTER_AUTH_SECRET" "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" > "$secrets_file"
+  {
+    printf '{"BETTER_AUTH_SECRET":"%s"' "$BETTER_AUTH_SECRET"
+    [[ -n "${GOOGLE_CLIENT_ID:-}" ]] && printf ',"GOOGLE_CLIENT_ID":"%s"' "$GOOGLE_CLIENT_ID"
+    [[ -n "${GOOGLE_CLIENT_SECRET:-}" ]] && printf ',"GOOGLE_CLIENT_SECRET":"%s"' "$GOOGLE_CLIENT_SECRET"
+    [[ -n "${RESEND_API_KEY:-}" ]] && printf ',"RESEND_API_KEY":"%s"' "$RESEND_API_KEY"
+    [[ -n "${EMAIL_FROM:-}" ]] && printf ',"EMAIL_FROM":"%s"' "${EMAIL_FROM//\"/\\\"}"
+    printf '}\n'
+  } > "$secrets_file"
   (cd apps/server && vp exec wrangler deploy --secrets-file "$secrets_file")
   rm -f "$secrets_file"
   note "The URL is printed above (https://vca2-euratechnologies.<subdomain>.workers.dev)."
