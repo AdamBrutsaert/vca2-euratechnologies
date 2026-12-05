@@ -11,13 +11,10 @@ import {
 } from "./harness.ts";
 
 const dailyGoalOf = (client: Client, learnerId: string, timeZone?: string) =>
-  Effect.map(
-    client.progress.course({
-      params: { learnerId, courseId: fixtureCourseId },
-      query: timeZone === undefined ? {} : { timeZone },
-    }),
-    (progress) => progress.dailyGoal,
-  );
+  client.progress.dailyGoal({
+    params: { learnerId },
+    query: timeZone === undefined ? {} : { timeZone },
+  });
 
 test("a new Learner has a Streak of 0 and has finished 0 of 2 Sessions today", async () => {
   const dailyGoal = await runScenario((client) => dailyGoalOf(client, "new-learner"));

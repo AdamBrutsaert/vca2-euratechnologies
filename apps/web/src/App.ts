@@ -5,6 +5,7 @@ import {
   Api,
   CourseListing,
   CourseProgress,
+  DailyGoal,
   LeagueStatus,
   SessionKind,
   SessionSummary,
@@ -121,6 +122,11 @@ export const AppModel = Schema.Struct({
   /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
   lessonId: Schema.NullOr(Schema.String),
   courseProgress: CourseProgressState,
+  /**
+   * The Learner's Daily goal and Streak, across Courses, shown on the Courses
+   * screen; null until first loaded.
+   */
+  dailyGoal: Schema.NullOr(DailyGoal),
   /** The Locked Lesson touched last: the Locked Tip points at it. */
   lockedLessonTouched: Schema.NullOr(Schema.String),
   league: LeagueState,
@@ -128,7 +134,7 @@ export const AppModel = Schema.Struct({
   summary: Schema.NullOr(SessionSummary),
   /**
    * The Session that just ended made the Streak go up (it met the Daily goal),
-   * so the Streak flame celebrates on the summary and back on Home.
+   * so the Streak flame celebrates on the summary and back on the Courses screen.
    */
   streakWentUp: Schema.Boolean,
   muted: Schema.Boolean,
@@ -150,6 +156,9 @@ export const AppMessage = UiSchema.TaggedEnum({
   SucceededLoadCourseProgress: { progress: CourseProgress },
   FailedLoadCourseProgress: {},
   ClickedRetryLoadCourseProgress: {},
+  SucceededLoadDailyGoal: { dailyGoal: DailyGoal },
+  /** The Daily goal stays as last loaded, or hidden. */
+  FailedLoadDailyGoal: {},
   ClickedPlayLesson: { lessonId: Schema.String },
   RequestedPlayLessonGraph: { lessonId: Schema.String },
   PickedLessonsView: { view: LessonsView },
@@ -265,6 +274,29 @@ export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
                 error._tag === "LearnerBelongsToAccount"
                   ? AppMessage.LostDeviceToAccount()
                   : AppMessage.FailedLoadCourseProgress(),
+            }),
+          );
+    }),
+  );
+}
+
+export class LoadDailyGoal extends Command.Service<LoadDailyGoal>()("app/LoadDailyGoal", {
+  args: { learnerId: Schema.String },
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ learnerId }) =>
+        client.progress
+          .dailyGoal({ params: { learnerId }, query: { timeZone: browserTimeZone() } })
+          .pipe(
+            Effect.match({
+              onSuccess: (dailyGoal) => AppMessage.SucceededLoadDailyGoal({ dailyGoal }),
+              onFailure: (error) =>
+                error._tag === "LearnerBelongsToAccount"
+                  ? AppMessage.LostDeviceToAccount()
+                  : AppMessage.FailedLoadDailyGoal(),
             }),
           );
     }),
@@ -462,6 +494,7 @@ export const AppNoDeps = Html.component({
       sessionKind: "Regular" as const,
       lessonId: null,
       courseProgress: loading,
+      dailyGoal: null,
       lockedLessonTouched: null,
       league: loadingLeague,
       summary: null,
@@ -473,6 +506,7 @@ export const AppNoDeps = Html.component({
       loloPopupsMade: 0,
     }).run(
       LoadCourses.make({}),
+      LoadDailyGoal.make({ learnerId: $.props.learnerId }),
       LoadAccount.make({}),
       LoadTipsSeen.make({ learnerId: $.props.learnerId }).pipe(
         Command.map((seen) =>
@@ -498,11 +532,19 @@ export const AppNoDeps = Html.component({
         focusTitle,
         LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
       ),
-    ClickedAllCourses: ($) => $.evolve({ screen: () => "courses" as const }).run(focusTitle),
+    // Reloaded each time: a new day may have started since.
+    ClickedAllCourses: ($) =>
+      $.evolve({ screen: () => "courses" as const }).run(
+        focusTitle,
+        LoadDailyGoal.make({ learnerId: $.props.learnerId }),
+      ),
+    SucceededLoadDailyGoal: ($, { dailyGoal }) => $.evolve({ dailyGoal: () => dailyGoal }),
+    FailedLoadDailyGoal: ($) => $.model,
     SucceededLoadCourseProgress: ($, { progress }) => {
       const courseProgress = CourseProgressState.cases.Loaded.make({ progress });
       return $.evolve({
         courseProgress: () => courseProgress,
+        dailyGoal: () => progress.dailyGoal,
         tips: (tips) => requestTips(tips, screenTips($.model.screen, courseProgress)),
       });
     },
@@ -545,6 +587,7 @@ export const AppNoDeps = Html.component({
         screen: () => "summary" as const,
         summary: () => summary,
         streakWentUp: () => summary.dailyGoalJustMet,
+        dailyGoal: () => summary.courseProgress.dailyGoal,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
         tips: (tips) =>
@@ -583,8 +626,12 @@ export const AppNoDeps = Html.component({
       }).run(focusTitle),
     LoadedAccount: ($, { account }) => $.evolve({ account: () => account }),
     ClickedAccount: ($) => $.evolve({ screen: () => "account" as const }),
+    // Signing in or out may change whose Daily goal it is.
     LeftAccount: ($) =>
-      $.evolve({ screen: () => "courses" as const, resetLink: () => null }).run(focusTitle),
+      $.evolve({ screen: () => "courses" as const, resetLink: () => null }).run(
+        focusTitle,
+        LoadDailyGoal.make({ learnerId: $.props.learnerId }),
+      ),
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ClickedLeague: ($) =>
       $.evolve({
@@ -711,6 +758,11 @@ export const AppNoDeps = Html.component({
                       .children("Les cours n’ont pas pu être chargés. Vérifie ta connexion."),
                 ),
             ),
+            // The Daily goal and Streak span every Course, so they sit above the list.
+            model.dailyGoal !== null &&
+              DailyGoalView(h, model.dailyGoal, { streakWentUp: model.streakWentUp }).attrs(
+                tipAnchor("daily-goal"),
+              ),
             model.courses._tag === "Loaded" &&
               CourseListView(h, model.courses.courses, (course) =>
                 AppMessage.PickedCourse({ course }),
@@ -768,10 +820,6 @@ export const AppNoDeps = Html.component({
                       .children("Ta progression n’a pas pu être chargée. Vérifie ta connexion."),
                 ),
             ),
-            model.courseProgress._tag === "Loaded" &&
-              DailyGoalView(h, model.courseProgress.progress.dailyGoal, {
-                streakWentUp: model.streakWentUp,
-              }).attrs(tipAnchor("daily-goal")),
             model.courseProgress._tag === "Loaded" &&
               XpTotalView(h, model.courseProgress.progress.xp),
             model.courseProgress._tag === "Loaded" &&
@@ -956,6 +1004,7 @@ function TipView(h: Html.H<typeof AppMessage.Type>, tips: TipsState) {
 export const App = AppNoDeps.pipe(
   Component.provide([
     LoadCourses.layer,
+    LoadDailyGoal.layer,
     LoadCourseProgress.layer,
     LoadAchievements.layer,
     LoadAccount.layer,
