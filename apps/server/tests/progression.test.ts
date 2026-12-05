@@ -8,6 +8,7 @@ import {
   read,
   runScenario,
   type Turn,
+  fixtureCourseId,
 } from "./harness.ts";
 
 const inProgress = (codes: ReadonlyArray<string>, mastery = 1, kind = "flag") =>
@@ -71,7 +72,9 @@ test("reaching Mastery 5 makes a Concept Mastered, the feedback says so, and Mas
   const feedbacks = await runScenario(
     (client) =>
       Effect.gen(function* () {
-        const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId },
+        });
         const feedbacks = [];
         let exercise = started.exercise;
         for (;;) {

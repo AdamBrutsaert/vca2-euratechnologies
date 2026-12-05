@@ -1,0 +1,103 @@
+import type { FlagsAndCapitals } from "@vca2/course";
+import { Effect } from "effect";
+import { expect, test } from "vite-plus/test";
+import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
+import { fixtureCatalogueCourse, fixtureCourseId, runScenario } from "./harness.ts";
+
+/** A second, tiny Course, with Concepts no other Course has. */
+const islands: FlagsAndCapitals = {
+  lessons: [
+    {
+      id: "islands",
+      title: "Îles",
+      countries: [
+        {
+          code: "IS",
+          name: "Islande",
+          alternativeNames: [],
+          capitals: [{ name: "Reykjavik", alternativeNames: [] }],
+          languages: [{ name: "islandais", alternativeNames: [] }],
+        },
+        {
+          code: "MT",
+          name: "Malte",
+          alternativeNames: [],
+          capitals: [{ name: "La Valette", alternativeNames: [] }],
+          languages: [{ name: "maltais", alternativeNames: [] }],
+        },
+      ],
+    },
+  ],
+};
+
+const catalogue = [
+  fixtureCatalogueCourse,
+  { id: "islands", title: "Îles", ...flagsAndCapitalsCourse(islands) },
+];
+
+test("the Course list gives each Course's ID and title, in catalogue order", async () => {
+  const courses = await runScenario((client) => client.courses.list(), { courses: catalogue });
+
+  expect(courses).toEqual([
+    { courseId: fixtureCourseId, title: "Drapeaux et capitales" },
+    { courseId: "islands", title: "Îles" },
+  ]);
+});
+
+test("starting a Session in an unknown Course is a CourseNotFound error", async () => {
+  const error = await runScenario((client) =>
+    Effect.flip(
+      client.sessions.start({ payload: { learnerId: "learner", courseId: "astronomy" } }),
+    ),
+  );
+
+  expect(error).toMatchObject({ _tag: "CourseNotFound", courseId: "astronomy" });
+});
+
+test("reading progress in an unknown Course is a CourseNotFound error", async () => {
+  const error = await runScenario((client) =>
+    Effect.flip(
+      client.progress.course({
+        params: { learnerId: "learner", courseId: "astronomy" },
+        query: {},
+      }),
+    ),
+  );
+
+  expect(error).toMatchObject({ _tag: "CourseNotFound", courseId: "astronomy" });
+});
+
+test("a Session in the chosen Course asks only about that Course, and its progress counts only that Course", async () => {
+  const { introduced, feedback, islandsProgress, fixtureProgress } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: "islands" },
+        });
+        const { game } = started.exercise;
+        if (game._tag !== "MultipleChoice") throw new Error("Expected multiple choice");
+        const { feedback } = yield* client.sessions.answer({
+          params: { sessionId: started.sessionId },
+          payload: {
+            exerciseId: started.exercise.id,
+            answer: { _tag: "MultipleChoice", optionId: game.options[0]!.id },
+          },
+        });
+        const progressIn = (courseId: string) =>
+          client.progress.course({ params: { learnerId: "learner", courseId }, query: {} });
+        return {
+          introduced: started.exercise.introductions.map(({ conceptId }) => conceptId),
+          feedback,
+          islandsProgress: yield* progressIn("islands"),
+          fixtureProgress: yield* progressIn(fixtureCourseId),
+        };
+      }),
+    { courses: catalogue },
+  );
+
+  expect(introduced).toEqual(["IS/flag"]);
+  expect(feedback.masteryChanges.map(({ name }) => name)).toEqual(["Islande (drapeau)"]);
+  expect(islandsProgress.lessons.map(({ lessonId }) => lessonId)).toEqual(["islands"]);
+  expect(islandsProgress.inProgress).toBe(1);
+  expect(fixtureProgress.inProgress + fixtureProgress.mastered).toBe(0);
+});

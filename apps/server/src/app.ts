@@ -1,7 +1,7 @@
 import { Api } from "@vca2/contracts";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { Course } from "./Course.ts";
+import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { today } from "./DailyGoal.ts";
 import { ProgressStore } from "./ProgressStore.ts";
@@ -12,7 +12,7 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs a Course, a Progress store and a Session store. */
+/** Needs the Courses, a Progress store and a Session store. */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",
@@ -20,7 +20,12 @@ export const SessionsLive = HttpApiBuilder.group(
     const runner = yield* SessionRunner;
     return handlers
       .handle("start", ({ payload }) =>
-        runner.start(payload.learnerId, payload.kind ?? "Regular", timeZoneOf(payload.timeZone)),
+        runner.start({
+          learnerId: payload.learnerId,
+          courseId: payload.courseId,
+          kind: payload.kind ?? "Regular",
+          timeZone: timeZoneOf(payload.timeZone),
+        }),
       )
       .handle("answer", ({ params, payload }) =>
         runner.answer(
@@ -33,15 +38,16 @@ export const SessionsLive = HttpApiBuilder.group(
   }),
 ).pipe(Layer.provide(SessionRunner.layer));
 
-/** Needs a Course and a Progress store. */
+/** Needs the Courses and a Progress store. */
 export const ProgressLive = HttpApiBuilder.group(
   Api,
   "progress",
   Effect.fn(function* (handlers) {
-    const course = yield* Course;
+    const courses = yield* Courses;
     const store = yield* ProgressStore;
     return handlers.handle("course", ({ params, query }) =>
       Effect.gen(function* () {
+        const course = yield* courses.get(params.courseId);
         const date = yield* today(timeZoneOf(query.timeZone));
         return yield* progressOn(course, store, params.learnerId, date);
       }),
@@ -49,6 +55,18 @@ export const ProgressLive = HttpApiBuilder.group(
   }),
 );
 
+/** Needs the Courses. */
+export const CoursesLive = HttpApiBuilder.group(
+  Api,
+  "courses",
+  Effect.fn(function* (handlers) {
+    const courses = yield* Courses;
+    return handlers.handle("list", () =>
+      Effect.succeed(courses.list.map(({ id, title }) => ({ courseId: id, title }))),
+    );
+  }),
+);
+
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([HealthLive, SessionsLive, ProgressLive]),
+  Layer.provide([HealthLive, SessionsLive, ProgressLive, CoursesLive]),
 );

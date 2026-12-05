@@ -12,8 +12,9 @@ import { Duration, Effect, Layer, Random } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
-import { ProgressLive, SessionsLive } from "../src/app.ts";
-import { Course } from "../src/Course.ts";
+import { CoursesLive, ProgressLive, SessionsLive } from "../src/app.ts";
+import { type Course, Courses } from "../src/Course.ts";
+import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
@@ -122,6 +123,16 @@ export const fixtureCourse: FlagsAndCapitals = {
   ],
 };
 
+/** The fixture Course's ID in the catalogue. */
+export const fixtureCourseId = "flags-and-capitals";
+
+/** The fixture Course, as the catalogue lists it. */
+export const fixtureCatalogueCourse: Course = {
+  id: fixtureCourseId,
+  title: "Drapeaux et capitales",
+  ...flagsAndCapitalsCourse(fixtureCourse),
+};
+
 const fixtureCountries = fixtureCourse.lessons.flatMap((lesson) => lesson.countries);
 
 export const fixtureNames = fixtureCountries.map((country) => country.name);
@@ -132,7 +143,7 @@ export const countryName = (code: string): string => {
   return country.name;
 };
 
-const makeClient = HttpApiTest.groups(Api, ["sessions", "progress"]);
+const makeClient = HttpApiTest.groups(Api, ["sessions", "progress", "courses"]);
 export type Client = Effect.Success<typeof makeClient>;
 
 /**
@@ -151,6 +162,8 @@ export interface Scenario {
   readonly seed?: string;
   /** Overrides some tuning numbers. */
   readonly tuning?: Partial<TuningShape>;
+  /** The Course catalogue; only the fixture Course by default. */
+  readonly courses?: ReadonlyArray<Course>;
 }
 
 /**
@@ -160,7 +173,8 @@ export interface Scenario {
 const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 
 /**
- * Runs a test program against the sessions and progress API, with the fixture Course, an
+ * Runs a test program against the sessions, progress and courses API, with a
+ * catalogue holding the fixture Course, an
  * in-memory Progress store, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
  */
@@ -170,10 +184,10 @@ export const runScenario = <A, E>(
 ): Promise<A> =>
   Effect.andThen(TestClock.setTime(scenarioStart), Effect.flatMap(makeClient, program)).pipe(
     Effect.provide(
-      Layer.mergeAll(SessionsLive, ProgressLive, HttpServer.layerServices).pipe(
+      Layer.mergeAll(SessionsLive, ProgressLive, CoursesLive, HttpServer.layerServices).pipe(
         Layer.provideMerge(
           Layer.mergeAll(
-            Course.layer(fixtureCourse),
+            Courses.layer(scenario.courses ?? [fixtureCatalogueCourse]),
             ProgressStore.layerMemory(scenario.mastery ?? {}),
             SessionStore.layerMemory,
           ),
@@ -388,7 +402,7 @@ export interface Turn {
 /**
  * Starts a Session of `options.kind` (Regular by default) and answers every
  * Exercise until it finishes, picking with what `pick` returns (the right
- * answer by default). Sends `options.timeZone` when given.
+ * answer by default), in the fixture Course. Sends `options.timeZone` when given.
  */
 export const playSession = (
   client: Client,
@@ -399,7 +413,9 @@ export const playSession = (
   Effect.gen(function* () {
     const { kind = "Regular", timeZone } = options;
     const zone = timeZone === undefined ? {} : { timeZone };
-    const started = yield* client.sessions.start({ payload: { learnerId, kind, ...zone } });
+    const started = yield* client.sessions.start({
+      payload: { learnerId, courseId: fixtureCourseId, kind, ...zone },
+    });
     const turns: Array<Turn> = [];
     let exercise = started.exercise;
     while (turns.length < 100) {

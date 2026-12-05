@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { choose, read, runScenario } from "./harness.ts";
+import { choose, fixtureCourseId, read, runScenario } from "./harness.ts";
 
 /**
  * Plays a Session about where the United States are, far enough along for
@@ -11,7 +11,7 @@ const pickUnitedStates = (countryCode: string) =>
     (client) =>
       Effect.gen(function* () {
         const { sessionId, exercise: first } = yield* client.sessions.start({
-          payload: { learnerId: "learner" },
+          payload: { learnerId: "learner", courseId: fixtureCourseId },
         });
         let exercise = first;
         for (;;) {

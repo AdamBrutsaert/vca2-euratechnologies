@@ -2,25 +2,26 @@ import {
   type Answer,
   type AnsweredExercise,
   type ConceptStatus,
+  type CourseNotFound,
   ExerciseNotCurrent,
   type Feedback,
   type MasteryChange,
   NothingInProgress,
   type Progress,
-  type SessionNotFound,
+  SessionNotFound,
   type SessionKind,
   type SessionSummary,
   type StartedSession,
   type Verdict,
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer } from "effect";
-import { Course } from "./Course.ts";
+import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
-import { type LiveSession, SessionStore } from "./SessionStore.ts";
+import { type LiveSession, SessionStore, type Step } from "./SessionStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
 import { Tuning } from "./Tuning.ts";
 
@@ -48,18 +49,24 @@ const comebacksOf = (planned: PlannedExercise, graded: Graded): ReadonlyArray<Pl
     .map((matched) => matched.retry);
 };
 
+/** What a Session is asked for with. */
+export interface SessionRequest {
+  readonly learnerId: string;
+  readonly courseId: string;
+  readonly kind: SessionKind;
+  readonly timeZone: DateTime.TimeZone;
+}
+
 /**
- * Starts Sessions, hands out their Exercises and grades the answers. Needs a
- * Course, a Progress store and a Session store.
+ * Starts Sessions in a Course of the catalogue, hands out their Exercises and
+ * grades the answers. Needs the Courses, a Progress store and a Session store.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
   {
     readonly start: (
-      learnerId: string,
-      kind: SessionKind,
-      timeZone: DateTime.TimeZone,
-    ) => Effect.Effect<StartedSession, NothingInProgress>;
+      request: SessionRequest,
+    ) => Effect.Effect<StartedSession, CourseNotFound | NothingInProgress>;
     readonly answer: (
       sessionId: string,
       exerciseId: string,
@@ -71,7 +78,7 @@ export class SessionRunner extends Context.Service<
   static readonly layer = Layer.effect(
     SessionRunner,
     Effect.gen(function* () {
-      const course = yield* Course;
+      const courses = yield* Courses;
       const store = yield* ProgressStore;
       const sessions = yield* SessionStore;
 
@@ -88,6 +95,7 @@ export class SessionRunner extends Context.Service<
 
       /** Saves the answer's effect on the Concept's Mastery: +1 if correct, −1 if wrong, between 0 and the mastery threshold. */
       const applyToMastery = Effect.fn("SessionRunner.applyToMastery")(function* (
+        course: Course,
         learnerId: string,
         conceptId: string,
         verdict: Verdict,
@@ -113,7 +121,10 @@ export class SessionRunner extends Context.Service<
       });
 
       /** Ends the Session: it counts toward the Daily goal of the Learner's local day. */
-      const summarize = Effect.fn("SessionRunner.summarize")(function* (session: LiveSession) {
+      const summarize = Effect.fn("SessionRunner.summarize")(function* (
+        course: Course,
+        session: LiveSession,
+      ) {
         const { masteryThreshold, dailyGoal: goal } = yield* Tuning;
         const date = yield* today(timeZoneOf(session.timeZone));
         const finishedToday = yield* store.finishSession(session.learnerId, date);
@@ -148,11 +159,13 @@ export class SessionRunner extends Context.Service<
         } satisfies SessionSummary;
       });
 
-      const start = Effect.fn("SessionRunner.start")(function* (
-        learnerId: string,
-        kind: SessionKind,
-        timeZone: DateTime.TimeZone,
-      ) {
+      const start = Effect.fn("SessionRunner.start")(function* ({
+        learnerId,
+        courseId,
+        kind,
+        timeZone,
+      }: SessionRequest) {
+        const course = yield* courses.get(courseId);
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
         const now = yield* Clock.currentTimeMillis;
@@ -170,6 +183,7 @@ export class SessionRunner extends Context.Service<
         const sessionId = crypto.randomUUID();
         const session: LiveSession = {
           learnerId,
+          courseId: course.id,
           timeZone: DateTime.zoneToString(timeZone),
           queue: planned,
           answered: 0,
@@ -193,7 +207,13 @@ export class SessionRunner extends Context.Service<
       ) {
         const tuning = yield* Tuning;
         // Grade and advance in one step, so an answer is never counted twice.
-        const { graded, session } = yield* sessions.advance(sessionId, (session) => {
+        const step: Step<
+          { readonly course: Course; readonly graded: Graded; readonly session: LiveSession },
+          ExerciseNotCurrent | SessionNotFound
+        > = (session) => {
+          // Treated as gone when its Course is no longer in the catalogue.
+          const course = courses.list.find(({ id }) => id === session.courseId);
+          if (course === undefined) return Effect.fail(new SessionNotFound({ sessionId }));
           const [current, ...rest] = session.queue;
           if (current === undefined || current.exercise.id !== exerciseId) {
             return Effect.fail(new ExerciseNotCurrent({ exerciseId }));
@@ -213,19 +233,20 @@ export class SessionRunner extends Context.Service<
             retries: session.retries + comebacks.length,
           };
           return Effect.succeed([
-            { graded, session: next },
+            { course, graded, session: next },
             next.queue.length > 0 ? next : undefined,
           ] as const);
-        });
+        };
+        const { course, graded, session } = yield* sessions.advance(sessionId, step);
         const masteryChanges = [];
         for (const { conceptId, verdict } of graded.scores) {
-          masteryChanges.push(yield* applyToMastery(session.learnerId, conceptId, verdict));
+          masteryChanges.push(yield* applyToMastery(course, session.learnerId, conceptId, verdict));
         }
         const feedback: Feedback = { ...graded.feedback, masteryChanges };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
         if (upcoming === undefined) {
-          const summary = yield* summarize(session);
+          const summary = yield* summarize(course, session);
           return {
             feedback,
             next: { _tag: "Finished", progress, summary },

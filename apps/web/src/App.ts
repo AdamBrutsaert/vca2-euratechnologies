@@ -1,8 +1,10 @@
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand } from "@effect/ui/html";
-import { Api, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
+import { Api, CourseListing, CourseProgress, SessionKind, SessionSummary } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { CourseListView } from "./courses/CourseListView.ts";
+import { Icon } from "./components/Icon.ts";
 import { Lolo } from "./components/Lolo.ts";
 import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { browserTimeZone } from "./learner.ts";
@@ -17,7 +19,14 @@ export const AppProps = Schema.Struct({
   muted: Schema.Boolean,
 });
 
-/** The Learner's Course progress as the Home screen knows it. */
+/** The Course list as the Courses screen knows it. */
+const CoursesState = Schema.TaggedUnion({
+  Loading: {},
+  Loaded: { courses: Schema.Array(CourseListing) },
+  FailedToLoad: {},
+});
+
+/** The Learner's progress in the chosen Course as the Home screen knows it. */
 const CourseProgressState = Schema.TaggedUnion({
   Loading: {},
   Loaded: { progress: CourseProgress },
@@ -25,7 +34,11 @@ const CourseProgressState = Schema.TaggedUnion({
 });
 
 export const AppModel = Schema.Struct({
-  screen: Schema.Literals(["home", "session", "summary"]),
+  /** `courses` lists the Courses; `home` is the chosen Course's page. */
+  screen: Schema.Literals(["courses", "home", "session", "summary"]),
+  courses: CoursesState,
+  /** The Course picked last; set on every screen but `courses` at first. */
+  course: Schema.NullOr(CourseListing),
   /** Sessions started so far: keys the Session so each one mounts fresh. */
   sessions: Schema.Int,
   /** The kind of the Session started last. */
@@ -42,6 +55,11 @@ export const AppModel = Schema.Struct({
 });
 
 export const AppMessage = UiSchema.TaggedEnum({
+  SucceededLoadCourses: { courses: Schema.Array(CourseListing) },
+  FailedLoadCourses: {},
+  ClickedRetryLoadCourses: {},
+  PickedCourse: { course: CourseListing },
+  ClickedAllCourses: {},
   SucceededLoadCourseProgress: { progress: CourseProgress },
   FailedLoadCourseProgress: {},
   ClickedRetryLoadCourseProgress: {},
@@ -53,17 +71,35 @@ export const AppMessage = UiSchema.TaggedEnum({
   ToggledMute: {},
 });
 
+export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
+  args: {},
+  success: AppMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return () =>
+        client.courses.list().pipe(
+          Effect.match({
+            onSuccess: (courses) => AppMessage.SucceededLoadCourses({ courses }),
+            onFailure: () => AppMessage.FailedLoadCourses(),
+          }),
+        );
+    }),
+  );
+}
+
 export class LoadCourseProgress extends Command.Service<LoadCourseProgress>()(
   "app/LoadCourseProgress",
-  { args: { learnerId: Schema.String }, success: AppMessage },
+  { args: { learnerId: Schema.String, courseId: Schema.String }, success: AppMessage },
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
-      return ({ learnerId }) =>
+      return ({ learnerId, courseId }) =>
         client.progress
           .course({
-            params: { learnerId },
+            params: { learnerId, courseId },
             query: { timeZone: browserTimeZone() },
           })
           .pipe(
@@ -80,6 +116,7 @@ const ScreenTitle = Html.ref("App.screenTitle", "h1");
 const focusTitle = HtmlCommand.focus(ScreenTitle, () => Component.noop);
 
 const loading = CourseProgressState.cases.Loading.make({});
+const loadingCourses = CoursesState.cases.Loading.make({});
 
 export const AppNoDeps = Html.component({
   name: "App",
@@ -89,23 +126,43 @@ export const AppNoDeps = Html.component({
 }).make({
   init: ($) =>
     $.set({
-      screen: "home" as const,
+      screen: "courses" as const,
+      courses: loadingCourses,
+      course: null,
       sessions: 0,
       sessionKind: "Regular" as const,
       courseProgress: loading,
       summary: null,
       streakWentUp: false,
       muted: $.props.muted,
-    }).run(LoadCourseProgress.make({ learnerId: $.props.learnerId })),
+    }).run(LoadCourses.make({})),
   update: {
+    SucceededLoadCourses: ($, { courses }) =>
+      $.evolve({ courses: () => CoursesState.cases.Loaded.make({ courses }) }),
+    FailedLoadCourses: ($) => $.evolve({ courses: () => CoursesState.cases.FailedToLoad.make({}) }),
+    ClickedRetryLoadCourses: ($) =>
+      $.evolve({ courses: () => loadingCourses }).run(LoadCourses.make({})),
+    PickedCourse: ($, { course }) =>
+      $.evolve({
+        screen: () => "home" as const,
+        course: () => course,
+        courseProgress: () => loading,
+      }).run(
+        focusTitle,
+        LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
+      ),
+    ClickedAllCourses: ($) => $.evolve({ screen: () => "courses" as const }).run(focusTitle),
     SucceededLoadCourseProgress: ($, { progress }) =>
       $.evolve({ courseProgress: () => CourseProgressState.cases.Loaded.make({ progress }) }),
     FailedLoadCourseProgress: ($) =>
       $.evolve({ courseProgress: () => CourseProgressState.cases.FailedToLoad.make({}) }),
-    ClickedRetryLoadCourseProgress: ($) =>
-      $.evolve({ courseProgress: () => loading }).run(
-        LoadCourseProgress.make({ learnerId: $.props.learnerId }),
-      ),
+    ClickedRetryLoadCourseProgress: ($) => {
+      const { course } = $.model;
+      if (course === null) return $.model;
+      return $.evolve({ courseProgress: () => loading }).run(
+        LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
+      );
+    },
     ClickedStart: ($) =>
       $.evolve({
         screen: () => "session" as const,
@@ -133,11 +190,14 @@ export const AppNoDeps = Html.component({
         ...playSound($.model.muted, summary.dailyGoalJustMet ? "dailyGoal" : "finished"),
       ),
     // The answers given so far moved Mastery, so the progress shown is stale.
-    RequestedLeaveSession: ($) =>
-      $.evolve({ screen: () => "home" as const, courseProgress: () => loading }).run(
+    RequestedLeaveSession: ($) => {
+      const { course } = $.model;
+      if (course === null) return $.model;
+      return $.evolve({ screen: () => "home" as const, courseProgress: () => loading }).run(
         focusTitle,
-        LoadCourseProgress.make({ learnerId: $.props.learnerId }),
-      ),
+        LoadCourseProgress.make({ learnerId: $.props.learnerId, courseId: course.courseId }),
+      );
+    },
     ClickedBackHome: ($) => $.evolve({ screen: () => "home" as const }).run(focusTitle),
     ToggledMute: ($) => {
       const muted = !$.model.muted;
@@ -146,12 +206,69 @@ export const AppNoDeps = Html.component({
   },
   view: (h, model) =>
     h.main.class("shell").children(
-      model.screen === "home" &&
+      model.screen === "courses" &&
         h.div.class("screen screen-page").children(
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
               .children(MuteToggle(h, model.muted, AppMessage.ToggledMute())),
+            h.div.class("page-intro").children(
+              Lolo(h, {
+                expression:
+                  model.courses._tag === "Loading"
+                    ? "thinking"
+                    : model.courses._tag === "FailedToLoad"
+                      ? "shocked"
+                      : "happy",
+              }),
+              h.h1
+                .ref(ScreenTitle)
+                .class("title")
+                .attr("tabindex", "-1")
+                .children("Qu’as‑tu envie d’apprendre ?"),
+              h.p.class("lead").children("Choisis un cours. Tu pourras en changer quand tu veux."),
+              h.div
+                .class("course-progress-status")
+                .attrs({ role: "status" })
+                .children(
+                  model.courses._tag === "Loading" &&
+                    h.p.class("summary-empty").children("Chargement des cours…"),
+                  model.courses._tag === "FailedToLoad" &&
+                    h.p
+                      .class("summary-empty")
+                      .children("Les cours n’ont pas pu être chargés. Vérifie ta connexion."),
+                ),
+            ),
+            model.courses._tag === "Loaded" &&
+              CourseListView(h, model.courses.courses, (course) =>
+                AppMessage.PickedCourse({ course }),
+              ),
+          ),
+          model.courses._tag === "FailedToLoad" &&
+            h.div
+              .class("page-footer")
+              .children(
+                h.button
+                  .class("button button-secondary")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedRetryLoadCourses())
+                  .children("Recharger les cours"),
+              ),
+        ),
+      model.screen === "home" &&
+        model.course !== null &&
+        h.div.class("screen screen-page").children(
+          h.div.class("page-body").children(
+            h.div
+              .class("page-toolbar")
+              .children(
+                h.button
+                  .class("back-link")
+                  .attr("type", "button")
+                  .on("click", AppMessage.ClickedAllCourses())
+                  .children(Icon(h, "arrow-left"), "Tous les cours"),
+                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+              ),
             h.div.class("page-intro").children(
               Lolo(h, {
                 expression:
@@ -161,12 +278,11 @@ export const AppNoDeps = Html.component({
                       ? "shocked"
                       : "happy",
               }),
-              h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Curio"),
-              h.p
-                .class("lead")
-                .children(
-                  "Drapeaux et capitales : apprends‑les avec Lolo, quelques‑uns à la fois.",
-                ),
+              h.h1
+                .ref(ScreenTitle)
+                .class("title")
+                .attr("tabindex", "-1")
+                .children(model.course.title),
               // Rendered before it has text, so screen readers announce what lands in it.
               h.div
                 .class("course-progress-status")
@@ -210,9 +326,15 @@ export const AppNoDeps = Html.component({
           ),
         ),
       model.screen === "session" &&
+        model.course !== null &&
         Session(h, {
           key: String(model.sessions),
-          props: { learnerId: h.props.learnerId, kind: model.sessionKind, muted: model.muted },
+          props: {
+            learnerId: h.props.learnerId,
+            courseId: model.course.courseId,
+            kind: model.sessionKind,
+            muted: model.muted,
+          },
           onEmit: {
             ToggledMute: () => AppMessage.ToggledMute(),
             Finished: ({ summary }) => AppMessage.FinishedSession({ summary }),
@@ -244,5 +366,10 @@ export const AppNoDeps = Html.component({
 });
 
 export const App = AppNoDeps.pipe(
-  Component.provide([LoadCourseProgress.layer, PlaySound.layer, SaveMuted.layer]),
+  Component.provide([
+    LoadCourses.layer,
+    LoadCourseProgress.layer,
+    PlaySound.layer,
+    SaveMuted.layer,
+  ]),
 );

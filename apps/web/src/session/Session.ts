@@ -54,6 +54,7 @@ type PlayingModel = Extract<SessionModel, { _tag: "Playing" }>;
 
 export const SessionProps = Schema.Struct({
   learnerId: Schema.String,
+  courseId: Schema.String,
   kind: SessionKind,
   muted: Schema.Boolean,
 });
@@ -83,19 +84,21 @@ export const SessionEvents = UiSchema.TaggedEnum({
 });
 
 export class StartSession extends Command.Service<StartSession>()("session/StartSession", {
-  args: { learnerId: Schema.String, kind: SessionKind },
+  args: { learnerId: Schema.String, courseId: Schema.String, kind: SessionKind },
   success: SessionMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
-      return ({ learnerId, kind }) =>
-        client.sessions.start({ payload: { learnerId, kind, timeZone: browserTimeZone() } }).pipe(
-          Effect.match({
-            onSuccess: (started) => SessionMessage.SucceededStartSession({ started }),
-            onFailure: () => SessionMessage.FailedStartSession(),
-          }),
-        );
+      return ({ learnerId, courseId, kind }) =>
+        client.sessions
+          .start({ payload: { learnerId, courseId, kind, timeZone: browserTimeZone() } })
+          .pipe(
+            Effect.match({
+              onSuccess: (started) => SessionMessage.SucceededStartSession({ started }),
+              onFailure: () => SessionMessage.FailedStartSession(),
+            }),
+          );
     }),
   );
 }
@@ -166,7 +169,11 @@ export const SessionNoDeps = Html.component({
 }).make({
   init: ($) =>
     $.set(SessionModel.cases.Starting.make({})).run(
-      StartSession.make({ learnerId: $.props.learnerId, kind: $.props.kind }),
+      StartSession.make({
+        learnerId: $.props.learnerId,
+        courseId: $.props.courseId,
+        kind: $.props.kind,
+      }),
     ),
   update: {
     SucceededStartSession: ($, { started }) => {
@@ -186,7 +193,11 @@ export const SessionNoDeps = Html.component({
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
     ClickedRetryStart: ($) =>
       $.set(SessionModel.cases.Starting.make({})).run(
-        StartSession.make({ learnerId: $.props.learnerId, kind: $.props.kind }),
+        StartSession.make({
+          learnerId: $.props.learnerId,
+          courseId: $.props.courseId,
+          kind: $.props.kind,
+        }),
       ),
     ClickedContinueIntroduction: ($) => {
       const model = playing($.model, (model) => ({
@@ -263,7 +274,11 @@ export const SessionNoDeps = Html.component({
     LostSession: ($) =>
       // Stays on screen, so the notice lands in a live region that is already there.
       $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
-        StartSession.make({ learnerId: $.props.learnerId, kind: $.props.kind }),
+        StartSession.make({
+          learnerId: $.props.learnerId,
+          courseId: $.props.courseId,
+          kind: $.props.kind,
+        }),
       ),
     FailedSubmitAnswer: ($) =>
       $.set(playing($.model, (model) => ({ ...model, picked: null, failedToSubmit: true }))),

@@ -9,6 +9,7 @@ import {
   runScenario,
   storedMastery,
   matchItems,
+  fixtureCourseId,
 } from "./harness.ts";
 
 /** Four flags at Mastery 2, so a one-Exercise Session pairs exactly these. */
@@ -24,7 +25,9 @@ const scenario = {
  */
 const pairWithTwoMistakes = (client: Client) =>
   Effect.gen(function* () {
-    const started = yield* client.sessions.start({ payload: { learnerId: "learner" } });
+    const started = yield* client.sessions.start({
+      payload: { learnerId: "learner", courseId: fixtureCourseId },
+    });
     const exercise = started.exercise;
     const items = matchItems(exercise);
     const attempts = [
