@@ -113,3 +113,11 @@ test("Unseen Concepts are never offered, and a blank query offers nothing", () =
   expect(searchConcepts(courses, "DE/flag")).toEqual([]);
   expect(searchConcepts(courses, "   ")).toEqual([]);
 });
+
+test("a Concept is found whatever the Courses' titles, and the Tags picked keep only their Courses' Concepts", () => {
+  const found = (tags: ReadonlyArray<string>) =>
+    searchConcepts(courses, "ham", tags).map(({ concept }) => concept.name);
+  expect(found([])).toEqual(["Code de Hammurabi"]);
+  expect(found(["Histoire"])).toEqual(["Code de Hammurabi"]);
+  expect(found(["Géographie"])).toEqual([]);
+});

@@ -2,7 +2,6 @@ import type { Html } from "@effect/ui/html";
 import type { CourseListing, CourseTag } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
 import { Lolo } from "../components/Lolo.ts";
-import { plural } from "../progress/lessons.ts";
 import type { FoundConcept } from "../search/conceptSearch.ts";
 import { FoundConceptList } from "../search/FoundConceptList.ts";
 import { tipAnchor } from "../tips/tips.ts";
@@ -73,7 +72,10 @@ export const CourseGridView = <M>(
   const { courses, concepts, query, picked } = options;
   const filtering = query.trim() !== "" || picked.length > 0;
   const found = concepts._tag === "Found" ? concepts.found : [];
-  const nothing = courses.length === 0 && concepts._tag !== "Loading" && found.length === 0;
+  // Nothing at all to show: no Course, and no Concept found (not merely unknown yet).
+  const noResults =
+    courses.length === 0 &&
+    (concepts._tag === "Hidden" || (concepts._tag === "Found" && found.length === 0));
   return h.div.class("course-grid").children(
     h.div.class("course-filters").children(
       h.div.class("search-field").children(
@@ -123,14 +125,14 @@ export const CourseGridView = <M>(
           h.p
             .class("summary-empty")
             .children(
-              nothing
+              noResults
                 ? query.trim() === ""
                   ? "Aucun cours n’a tous ces thèmes."
                   : `Aucun cours ni concept trouvé pour « ${query.trim()} ».`
-                : `${courses.length} ${plural(courses.length, "cours", "cours")}`,
+                : `${courses.length} cours`,
             ),
       ),
-    nothing &&
+    noResults &&
       h.button
         .class("button button-secondary course-filters-clear")
         .attr("type", "button")

@@ -30,19 +30,24 @@ export const normalized = (text: string) =>
  * accents and case, in Course then Lesson order. Names say what a Concept
  * belongs to, so "france" finds each of France's Facts. Only Concepts the
  * Learner has had an Introduction to are ever offered; a blank query offers none.
+ * With Tags picked, only the Courses that have every one are searched.
  */
 export const searchConcepts = (
   courses: ReadonlyArray<CourseWithProgress>,
   query: string,
+  tags: ReadonlyArray<string> = [],
 ): ReadonlyArray<FoundConcept> => {
   const wanted = normalized(query);
   if (wanted === "") return [];
   return courses.flatMap(({ course, progress }) =>
-    progress.lessons.flatMap((lesson) =>
-      lesson.concepts.flatMap((concept) => {
-        if (concept.status === "Unseen" || !normalized(concept.name).includes(wanted)) return [];
-        return [{ course, lessonId: lesson.lessonId, lessonTitle: lesson.title, concept }];
-      }),
-    ),
+    !tags.every((picked) => course.tags.some((tag) => tag.title === picked))
+      ? []
+      : progress.lessons.flatMap((lesson) =>
+          lesson.concepts.flatMap((concept) => {
+            if (concept.status === "Unseen" || !normalized(concept.name).includes(wanted))
+              return [];
+            return [{ course, lessonId: lesson.lessonId, lessonTitle: lesson.title, concept }];
+          }),
+        ),
   );
 };

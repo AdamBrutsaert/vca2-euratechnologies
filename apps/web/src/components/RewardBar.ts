@@ -2,6 +2,7 @@ import type { Html } from "@effect/ui/html";
 import type { DailyGoal } from "@vca2/contracts";
 import { plural } from "../progress/lessons.ts";
 import { formatCount, streakDays } from "../rewardText.ts";
+import { StreakFlame } from "../dailyGoal/DailyGoalView.ts";
 import { tipAnchor } from "../tips/tips.ts";
 import { RewardIcon } from "./RewardIcon.ts";
 
@@ -32,13 +33,10 @@ export const RewardBar = <M>(
             .attr("data-reward", "streak")
             .attr("data-active", dailyGoal.streak > 0 ? "" : undefined)
             .children(
-              h.span
-                .class("streak-flame")
-                .attr(
-                  "data-celebrate",
-                  rewards.streakWentUp && dailyGoal.streak > 0 ? "" : undefined,
-                )
-                .children(RewardIcon(h, "flame", { muted: dailyGoal.streak === 0 })),
+              StreakFlame(h, {
+                lit: dailyGoal.streak > 0,
+                celebrate: rewards.streakWentUp && dailyGoal.streak > 0,
+              }),
               h.span.class("reward-bar-value").children(String(dailyGoal.streak)),
               h.span.class("visually-hidden").children(` ${streakDays(dailyGoal.streak)}`),
             ),

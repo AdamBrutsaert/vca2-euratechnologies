@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { atlasInCatalogue } from "../src/atlas.ts";
 import { runScenario } from "./harness.ts";
 
-test("the Atlas Courses are listed under Géographie, and a département is first introduced on the map of France", async () => {
+test("the Atlas Courses are tagged Géographie first, and a département is first introduced on the map of France", async () => {
   const { courses, introduction } = await runScenario(
     (client) =>
       Effect.gen(function* () {

@@ -9,7 +9,7 @@ import { streakDays } from "../rewardText.ts";
  * `celebrate` is set (the Streak just went up), it grows and bursts once, as
  * it mounts.
  */
-const StreakFlame = <M>(
+export const StreakFlame = <M>(
   h: Html.H<M>,
   flame: { readonly lit: boolean; readonly celebrate: boolean },
 ) =>

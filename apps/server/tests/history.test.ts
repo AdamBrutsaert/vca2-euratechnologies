@@ -147,7 +147,7 @@ const allEventsAt = (mastery: number) => ({
   learner: fixtureEvents.map(({ id }) => ({ conceptId: `history/${id}`, mastery })),
 });
 
-test("History is four Courses, one per period, listed under Histoire, and the Antiquité's first Session introduces the oldest event with its date", async () => {
+test("History is four Courses, one per period, tagged Histoire and Dates, and the Antiquité's first Session introduces the oldest event with its date", async () => {
   const { courses, introduction, lessons } = await runScenario(
     (client) =>
       Effect.gen(function* () {

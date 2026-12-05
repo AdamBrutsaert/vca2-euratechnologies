@@ -197,7 +197,7 @@ export const AppModel = Schema.Struct({
   achievementCards: Schema.Array(AchievementListing),
   /**
    * The Session that just ended made the Streak go up (it met the Daily goal),
-   * so the Streak flame celebrates on the summary and back on the Courses screen.
+   * so the Streak flame celebrates on the summary, then once in the toolbar.
    */
   streakWentUp: Schema.Boolean,
   muted: Schema.Boolean,
@@ -546,6 +546,8 @@ const lessonOpeningOf = (
 /** Leaving the Course page: the Lessons just changed won't play again on coming back. */
 const leaveCoursePage = {
   lessonOpening: () => null,
+  // The toolbar's flame has celebrated on the screen the Learner leaves.
+  streakWentUp: () => false,
 } satisfies UiStruct.EvolveFields<typeof AppModel.Type>;
 
 const titles = new Intl.ListFormat("fr-FR", { type: "conjunction" });
@@ -571,25 +573,26 @@ const loadingLeague = LeagueState.cases.Loading.make({});
 const loadingSearch = SearchState.cases.Loading.make({});
 const notLoadedSearch = SearchState.cases.NotLoaded.make({});
 
-/** The Concepts the home page's search finds, among the Courses the filter leaves. */
-const conceptResults = (
-  model: typeof AppModel.Type,
-  courses: ReadonlyArray<CourseListing>,
-): ConceptResults => {
+/** The Concepts the home page's search finds, in the Courses the Tags picked leave. */
+const conceptResults = (model: typeof AppModel.Type): ConceptResults => {
   const { search } = model;
   if (model.searchQuery.trim() === "") return { _tag: "Hidden" };
-  if (search._tag === "Loaded") {
-    const shown = new Set(courses.map(({ courseId }) => courseId));
+  if (search._tag === "Loaded")
     return {
       _tag: "Found",
-      found: searchConcepts(
-        search.courses.filter(({ course }) => shown.has(course.courseId)),
-        model.searchQuery,
-      ),
+      found: searchConcepts(search.courses, model.searchQuery, model.pickedTags),
     };
-  }
   return search._tag === "FailedToLoad" ? { _tag: "FailedToLoad" } : { _tag: "Loading" };
 };
+
+/**
+ * The search after Concepts may have changed: read again at once while the
+ * Learner has a query, else once they type one.
+ */
+const searchAgain = (model: typeof AppModel.Type, learnerId: string) =>
+  model.searchQuery.trim() === ""
+    ? { search: notLoadedSearch, commands: [] }
+    : { search: loadingSearch, commands: [LoadSearch.make({ learnerId })] };
 
 /** The Division of the Account's League, once known: none without an Account. */
 const divisionOf = (league: typeof LeagueState.Type): Division | null =>
@@ -730,7 +733,6 @@ const playLesson = (lessonId: string) =>
     sessions: (n: number) => n + 1,
     sessionKind: () => "Regular" as const,
     lessonId: () => lessonId,
-    streakWentUp: () => false,
     ...leaveCoursePage,
   }) satisfies UiStruct.EvolveFields<typeof AppModel.Type>;
 
@@ -908,7 +910,6 @@ export const AppNoDeps = Html.component({
         sessions: (n) => n + 1,
         sessionKind: () => "WeakSpots" as const,
         lessonId: () => null,
-        streakWentUp: () => false,
         ...leaveCoursePage,
       }).viewTransition(sessionIn),
     TouchedLockedLesson: ($, { lessonId }) =>
@@ -927,14 +928,15 @@ export const AppNoDeps = Html.component({
     // Achievement unlocked gets its card first; the summary waits behind them.
     FinishedSession: ($, { summary }) => {
       const cards = summary.achievementsUnlocked;
+      // The Session met and moved Concepts: search reads them again.
+      const search = searchAgain($.model, $.props.learnerId);
       return $.evolve({
         screen: () => "summary" as const,
         summary: () => summary,
         achievementCards: () => cards,
         streakWentUp: () => summary.dailyGoalJustMet,
         dailyGoal: () => summary.courseProgress.dailyGoal,
-        // The Session met and moved Concepts: search reads them again.
-        search: () => notLoadedSearch,
+        search: () => search.search,
         courseProgress: () =>
           CourseProgressState.cases.Loaded.make({ progress: summary.courseProgress }),
         tips: (tips) =>
@@ -944,6 +946,7 @@ export const AppNoDeps = Html.component({
           ...(cards.length > 0
             ? playSound($.model.muted, "achievement")
             : summaryArrived($.model.muted, summary)),
+          ...search.commands,
         )
         .viewTransition(forward);
     },
@@ -1000,15 +1003,22 @@ export const AppNoDeps = Html.component({
     ClickedAccount: ($) =>
       $.evolve({ screen: () => "account" as const, ...leaveCoursePage }).viewTransition(forward),
     // Signing in or out may change whose Daily goal it is.
-    LeftAccount: ($) =>
-      $.evolve({
+    LeftAccount: ($) => {
+      const search = searchAgain($.model, $.props.learnerId);
+      return $.evolve({
         screen: () => "courses" as const,
         resetLink: () => null,
         league: () => loadingLeague,
-        search: () => notLoadedSearch,
+        search: () => search.search,
       })
-        .run(focusTitle, LoadDailyGoal.make({ learnerId: $.props.learnerId }), LoadLeague.make({}))
-        .viewTransition(back),
+        .run(
+          focusTitle,
+          LoadDailyGoal.make({ learnerId: $.props.learnerId }),
+          LoadLeague.make({}),
+          ...search.commands,
+        )
+        .viewTransition(back);
+    },
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ClickedLeague: ($) =>
       $.evolve({
@@ -1506,7 +1516,7 @@ function CoursesGrid(
     tags: courseTags(all),
     picked: model.pickedTags,
     query: model.searchQuery,
-    concepts: conceptResults(model, courses),
+    concepts: conceptResults(model),
     onQuery: (query) => AppMessage.ChangedSearchQuery({ query }),
     onToggleTag: (tag) => AppMessage.ToggledTag({ tag }),
     onClearFilters: AppMessage.ClickedClearFilters(),
