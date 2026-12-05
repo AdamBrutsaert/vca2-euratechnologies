@@ -1,0 +1,34 @@
+import { Context } from "effect";
+
+/**
+ * Every number that tunes how Sessions feel, in one place. They are first
+ * guesses, meant to be adjusted after playing.
+ */
+export interface TuningShape {
+  /** Exercises in a Session, before Retries. */
+  readonly sessionLength: number;
+  /** Most Unseen Concepts introduced in one Session. */
+  readonly newConceptsPerSession: number;
+  /** Mastery at which a Concept counts as Mastered. */
+  readonly masteryThreshold: number;
+  /** New Concepts are introduced only while fewer than this are In progress. */
+  readonly inProgressCap: number;
+  /** Mastery from which Recall Games may be used for a Concept. */
+  readonly recallUnlockMastery: number;
+  /** Reviews of Mastered Concepts per Session, when there are any. */
+  readonly reviewsPerSession: { readonly min: number; readonly max: number };
+}
+
+export const defaultTuning: TuningShape = {
+  sessionLength: 10,
+  newConceptsPerSession: 3,
+  masteryThreshold: 5,
+  inProgressCap: 6,
+  recallUnlockMastery: 2,
+  reviewsPerSession: { min: 1, max: 2 },
+};
+
+/** Defaults to {@link defaultTuning}; provide another value to override it. */
+export const Tuning = Context.Reference<TuningShape>("server/Tuning", {
+  defaultValue: () => defaultTuning,
+});

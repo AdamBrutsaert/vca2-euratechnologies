@@ -1,0 +1,121 @@
+import { type AnsweredExercise, Api, type Exercise, type Face } from "@vca2/contracts";
+import type { FlagsAndCapitals } from "@vca2/course";
+import { Effect, Layer, Random } from "effect";
+import { HttpServer } from "effect/http";
+import { HttpApiTest } from "effect/http-api";
+import { SessionsLive } from "../src/app.ts";
+import { Course } from "../src/Course.ts";
+import { ProgressStore, type MasteryRow } from "../src/ProgressStore.ts";
+
+/** A small Course: two Lessons, seven countries. */
+export const fixtureCourse: FlagsAndCapitals = {
+  lessons: [
+    {
+      id: "west",
+      title: "Ouest",
+      countries: [
+        { code: "FR", name: "France" },
+        { code: "DE", name: "Allemagne" },
+        { code: "BE", name: "Belgique" },
+        { code: "CH", name: "Suisse" },
+      ],
+    },
+    {
+      id: "south",
+      title: "Sud",
+      countries: [
+        { code: "ES", name: "Espagne" },
+        { code: "IT", name: "Italie" },
+        { code: "PT", name: "Portugal" },
+      ],
+    },
+  ],
+};
+
+const fixtureCountries = fixtureCourse.lessons.flatMap((lesson) => lesson.countries);
+
+export const fixtureNames = fixtureCountries.map((country) => country.name);
+
+export const countryName = (code: string): string => {
+  const country = fixtureCountries.find((candidate) => candidate.code === code);
+  if (country === undefined) throw new Error(`No country ${code} in the fixture Course`);
+  return country.name;
+};
+
+const makeClient = HttpApiTest.groups(Api, ["sessions"]);
+export type Client = Effect.Success<typeof makeClient>;
+
+export interface Scenario {
+  /** Mastery rows already stored, per Learner ID. */
+  readonly mastery?: Record<string, ReadonlyArray<MasteryRow>>;
+  readonly seed?: string;
+}
+
+/**
+ * Runs a test program against the sessions API, with the fixture Course, an
+ * in-memory Progress store and a seeded Random. The program may also read
+ * the same Progress store.
+ */
+export const runScenario = <A, E>(
+  program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
+  scenario: Scenario = {},
+): Promise<A> =>
+  Effect.flatMap(makeClient, program).pipe(
+    Effect.provide(
+      Layer.mergeAll(SessionsLive, HttpServer.layerServices).pipe(
+        Layer.provideMerge(
+          Layer.mergeAll(
+            Course.layer(fixtureCourse),
+            ProgressStore.layerMemory(scenario.mastery ?? {}),
+          ),
+        ),
+      ),
+    ),
+    Random.withSeed(scenario.seed ?? "seed"),
+    Effect.scoped,
+    Effect.runPromise,
+  );
+
+/** The country a flag-shaped Face shows. */
+export const flagOf = (face: Face): string => {
+  if (face._tag !== "Flag") throw new Error(`Expected a flag, got ${face._tag}`);
+  return face.countryCode;
+};
+
+export const textOf = (face: Face): string => {
+  if (face._tag !== "Text") throw new Error(`Expected text, got ${face._tag}`);
+  return face.text;
+};
+
+export interface Turn {
+  readonly exercise: Exercise;
+  readonly answered: AnsweredExercise;
+}
+
+/**
+ * Starts a Session and answers every Exercise until it finishes, picking
+ * the option `choose` returns (the first one by default).
+ */
+export const playSession = (
+  client: Client,
+  learnerId: string,
+  choose: (exercise: Exercise) => string = (exercise) => exercise.game.options[0]!.id,
+) =>
+  Effect.gen(function* () {
+    const started = yield* client.sessions.start({ payload: { learnerId } });
+    const turns: Array<Turn> = [];
+    let exercise = started.exercise;
+    while (turns.length < 100) {
+      const answered = yield* client.sessions.answer({
+        params: { sessionId: started.sessionId },
+        payload: {
+          exerciseId: exercise.id,
+          answer: { _tag: "MultipleChoice", optionId: choose(exercise) },
+        },
+      });
+      turns.push({ exercise, answered });
+      if (answered.next._tag === "Finished") return turns;
+      exercise = answered.next.exercise;
+    }
+    throw new Error("The Session never finished");
+  });

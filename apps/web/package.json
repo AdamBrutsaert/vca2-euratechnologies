@@ -12,6 +12,7 @@
     "@effect/ui": "catalog:",
     "@effect/ui-kit": "catalog:",
     "@vca2/contracts": "workspace:*",
+    "@vca2/course": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

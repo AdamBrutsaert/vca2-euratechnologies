@@ -1,0 +1,22 @@
+import type { Html } from "@effect/ui/html";
+import type { Face } from "@vca2/contracts";
+import { flagUrl } from "@vca2/course/flags";
+
+/**
+ * Shows a Face. A flag's `alt` is the caller's: naming the country would
+ * give the answer away while it is being asked.
+ */
+export const FaceView = <M>(h: Html.H<M>, face: Face, options: { readonly flagAlt: string }) => {
+  switch (face._tag) {
+    case "Flag":
+      return h.img.class("flag").attrs({
+        src: flagUrl(face.countryCode),
+        alt: options.flagAlt,
+        width: "640",
+        height: "480",
+        decoding: "async",
+      });
+    case "Text":
+      return h.span.class("face-text").children(face.text);
+  }
+};
