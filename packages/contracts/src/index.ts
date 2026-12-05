@@ -235,7 +235,7 @@ export const LessonProgress = Schema.Struct({
   ...ConceptCounts.fields,
   lessonId: Schema.String,
   title: Schema.String,
-  /** The Lesson IDs of its Prerequisites, Lessons of the same Course; none means open from the start. */
+  /** The Lesson IDs of its Prerequisites; none means open from the start. */
   prerequisites: Schema.Array(Schema.String),
   /** Whether a Prerequisite isn't Completed yet: it can't be played. */
   locked: Schema.Boolean,

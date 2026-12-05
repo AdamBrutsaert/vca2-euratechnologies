@@ -16,7 +16,8 @@ The server keeps its data in stores:
 - the XP store: every XP earned, with when;
 - the Achievement store: the Achievements each Learner unlocked;
 - the Account store: which Learner IDs belong to which Account;
-- the League store: the week's Leagues, their members and last week's results.
+- the League store: the week's Leagues, their members and last week's results;
+- the Lesson Completed store: the Lessons each Learner has Completed, with when.
 
 Without `DATABASE_URL` they are kept in memory, and lost on restart (the server logs a warning); Accounts then use Better Auth's in-memory adapter. With `DATABASE_URL`, all are stored in Postgres (ADR 0002), next to Better Auth's tables (ADR 0006). A Session untouched for 24 hours expires.
 

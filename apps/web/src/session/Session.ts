@@ -57,6 +57,8 @@ const Playing = {
 export const SessionModel = Schema.TaggedUnion({
   Starting: {},
   FailedToStart: {},
+  /** The Lesson is Locked (a stale page or a link): there is nothing to retry. */
+  LessonLocked: {},
   Playing,
 });
 export type SessionModel = typeof SessionModel.Type;
@@ -74,6 +76,7 @@ export const SessionProps = Schema.Struct({
 export const SessionMessage = UiSchema.TaggedEnum({
   SucceededStartSession: { started: StartedSession },
   FailedStartSession: {},
+  FoundLessonLocked: {},
   ClickedRetryStart: {},
   ClickedContinueIntroduction: {},
   PickedOption: { optionId: Schema.String },
@@ -125,7 +128,10 @@ export class StartSession extends Command.Service<StartSession>()("session/Start
           .pipe(
             Effect.match({
               onSuccess: (started) => SessionMessage.SucceededStartSession({ started }),
-              onFailure: () => SessionMessage.FailedStartSession(),
+              onFailure: (error) =>
+                error._tag === "LessonLocked"
+                  ? SessionMessage.FoundLessonLocked()
+                  : SessionMessage.FailedStartSession(),
             }),
           );
     }),
@@ -224,6 +230,7 @@ export const SessionNoDeps = Html.component({
       return $.set(model).run(focusStepOf(model));
     },
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
+    FoundLessonLocked: ($) => $.set(SessionModel.cases.LessonLocked.make({})).run(focusStep),
     ClickedRetryStart: ($) =>
       $.set(SessionModel.cases.Starting.make({})).run(
         StartSession.make({
@@ -422,6 +429,25 @@ export const SessionNoDeps = Html.component({
                   .children("Revenir à l’accueil"),
               ),
           );
+      case "LessonLocked":
+        return h.div.class("screen screen-centered").children(
+          h.h1
+            .ref(StepHeading)
+            .class("title")
+            .attr("tabindex", "-1")
+            .children("Cette leçon est verrouillée"),
+          h.p
+            .class("lead")
+            .children("Termine d’abord les leçons qui l’ouvrent : l’accueil te montre lesquelles."),
+          h.div.class("actions").children(
+            // Leaving reloads the Course progress, so the home shows the Lesson Locked.
+            h.button
+              .class("button button-primary")
+              .attr("type", "button")
+              .on("click", SessionMessage.ClickedLeave())
+              .children("Revenir à l’accueil"),
+          ),
+        );
       case "Playing": {
         const introduction = currentIntroduction(model);
         return h.div.class("screen session").children(

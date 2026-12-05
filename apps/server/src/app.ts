@@ -3,7 +3,7 @@ import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { AchievementStore } from "./AchievementStore.ts";
 import { achievements, listingOf } from "./Achievements.ts";
-import { CompletedStore } from "./CompletedStore.ts";
+import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { CurrentAccount, CurrentLearner } from "./CurrentLearner.ts";
@@ -20,7 +20,7 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
 
 /**
  * Needs the Courses, a Progress store, a Session store, an XP store, an
- * Achievement store, a Completed store, the current Learner, and what the
+ * Achievement store, a Lesson Completed store, the current Learner, and what the
  * Leagues need.
  */
 export const SessionsLive = HttpApiBuilder.group(
@@ -52,7 +52,7 @@ export const SessionsLive = HttpApiBuilder.group(
   }),
 ).pipe(Layer.provide(SessionRunner.layer), Layer.provide(Leagues.layer));
 
-/** Needs the Courses, a Progress store, an XP store, a Completed store and the current Learner. */
+/** Needs the Courses, a Progress store, an XP store, a Lesson Completed store and the current Learner. */
 export const ProgressLive = HttpApiBuilder.group(
   Api,
   "progress",
@@ -61,7 +61,7 @@ export const ProgressLive = HttpApiBuilder.group(
     const store = yield* ProgressStore;
     const current = yield* CurrentLearner;
     const xpStore = yield* XpStore;
-    const completedStore = yield* CompletedStore;
+    const completedStore = yield* LessonCompletedStore;
     return handlers.handle("course", ({ params, query }) =>
       Effect.gen(function* () {
         const course = yield* courses.get(params.courseId);

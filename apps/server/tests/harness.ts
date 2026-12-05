@@ -22,7 +22,7 @@ import {
   SessionsLive,
 } from "../src/app.ts";
 import { AchievementStore } from "../src/AchievementStore.ts";
-import { CompletedStore } from "../src/CompletedStore.ts";
+import { LessonCompletedStore } from "../src/LessonCompletedStore.ts";
 import { type Course, Courses } from "../src/Course.ts";
 import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
 import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
@@ -233,7 +233,7 @@ const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
 /**
  * Runs a test program against the sessions, progress, courses and
  * achievements API, with a catalogue holding the fixture Course, in-memory
- * Progress, Session, XP, Achievement and Completed stores, a seeded Random and a `TestClock` set to
+ * Progress, Session, XP, Achievement and Lesson Completed stores, a seeded Random and a `TestClock` set to
  * {@link scenarioStart}. The program may also read the same Progress store.
  * Requests are anonymous until the program calls {@link signInAs}.
  */
@@ -262,7 +262,7 @@ export const runScenario = <A, E>(
             SessionStore.layerMemory,
             XpStore.layerMemory,
             AchievementStore.layerMemory,
-            CompletedStore.layerMemory(
+            LessonCompletedStore.layerMemory(
               Object.fromEntries(
                 Object.entries(scenario.completed ?? {}).map(([learnerId, lessonIds]) => [
                   learnerId,

@@ -23,6 +23,13 @@ const playLabel = (lesson: LessonProgress) =>
       ? "Réviser"
       : "Continuer";
 
+/**
+ * A Lesson's state, the one place the view reads `locked` and `completed`.
+ * Locked wins: a Lesson Completed before it had Prerequisites still waits for them.
+ */
+const stateOf = (lesson: LessonProgress): "locked" | "completed" | "open" =>
+  lesson.locked ? "locked" : lesson.completed ? "completed" : "open";
+
 const titles = new Intl.ListFormat("fr-FR", { type: "conjunction" });
 
 /**
@@ -32,13 +39,11 @@ const titles = new Intl.ListFormat("fr-FR", { type: "conjunction" });
 const waitingFor = (lesson: LessonProgress, lessons: ReadonlyArray<LessonProgress>) =>
   `Termine d’abord ${titles.format(
     lessons
-      .filter((other) => lesson.prerequisites.includes(other.lessonId) && !other.completed)
+      .filter(
+        (other) => lesson.prerequisites.includes(other.lessonId) && stateOf(other) !== "completed",
+      )
       .map((other) => other.title),
   )}`;
-
-/** Where a Lesson stands on the Course's path. */
-const stateOf = (lesson: LessonProgress) =>
-  lesson.locked ? "locked" : lesson.completed ? "completed" : "open";
 
 /** "2 en cours · 11 à découvrir": the Mastered ones are on the meter already. */
 const countsLine = (counts: ConceptCounts) =>
@@ -58,9 +63,7 @@ export const CourseProgressView = <M>(
   progress: CourseProgress,
   onPlay?: (lessonId: string) => M,
 ) => {
-  const suggestedId = progress.lessons.find(
-    (lesson) => !lesson.locked && !lesson.completed,
-  )?.lessonId;
+  const suggestedId = progress.lessons.find((lesson) => stateOf(lesson) === "open")?.lessonId;
   return h.div.class("course-progress-sections").children(
     h.section
       .class("course-progress")
@@ -114,10 +117,11 @@ export const CourseProgressView = <M>(
           ...progress.lessons.map((lesson) => {
             const label = playLabel(lesson);
             const suggested = lesson.lessonId === suggestedId;
+            const state = stateOf(lesson);
             return h.li
               .key(lesson.lessonId)
               .class("lesson-card")
-              .attr("data-state", stateOf(lesson))
+              .attr("data-state", state)
               .attr("data-suggested", suggested ? "" : undefined)
               .children(
                 Meter(h, {
@@ -137,15 +141,15 @@ export const CourseProgressView = <M>(
                             h.h3
                               .class("lesson-title")
                               .children(
-                                lesson.locked &&
+                                state === "locked" &&
                                   h.span
                                     .class("lesson-lock")
                                     .attr("aria-hidden", "true")
                                     .children(Icon(h, "lock")),
                                 meter.label(h.span.class("meter-label")).children(lesson.title),
-                                lesson.locked &&
+                                state === "locked" &&
                                   h.span.class("lesson-badge").children("Verrouillée"),
-                                lesson.completed &&
+                                state === "completed" &&
                                   h.span
                                     .class("lesson-badge lesson-badge-completed")
                                     .children("Terminée"),
@@ -161,11 +165,11 @@ export const CourseProgressView = <M>(
                       ),
                 }),
                 h.div.class("lesson-footer").children(
-                  lesson.locked
+                  state === "locked"
                     ? h.p.class("lesson-waiting").children(waitingFor(lesson, progress.lessons))
                     : h.p.class("lesson-counts").children(countsLine(lesson)),
                   onPlay !== undefined &&
-                    !lesson.locked &&
+                    state !== "locked" &&
                     h.button
                       .class("button button-lesson")
                       .attr("type", "button")
