@@ -8,7 +8,7 @@
 
 import { africa, middleEast } from "./content/africaAndMiddleEast.ts";
 import { americas, asia, oceania } from "./content/americasAsiaOceania.ts";
-import { europe } from "./content/europe.ts";
+import { europe, europeLanguages } from "./content/europe.ts";
 
 /** ISO 3166-1 alpha-2 code, upper case, such as `"FR"`. */
 export type CountryCode = string;
@@ -45,6 +45,11 @@ export interface Country {
   readonly languages?: readonly [Language, ...Array<Language>];
 }
 
+/** The official languages of some countries, by country code. */
+export type OfficialLanguages = Readonly<
+  Record<CountryCode, readonly [Language, ...Array<Language>]>
+>;
+
 export interface Lesson {
   readonly id: string;
   /** French title of the region. */
@@ -58,6 +63,19 @@ export interface FlagsAndCapitals {
   readonly lessons: ReadonlyArray<Lesson>;
 }
 
+/** Languages are filled in region by region; a country not listed yet has no language Fact. */
+const officialLanguages: OfficialLanguages = { ...europeLanguages };
+
+const withLanguages = (lesson: Lesson): Lesson => ({
+  ...lesson,
+  countries: lesson.countries.map((country) => {
+    const languages = officialLanguages[country.code];
+    return languages === undefined ? country : { ...country, languages };
+  }),
+});
+
 export const flagsAndCapitals: FlagsAndCapitals = {
-  lessons: [...europe, ...americas, ...asia, ...middleEast, ...africa, ...oceania],
+  lessons: [...europe, ...americas, ...asia, ...middleEast, ...africa, ...oceania].map(
+    withLanguages,
+  ),
 };

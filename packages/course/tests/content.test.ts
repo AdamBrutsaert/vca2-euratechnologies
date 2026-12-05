@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { americas, asia, oceania } from "../src/content/americasAsiaOceania.ts";
+import { europe } from "../src/content/europe.ts";
 import { flagsAndCapitals } from "../src/index.ts";
 import { worldMap } from "../src/map.ts";
 
@@ -55,6 +56,27 @@ describe("the Flags & capitals Course", () => {
       const inMap = 0 <= x0 && x0 <= x1 && x1 <= worldMap.width && 0 <= y0 && y0 <= y1;
       expect(inMap && y1 <= worldMap.height, `box of ${country.code}`).toBe(true);
     }
+  });
+});
+
+describe("Europe", () => {
+  it("gives every country its official languages, each with a French name", () => {
+    for (const { code } of europe.flatMap((lesson) => lesson.countries)) {
+      const languages = byCode.get(code)?.languages ?? [];
+      expect(languages.length, code).toBeGreaterThan(0);
+      for (const language of languages) {
+        expect(language.name, code).toMatch(/^\p{Ll}[\p{L} -]*$/u);
+      }
+    }
+  });
+
+  it("lists every language official at national level, and only those", () => {
+    const languages = (code: string) => byCode.get(code)?.languages?.map(({ name }) => name);
+    expect(languages("CH")).toEqual(["allemand", "français", "italien", "romanche"]);
+    expect(languages("BE")).toEqual(["néerlandais", "français", "allemand"]);
+    // De facto national language, no regional co-official ones.
+    expect(languages("GB")).toEqual(["anglais"]);
+    expect(languages("ES")).toEqual(["espagnol"]);
   });
 });
 
