@@ -1,6 +1,6 @@
 import type { Html } from "@effect/ui/html";
 import type { DailyGoal } from "@vca2/contracts";
-import { Icon } from "../components/Icon.ts";
+import { RewardIcon } from "../components/RewardIcon.ts";
 import { plural } from "../progress/lessons.ts";
 
 const streakText = (streak: number) => plural(streak, "jour de série", "jours de série");
@@ -9,11 +9,11 @@ const streakText = (streak: number) => plural(streak, "jour de série", "jours d
  * The Streak flame. When `celebrate` is set (the Streak just went up), it grows
  * and bursts once, as it mounts.
  */
-const StreakFlame = <M>(h: Html.H<M>, celebrate: boolean) =>
+const StreakFlame = <M>(h: Html.H<M>, celebrate: boolean, lit = true) =>
   h.span
     .class("streak-flame")
     .attr("data-celebrate", celebrate ? "" : undefined)
-    .children(Icon(h, "flame"));
+    .children(RewardIcon(h, "flame", { muted: !lit }));
 
 /**
  * The Streak, with its flame, and today's Sessions out of the Daily goal ("1/2").
@@ -33,13 +33,18 @@ export const DailyGoalView = <M>(
         .class("streak")
         .attr("data-active", dailyGoal.streak > 0 ? "" : undefined)
         .children(
-          StreakFlame(h, options.streakWentUp === true && dailyGoal.streak > 0),
+          StreakFlame(
+            h,
+            options.streakWentUp === true && dailyGoal.streak > 0,
+            dailyGoal.streak > 0,
+          ),
           h.span.class("streak-count").children(String(dailyGoal.streak)),
           h.span.class("streak-label").children(streakText(dailyGoal.streak)),
         ),
       h.p
         .class("daily-goal-progress")
         .children(
+          RewardIcon(h, "goal", { muted: dailyGoal.finishedToday === 0 }),
           h.span.class("daily-goal-label").children("Objectif du jour"),
           h.span.class("daily-goal-value").children(`${dailyGoal.finishedToday}/${dailyGoal.goal}`),
           h.span

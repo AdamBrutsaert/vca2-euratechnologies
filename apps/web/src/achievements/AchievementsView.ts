@@ -1,6 +1,7 @@
 import type { Html } from "@effect/ui/html";
 import type { AchievementListing, AchievementState } from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
+import { AchievementBadge } from "./AchievementBadge.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
 /** How many Achievements are unlocked, out of all of them. */
@@ -9,7 +10,7 @@ export const unlockedCount = (achievements: ReadonlyArray<AchievementState>): st
   return `${unlocked} sur ${achievements.length} débloqué${unlocked > 1 ? "s" : ""}`;
 };
 
-/** Every Achievement, unlocked ones lit up, locked ones dimmed with a padlock. */
+/** Every Achievement as its badge, unlocked ones in colour, locked ones greyed with a padlock. */
 export const AchievementsView = <M>(h: Html.H<M>, achievements: ReadonlyArray<AchievementState>) =>
   h.ul.class("achievement-list").children(
     ...achievements.map((achievement) =>
@@ -20,7 +21,10 @@ export const AchievementsView = <M>(h: Html.H<M>, achievements: ReadonlyArray<Ac
         .children(
           h.span
             .class("achievement-emblem")
-            .children(Icon(h, achievement.unlocked ? "award" : "lock")),
+            .children(
+              AchievementBadge(h, achievement.achievementId),
+              !achievement.unlocked && h.span.class("achievement-lock").children(Icon(h, "lock")),
+            ),
           h.div
             .class("achievement-text")
             .children(
@@ -57,7 +61,9 @@ export const AchievementsUnlockedView = <M>(
             .class("achievement")
             .attr("data-unlocked", "")
             .children(
-              h.span.class("achievement-emblem").children(Icon(h, "award")),
+              h.span
+                .class("achievement-emblem")
+                .children(AchievementBadge(h, achievement.achievementId)),
               h.div
                 .class("achievement-text")
                 .children(
