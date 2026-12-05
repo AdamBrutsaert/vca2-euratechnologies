@@ -54,6 +54,12 @@ export class ProgressStore extends Context.Service<
     readonly finishedSessions: (
       learnerId: string,
     ) => Effect.Effect<ReadonlyArray<FinishedSessions>>;
+    /**
+     * Adds one Learner's progress to another's: per Concept the higher Mastery
+     * and the later answer times, finished Sessions added up per local date.
+     * The first Learner's progress is left as it was.
+     */
+    readonly merge: (fromLearnerId: string, intoLearnerId: string) => Effect.Effect<void>;
   }
 >()("server/ProgressStore") {
   /** Keeps rows in memory, starting from `initial` (rows per Learner ID). */
@@ -81,7 +87,37 @@ export class ProgressStore extends Context.Service<
         );
         /** Counts per Learner ID, then per local date. */
         const finished = yield* Ref.make(new Map<string, ReadonlyMap<string, number>>());
+        const latest = (a: number | null, b: number | null) =>
+          a === null ? b : b === null ? a : Math.max(a, b);
         return ProgressStore.of({
+          merge: (fromLearnerId, intoLearnerId) =>
+            Effect.andThen(
+              Ref.update(learners, (all) => {
+                const into = new Map(all.get(intoLearnerId));
+                for (const row of all.get(fromLearnerId)?.values() ?? []) {
+                  const kept = into.get(row.conceptId);
+                  into.set(
+                    row.conceptId,
+                    kept === undefined
+                      ? row
+                      : {
+                          conceptId: row.conceptId,
+                          mastery: Math.max(kept.mastery, row.mastery),
+                          lastAnsweredAt: Math.max(kept.lastAnsweredAt, row.lastAnsweredAt),
+                          lastWrongAt: latest(kept.lastWrongAt, row.lastWrongAt),
+                        },
+                  );
+                }
+                return new Map(all).set(intoLearnerId, into);
+              }),
+              Ref.update(finished, (all) => {
+                const into = new Map(all.get(intoLearnerId));
+                for (const [date, count] of all.get(fromLearnerId) ?? []) {
+                  into.set(date, (into.get(date) ?? 0) + count);
+                }
+                return new Map(all).set(intoLearnerId, into);
+              }),
+            ),
           finishSession: (learnerId, date) =>
             Ref.modify(finished, (all) => {
               const dates = new Map(all.get(learnerId));
@@ -134,6 +170,33 @@ export class ProgressStore extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       return ProgressStore.of({
+        merge: (fromLearnerId, intoLearnerId) =>
+          sql
+            .withTransaction(
+              Effect.andThen(
+                sql`
+                INSERT INTO mastery (learner_id, concept_id, mastery, last_answered_at, last_wrong_at)
+                SELECT ${intoLearnerId}, concept_id, mastery, last_answered_at, last_wrong_at
+                FROM mastery
+                WHERE learner_id = ${fromLearnerId}
+                ON CONFLICT (learner_id, concept_id)
+                DO UPDATE SET
+                  mastery = GREATEST(mastery.mastery, EXCLUDED.mastery),
+                  last_answered_at = GREATEST(mastery.last_answered_at, EXCLUDED.last_answered_at),
+                  last_wrong_at = GREATEST(mastery.last_wrong_at, EXCLUDED.last_wrong_at),
+                  updated_at = now()
+              `,
+                sql`
+                INSERT INTO finished_sessions (learner_id, local_date, count)
+                SELECT ${intoLearnerId}, local_date, count
+                FROM finished_sessions
+                WHERE learner_id = ${fromLearnerId}
+                ON CONFLICT (learner_id, local_date)
+                DO UPDATE SET count = finished_sessions.count + EXCLUDED.count
+              `,
+              ),
+            )
+            .pipe(Effect.asVoid, Effect.orDie),
         finishSession: (learnerId, date) =>
           sql<{ readonly count: number }>`
             INSERT INTO finished_sessions (learner_id, local_date, count)

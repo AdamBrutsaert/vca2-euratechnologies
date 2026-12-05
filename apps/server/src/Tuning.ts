@@ -29,6 +29,8 @@ export interface TuningShape {
   readonly matchPairsSize: { readonly min: number; readonly max: number };
   /** Options in a multiple choice Exercise, the right one included. */
   readonly optionCount: number;
+  /** Other events shown on a place on a timeline Exercise's timeline. */
+  readonly timelineLength: number;
   /** Typed names from this many letters (once normalized) forgive one typo. */
   readonly typoMinLength: number;
   /** In a Weak spots Session, how much a Concept just answered wrong outranks one never answered wrong, counted in Mastery. */
@@ -62,6 +64,7 @@ export const defaultTuning: TuningShape = {
   matchPairsShare: 0.25,
   matchPairsSize: { min: 4, max: 5 },
   optionCount: 4,
+  timelineLength: 3,
   typoMinLength: 5,
   weakSpotsRecencyWeight: 3,
   weakSpotsRecencyWindow: Duration.days(7),

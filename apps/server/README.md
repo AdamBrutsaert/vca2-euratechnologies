@@ -66,6 +66,10 @@ Pushing to `main` runs `.github/workflows/deploy.yml`: it builds the web app, ru
 
 For the one-time setup (Cloudflare token, Hyperdrive config, GitHub secrets), run `scripts/setup-deploy.sh` from the repo root.
 
+### Google sign-in
+
+Google sign-in is optional and off unless the Worker has both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (repo secrets the deploy workflow uploads; stage 8 of the setup script sets them). Without them, "Continuer avec Google" tells the Learner to use their e‑mail instead. Create a "Web application" OAuth client in the Google Cloud console and add the redirect URI `https://<worker>.workers.dev/api/auth/callback/google`. To try it locally, also add `http://localhost:5173/api/auth/callback/google` and put both values in `apps/server/.env`. Signing in with Google takes over or merges the device's progress exactly like e‑mail sign-in.
+
 The Supabase free project pauses after about a week with no visitors: resume it from the Supabase dashboard.
 
 ### Running the Worker locally

@@ -1,4 +1,5 @@
-import { Effect } from "effect";
+import { Duration, Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { expect, test } from "vite-plus/test";
 import {
   type Client,
@@ -83,4 +84,57 @@ test("another Account signing in on a device taken over by an Account doesn't ge
   );
 
   expect(counts).toEqual(nothingSeen);
+});
+
+test("signing in on a device with anonymous progress keeps the higher Mastery of each Concept, and again changes nothing", async () => {
+  const { merged, again } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        yield* signInAs("ada");
+        yield* countsOn(client, "laptop"); // The Account takes over the laptop's progress.
+        const merged = yield* countsOn(client, "phone");
+        const again = yield* countsOn(client, "phone");
+        return { merged, again };
+      }),
+    {
+      mastery: {
+        laptop: [
+          { conceptId: "FR/flag", mastery: 5 },
+          { conceptId: "FR/capital", mastery: 1 },
+        ],
+        phone: [
+          { conceptId: "FR/flag", mastery: 2 },
+          { conceptId: "FR/capital", mastery: 5 },
+          { conceptId: "DE/flag", mastery: 3 },
+        ],
+      },
+    },
+  );
+
+  expect(merged).toEqual({ mastered: 2, inProgress: 1, unseen: 33 });
+  expect(again).toEqual(merged);
+});
+
+test("after a merge the Streak counts days the Daily goal was met on either device", async () => {
+  const { merged, again } = await runScenario((client) =>
+    Effect.gen(function* () {
+      const dailyGoalOn = (learnerId: string) =>
+        Effect.map(
+          client.progress.course({ params: { learnerId, courseId: fixtureCourseId }, query: {} }),
+          (progress) => progress.dailyGoal,
+        );
+      yield* playSession(client, "phone");
+      yield* playSession(client, "phone");
+      yield* TestClock.adjust(Duration.days(1));
+      yield* signInAs("ada");
+      yield* playSession(client, "laptop");
+      yield* playSession(client, "laptop");
+      const merged = yield* dailyGoalOn("phone");
+      const again = yield* dailyGoalOn("phone");
+      return { merged, again };
+    }),
+  );
+
+  expect(merged).toEqual({ finishedToday: 2, goal: 2, streak: 2 });
+  expect(again).toEqual(merged);
 });

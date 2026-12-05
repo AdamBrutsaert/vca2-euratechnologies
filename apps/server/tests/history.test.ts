@@ -48,6 +48,14 @@ const eventOf = (face: Face) => {
   return event;
 };
 
+type TimelineGame = Extract<Exercise["game"], { _tag: "PlaceOnTimeline" }>;
+
+/** Where the fixture event goes among the timeline's: fixture events are in date order. */
+const rightPosition = (game: TimelineGame) => {
+  const rank = (face: Face) => fixtureEvents.indexOf(eventOf(face));
+  return game.timeline.filter(({ face }) => rank(face) < rank(game.prompt)).length;
+};
+
 /** Answers right, as a Learner who knows the fixture's dates would, whatever the Game. */
 const answerRight = (exercise: Exercise): Answer => {
   const { game } = exercise;
@@ -67,8 +75,12 @@ const answerRight = (exercise: Exercise): Answer => {
           second: game.right.find(({ face }) => eventOf(face) === eventOf(item.face))!.id,
         })),
       };
+    case "PlaceOnTimeline":
+      return { _tag: "PlaceOnTimeline", position: rightPosition(game) };
     case "PickOnMap":
       throw new Error("History has no map");
+    case "PlaceInPeriodicTable":
+      throw new Error("History has no periodic table");
   }
 };
 
@@ -132,15 +144,15 @@ test("History is listed, in Lessons by period, and its first Session introduces 
   });
 });
 
-test("a History Session asks events and dates in multiple choice, match pairs and type the answer, and counts toward the Daily goal", async () => {
+test("a History Session asks events and dates in multiple choice, match pairs, type the answer and place on a timeline, and counts toward the Daily goal", async () => {
   const { exercises, summary } = await runScenario((client) => play(client), {
     courses: catalogue,
     mastery: allEventsAt(2),
-    tuning: { newConceptsPerSession: 0, matchPairsShare: 0.4 },
+    tuning: { newConceptsPerSession: 0, matchPairsShare: 0.4, sessionLength: 16 },
   });
 
   expect(new Set(exercises.map(({ game }) => game._tag))).toEqual(
-    new Set(["MultipleChoice", "MatchPairs", "TypeAnswer"]),
+    new Set(["MultipleChoice", "MatchPairs", "TypeAnswer", "PlaceOnTimeline"]),
   );
   expect(summary.firstTry.accuracy).toBe(100);
   expect(summary.courseProgress.dailyGoal.finishedToday).toBe(1);
@@ -208,3 +220,57 @@ test("a typed century may use Arabic or Roman numerals, and a century one letter
     { text: "XXVe siècle av. J.-C.", verdict: "wrong" },
   ]);
 });
+
+/** Answers the first place on a timeline Exercise with `position`, everything before it right. */
+const placeOnTimeline = (position: (game: TimelineGame) => number) =>
+  runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId, lessonId: "ancient" },
+        });
+        let exercise = started.exercise;
+        for (;;) {
+          const { game } = exercise;
+          const answered = yield* client.sessions.answer({
+            params: { sessionId: started.sessionId },
+            payload: {
+              exerciseId: exercise.id,
+              answer:
+                game._tag === "PlaceOnTimeline"
+                  ? { _tag: "PlaceOnTimeline", position: position(game) }
+                  : answerRight(exercise),
+            },
+          });
+          if (game._tag === "PlaceOnTimeline") return { game, feedback: answered.feedback };
+          if (answered.next._tag === "Finished") throw new Error("Nothing to place");
+          exercise = answered.next.exercise;
+        }
+      }),
+    {
+      courses: catalogue,
+      mastery: allEventsAt(3),
+      tuning: { newConceptsPerSession: 0, sessionLength: 30, exercisesPerConcept: 20 },
+    },
+  );
+
+test("a timeline shows other events in date order with their dates, and placing the event among them is graded", async () => {
+  const right = await placeOnTimeline(rightPosition);
+  const wrong = await placeOnTimeline((game) => (rightPosition(game) + 1) % 4);
+
+  const { game, feedback } = right;
+  const ranks = game.timeline.map(({ face }) => fixtureEvents.indexOf(eventOf(face)));
+  expect(game.timeline).toHaveLength(3);
+  expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  expect(ranks).not.toContain(fixtureEvents.indexOf(eventOf(game.prompt)));
+  for (const { face, date } of game.timeline) expect(date).toEqual(eventDateFace(face));
+  expect(feedback.verdict).toBe("correct");
+
+  expect(wrong.feedback).toMatchObject({
+    verdict: "wrong",
+    correctAnswer: eventDateFace(wrong.game.prompt),
+    solution: { _tag: "PlaceOnTimeline", position: rightPosition(wrong.game) },
+  });
+});
+
+const eventDateFace = (face: Face) => ({ _tag: "Text", text: dateLabel(eventOf(face).date) });

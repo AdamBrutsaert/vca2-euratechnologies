@@ -46,6 +46,9 @@ const messages: Record<string, string> = {
     "Un compte existe déjà avec cet e‑mail. Connecte‑toi plutôt !",
   PASSWORD_TOO_SHORT: "Le mot de passe doit faire au moins 8 caractères.",
   PASSWORD_TOO_LONG: "Ce mot de passe est trop long.",
+  INVALID_TOKEN: "Ce lien a expiré ou a déjà servi. Demande‑en un nouveau\u202f!",
+  PROVIDER_NOT_FOUND:
+    "La connexion avec Google n’est pas encore branchée ici. Passe par ton e‑mail !",
 };
 const fallbackMessage = "Ça n’a pas marché. Réessaie dans un instant.";
 
@@ -76,25 +79,87 @@ const post = (path: string, body: object) =>
     ),
   );
 
+/**
+ * Leaves for Google's consent page; Better Auth brings the Learner back to the
+ * app signed in, and the server then takes over or merges the device's
+ * progress as for e‑mail sign-in.
+ */
+const signInWithGoogle = Effect.tryPromise({
+  try: () =>
+    fetch("/api/auth/sign-in/social", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "google", callbackURL: "/", errorCallbackURL: "/" }),
+    }).then((response) => response.json() as Promise<{ url?: string; code?: string }>),
+  catch: () => fallbackMessage,
+}).pipe(
+  Effect.flatMap(({ url, code }) =>
+    url === undefined
+      ? Effect.fail(messages[code ?? ""] ?? fallbackMessage)
+      : Effect.sync(() => location.assign(url)),
+  ),
+);
+
 /** Starts the app over, as whoever the cookies now say. */
 const reload = Effect.sync(() => location.reload());
 
-const Mode = Schema.Literals(["signIn", "signUp"]);
+/** Where a password reset email's link brought the Learner, read from the page's URL. */
+export const ResetLink = Schema.TaggedUnion({
+  /** A link still valid: the Learner may choose a new password. */
+  Valid: { token: Schema.String },
+  /** Better Auth found the link expired or already used. */
+  Expired: {},
+});
+export type ResetLink = typeof ResetLink.Type;
 
-export const AccountProps = Schema.Struct({ account: AccountState });
+/** Where the reset email's link sends the Learner back to (see `readResetLink`). */
+const resetLinkFlag = "reset-password";
+
+/**
+ * The reset link the page was opened from, if any; removes it from the address
+ * bar so a reload doesn't use it twice.
+ */
+export const readResetLink = (): ResetLink | null => {
+  const query = new URLSearchParams(location.search);
+  if (!query.has(resetLinkFlag)) return null;
+  history.replaceState(null, "", location.pathname);
+  const token = query.get("token");
+  return token === null || query.has("error")
+    ? ResetLink.cases.Expired.make({})
+    : ResetLink.cases.Valid.make({ token });
+};
+
+/** Said after any reset request: whether the email has an Account stays secret. */
+const resetRequestedNotice =
+  "Si un compte existe avec cette adresse, un e‑mail est en route avec un lien valable une heure. Pense à jeter un œil aux indésirables.";
+
+const Mode = Schema.Literals(["signIn", "signUp", "forgotPassword", "resetPassword"]);
+type Mode = typeof Mode.Type;
+
+export const AccountProps = Schema.Struct({
+  account: AccountState,
+  resetLink: Schema.NullOr(ResetLink),
+});
 
 export const AccountModel = Schema.Struct({
   mode: Mode,
   submitting: Schema.Boolean,
   /** Why the last attempt failed, shown under the form. */
   error: Schema.NullOr(Schema.String),
+  /** What the last attempt did, when it worked without reloading the page. */
+  notice: Schema.NullOr(Schema.String),
 });
 
 export const AccountMessage = UiSchema.TaggedEnum({
   ClickedMode: { mode: Mode },
   SubmittedSignIn: { email: Schema.String, password: Schema.String },
   SubmittedSignUp: { name: Schema.String, email: Schema.String, password: Schema.String },
+  ClickedGoogle: {},
   ClickedSignOut: {},
+  SubmittedForgotPassword: { email: Schema.String },
+  SubmittedNewPassword: { password: Schema.String },
+  Succeeded: { mode: Mode, notice: Schema.String },
   Failed: { message: Schema.String },
   ClickedBack: {},
 });
@@ -130,6 +195,18 @@ export class SignUp extends Command.Service<SignUp>()("account/SignUp", {
   );
 }
 
+export class GoogleSignIn extends Command.Service<GoogleSignIn>()("account/GoogleSignIn", {
+  args: {},
+  success: AccountMessage,
+}) {
+  static readonly layer = this.toLayer(() =>
+    signInWithGoogle.pipe(
+      Effect.as(AccountMessage.Failed({ message: "" })),
+      Effect.catch((message) => Effect.succeed(AccountMessage.Failed({ message }))),
+    ),
+  );
+}
+
 /**
  * The device's Learner ID now belongs to the Account, so signing out starts
  * the device over with a new one.
@@ -147,6 +224,62 @@ export class SignOut extends Command.Service<SignOut>()("account/SignOut", {
     ),
   );
 }
+
+/** Emails a reset link, if the email has an Account; says the same either way. */
+export class RequestPasswordReset extends Command.Service<RequestPasswordReset>()(
+  "account/RequestPasswordReset",
+  { args: { email: Schema.String }, success: AccountMessage },
+) {
+  static readonly layer = this.toLayer(({ email }) =>
+    post("request-password-reset", {
+      email,
+      redirectTo: `${location.origin}/?${resetLinkFlag}`,
+    }).pipe(
+      Effect.as(AccountMessage.Succeeded({ mode: "forgotPassword", notice: resetRequestedNotice })),
+      Effect.catch((message) => Effect.succeed(AccountMessage.Failed({ message }))),
+    ),
+  );
+}
+
+/** Sets the new password chosen through a reset link. */
+export class ResetPassword extends Command.Service<ResetPassword>()("account/ResetPassword", {
+  args: { token: Schema.String, password: Schema.String },
+  success: AccountMessage,
+}) {
+  static readonly layer = this.toLayer(({ token, password }) =>
+    post("reset-password", { token, newPassword: password }).pipe(
+      Effect.as(
+        AccountMessage.Succeeded({
+          mode: "signIn",
+          notice: "Nouveau mot de passe enregistré\u202f! Connecte‑toi avec, Lolo l’a déjà oublié.",
+        }),
+      ),
+      Effect.catch((message) => Effect.succeed(AccountMessage.Failed({ message }))),
+    ),
+  );
+}
+
+const titles: Record<Mode, string> = {
+  signIn: "Se connecter",
+  signUp: "Créer un compte",
+  forgotPassword: "Mot de passe oublié",
+  resetPassword: "Nouveau mot de passe",
+};
+
+const leads: Record<Mode, string> = {
+  signIn: "Retrouve ta progression sur n’importe quel appareil.",
+  signUp: "Ta progression sur cet appareil part avec toi. Lolo s’occupe des valises.",
+  forgotPassword:
+    "Ça arrive aux meilleurs. Donne ton e‑mail et Lolo t’envoie un lien pour en choisir un nouveau.",
+  resetPassword: "Choisis‑en un que tu retiendras. Lolo ferme les yeux, promis.",
+};
+
+const submitLabels: Record<Mode, string> = {
+  signIn: "Me connecter",
+  signUp: "Créer mon compte",
+  forgotPassword: "Envoyer le lien",
+  resetPassword: "Enregistrer",
+};
 
 const AccountTitle = Html.ref("Account.title", "h1");
 const focusTitle = HtmlCommand.focus(AccountTitle, () => Component.noop);
@@ -177,25 +310,57 @@ export const AccountNoDeps = Html.component({
   message: AccountMessage,
   events: AccountEvents,
 }).make({
-  init: ($) => $.set({ mode: "signIn" as const, submitting: false, error: null }).run(focusTitle),
+  init: ($) => {
+    const link = $.props.resetLink;
+    return $.set({
+      mode: link === null ? "signIn" : link._tag === "Valid" ? "resetPassword" : "forgotPassword",
+      submitting: false,
+      error: link?._tag === "Expired" ? (messages["INVALID_TOKEN"] ?? null) : null,
+      notice: null,
+    }).run(focusTitle);
+  },
   update: {
-    ClickedMode: ($, { mode }) => $.evolve({ mode: () => mode, error: () => null }).run(focusTitle),
+    ClickedMode: ($, { mode }) =>
+      $.evolve({ mode: () => mode, error: () => null, notice: () => null }).run(focusTitle),
     SubmittedSignIn: ($, { email, password }) =>
       $.evolve({ submitting: () => true, error: () => null }).run(SignIn.make({ email, password })),
     SubmittedSignUp: ($, { name, email, password }) =>
       $.evolve({ submitting: () => true, error: () => null }).run(
         SignUp.make({ name, email, password }),
       ),
+    ClickedGoogle: ($) =>
+      $.model.submitting
+        ? $.model
+        : $.evolve({ submitting: () => true, error: () => null }).run(GoogleSignIn.make({})),
     ClickedSignOut: ($) =>
       $.model.submitting ? $.model : $.evolve({ submitting: () => true }).run(SignOut.make({})),
     // An empty message means it worked and the page is reloading.
+    SubmittedForgotPassword: ($, { email }) =>
+      $.evolve({ submitting: () => true, error: () => null, notice: () => null }).run(
+        RequestPasswordReset.make({ email }),
+      ),
+    SubmittedNewPassword: ($, { password }) => {
+      const link = $.props.resetLink;
+      return link?._tag !== "Valid"
+        ? $.model
+        : $.evolve({ submitting: () => true, error: () => null }).run(
+            ResetPassword.make({ token: link.token, password }),
+          );
+    },
+    Succeeded: ($, { mode, notice }) =>
+      $.evolve({
+        mode: () => mode,
+        submitting: () => false,
+        notice: () => notice,
+      }).run(...(mode === $.model.mode ? [] : [focusTitle])),
     Failed: ($, { message }) =>
       message === "" ? $.model : $.evolve({ submitting: () => false, error: () => message }),
     ClickedBack: ($) => $.emit(AccountEvents.RequestedBack()),
   },
   view: (h, model) => {
     const { account } = h.props;
-    const signingUp = model.mode === "signUp";
+    const { mode } = model;
+    const signingUp = mode === "signUp";
     return h.div.class("screen screen-page").children(
       h.div.class("page-body").children(
         h.div
@@ -224,19 +389,15 @@ export const AccountNoDeps = Html.component({
                   ),
               )
           : h.div.class("page-intro").children(
-              Lolo(h, { expression: signingUp ? "celebrating" : "happy" }),
-              h.h1
-                .ref(AccountTitle)
-                .class("title")
-                .attr("tabindex", "-1")
-                .children(signingUp ? "Créer un compte" : "Se connecter"),
-              h.p
-                .class("lead")
-                .children(
-                  signingUp
-                    ? "Ta progression sur cet appareil part avec toi. Lolo s’occupe des valises."
-                    : "Retrouve ta progression sur n’importe quel appareil.",
-                ),
+              Lolo(h, {
+                expression: signingUp
+                  ? "celebrating"
+                  : mode === "forgotPassword"
+                    ? "thinking"
+                    : "happy",
+              }),
+              h.h1.ref(AccountTitle).class("title").attr("tabindex", "-1").children(titles[mode]),
+              h.p.class("lead").children(leads[mode]),
             ),
         account._tag === "SignedOut" &&
           h.form
@@ -246,6 +407,10 @@ export const AccountNoDeps = Html.component({
               if (model.submitting) return undefined;
               const email = fields["email"]?.trim() ?? "";
               const password = fields["password"] ?? "";
+              if (mode === "forgotPassword")
+                return AccountMessage.SubmittedForgotPassword({ email });
+              if (mode === "resetPassword")
+                return AccountMessage.SubmittedNewPassword({ password });
               if (!signingUp) return AccountMessage.SubmittedSignIn({ email, password });
               const name = fields["name"]?.trim() ?? "";
               return AccountMessage.SubmittedSignUp({ name, email, password });
@@ -258,14 +423,26 @@ export const AccountNoDeps = Html.component({
                   type: "text",
                   autocomplete: "nickname",
                 }),
-              field(h, { name: "email", label: "E‑mail", type: "email", autocomplete: "email" }),
-              field(h, {
-                name: "password",
-                label: "Mot de passe",
-                type: "password",
-                autocomplete: signingUp ? "new-password" : "current-password",
-                ...(signingUp ? { hint: "Au moins 8 caractères." } : {}),
-              }),
+              mode !== "resetPassword" &&
+                field(h, { name: "email", label: "E‑mail", type: "email", autocomplete: "email" }),
+              mode !== "forgotPassword" &&
+                field(h, {
+                  name: "password",
+                  label: mode === "resetPassword" ? "Nouveau mot de passe" : "Mot de passe",
+                  type: "password",
+                  autocomplete: mode === "signIn" ? "current-password" : "new-password",
+                  ...(mode === "signIn" ? {} : { hint: "Au moins 8 caractères." }),
+                }),
+              mode === "signIn" &&
+                h.button
+                  .class("link-button account-forgot")
+                  .attr("type", "button")
+                  .on("click", AccountMessage.ClickedMode({ mode: "forgotPassword" }))
+                  .children("Mot de passe oublié\u202f?"),
+              h.p
+                .class("account-notice")
+                .attrs({ role: "status" })
+                .children(model.notice ?? ""),
               h.p
                 .class("account-error")
                 .attrs({ role: "alert" })
@@ -276,9 +453,29 @@ export const AccountNoDeps = Html.component({
                   type: "submit",
                   "aria-disabled": model.submitting ? "true" : undefined,
                 })
-                .children(signingUp ? "Créer mon compte" : "Me connecter"),
+                .children(submitLabels[mode]),
             ),
         account._tag === "SignedOut" &&
+          (mode === "forgotPassword" || mode === "resetPassword") &&
+          h.p.class("account-switch").children(
+            h.button
+              .class("link-button")
+              .attr("type", "button")
+              .on("click", AccountMessage.ClickedMode({ mode: "signIn" }))
+              .children("Retour à la connexion"),
+          ),
+        account._tag === "SignedOut" &&
+          (mode === "signIn" || mode === "signUp") &&
+          h.div.class("account-alternative").children(
+            h.p.class("account-or").children("ou"),
+            h.button
+              .class("button button-secondary")
+              .attrs({ type: "button", "aria-disabled": model.submitting ? "true" : undefined })
+              .on("click", AccountMessage.ClickedGoogle())
+              .children("Continuer avec Google"),
+          ),
+        account._tag === "SignedOut" &&
+          (mode === "signIn" || mode === "signUp") &&
           h.p.class("account-switch").children(
             signingUp ? "Déjà un compte ? " : "Pas encore de compte ? ",
             h.button
@@ -303,5 +500,12 @@ export const AccountNoDeps = Html.component({
 });
 
 export const Account = AccountNoDeps.pipe(
-  Component.provide([SignIn.layer, SignUp.layer, SignOut.layer]),
+  Component.provide([
+    SignIn.layer,
+    SignUp.layer,
+    GoogleSignIn.layer,
+    SignOut.layer,
+    RequestPasswordReset.layer,
+    ResetPassword.layer,
+  ]),
 );

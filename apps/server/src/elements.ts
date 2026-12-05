@@ -9,7 +9,7 @@ import type { Course, CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
  * The Science adapter: each chemical element is one Concept, asked by its
- * symbol, its name and its family.
+ * symbol, its name, its family and its place in the periodic table.
  */
 
 const conceptId = (element: Element): string => `element/${element.symbol}`;
@@ -31,6 +31,7 @@ const headings: Readonly<Record<ElementFamily, string>> = {
 const symbol = (element: Element) => ({ _tag: "Text", text: element.symbol }) as const;
 const name = (element: Element) => ({ _tag: "Text", text: element.name }) as const;
 const family = (element: Element) => ({ _tag: "Text", text: familyNames[element.family] }) as const;
+const cell = (element: Element) => ({ _tag: "PeriodicTable", number: element.number }) as const;
 
 const exerciseTemplates = (element: Element): ReadonlyArray<ExerciseTemplate> => [
   {
@@ -77,6 +78,13 @@ const exerciseTemplates = (element: Element): ReadonlyArray<ExerciseTemplate> =>
     answer: symbol(element),
     accepted: [element.symbol],
   },
+  {
+    game: "PlaceInPeriodicTable",
+    key: "name-to-cell",
+    instruction: "Où se trouve cet élément dans le tableau périodique ?",
+    prompt: name(element),
+    answer: cell(element),
+  },
 ];
 
 export const elementsCourse = (content: Elements): CourseShape => {
@@ -111,6 +119,7 @@ export const elementsCourse = (content: Elements): CourseShape => {
         heading: headings[element.family],
         fact: symbol(element),
         subject: name(element),
+        context: cell(element),
       };
     },
     exerciseTemplates: (id) => exerciseTemplates(elementOf(id)),
