@@ -1,15 +1,15 @@
 # Server
 
-Builds and runs Sessions over the API in `@vca2/contracts`.
+Builds and runs Sessions over the API in `@vca2/contracts`. It has two entries serving the same API: a Node server for local development (`src/main.ts`) and a Cloudflare Worker for production (`src/worker.ts`, ADR 0003).
 
 ```sh
 vp run dev     # watch mode, port 3000 (or PORT)
 vp run start
 ```
 
-## Progress store
+## Stores
 
-Without `DATABASE_URL`, Learner progress is kept in memory and lost on restart (the server logs a warning). With `DATABASE_URL`, it is stored in Postgres (ADR 0002).
+Learner progress (the Progress store) and the Sessions in play (the Session store) are kept in memory without `DATABASE_URL`, and lost on restart (the server logs a warning). With `DATABASE_URL`, both are stored in Postgres (ADR 0002). A Session untouched for 24 hours expires.
 
 The server reads `DATABASE_URL` from the environment or from `apps/server/.env`. `.env` is git-ignored: never commit a connection string.
 
@@ -53,9 +53,25 @@ localStorage.setItem("vca2.learnerId", "demo-learner");
 
 ### Testing against Postgres
 
-The Postgres Progress store test is skipped unless `TEST_DATABASE_URL` points to a throwaway database. It runs the migrations and writes rows for random Learner IDs. For example:
+The Postgres Progress store and Session store tests are skipped unless `TEST_DATABASE_URL` points to a throwaway database. It runs the migrations and writes rows for random Learner IDs. For example:
 
 ```sh
 docker run -d --rm --name vca2-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17-alpine
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres vp test
+```
+
+## Deploying
+
+Pushing to `main` runs `.github/workflows/deploy.yml`: it builds the web app, runs the migrations against the `DATABASE_URL` secret, and deploys the Worker with `wrangler deploy`. Cloudflare serves the files in `apps/web/dist` and runs the Worker for `/api/*`. The Worker reaches Supabase through Hyperdrive (the `HYPERDRIVE` binding in `wrangler.jsonc`), not through `DATABASE_URL`.
+
+For the one-time setup (Cloudflare token, Hyperdrive config, GitHub secrets), run `scripts/setup-deploy.sh` from the repo root.
+
+The Supabase free project pauses after about a week with no visitors: resume it from the Supabase dashboard.
+
+### Running the Worker locally
+
+```sh
+vp run --filter web build   # the Worker serves apps/web/dist
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://postgres:postgres@localhost:5432/postgres \
+  vp exec wrangler dev
 ```
