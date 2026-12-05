@@ -599,6 +599,28 @@ button:disabled {
   width: 2.5rem;
 }
 
+/* Under the subject, it closes the card: the subject gives up its bottom room. */
+.intro-card-subject:has(+ .intro-card-description) {
+  padding-bottom: var(--space-3);
+}
+
+.intro-card-description {
+  padding: 0 var(--space-6) var(--space-6);
+  font: var(--text-body);
+  color: var(--color-text-secondary);
+  text-align: center;
+  text-wrap: pretty;
+  animation: intro-card-description-in 400ms var(--ease-out) both;
+}
+
+/* On a short phone, the Fact gives up room so the Description and "Continuer" still fit. */
+@media (max-height: 44rem) {
+  .intro-card:has(.intro-card-description) .intro-card-fact {
+    min-height: 0;
+    padding-block: var(--space-6);
+  }
+}
+
 @keyframes intro-card-in {
   from {
     opacity: 0;
@@ -617,6 +639,12 @@ button:disabled {
   }
 }
 
+@keyframes intro-card-description-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* The Fact, then its subject, land one after the other. */
   .intro-card-fact {
@@ -625,6 +653,10 @@ button:disabled {
 
   .intro-card-subject {
     animation-delay: 240ms;
+  }
+
+  .intro-card-description {
+    animation-delay: 360ms;
   }
 
   @keyframes intro-card-in {
@@ -643,6 +675,13 @@ button:disabled {
   }
 
   @keyframes intro-card-subject-in {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  @keyframes intro-card-description-in {
     from {
       opacity: 0;
       translate: 0 6px;

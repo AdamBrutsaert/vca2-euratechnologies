@@ -7,8 +7,9 @@ import { tipAnchor } from "../tips/tips.ts";
 /**
  * The card that presents a new Concept: its heading names the kind of Fact,
  * then the Fact itself, large, and the subject it belongs to, with its
- * context picture (e.g. the country's flag) beside it. It enters with a
- * short animation, a plain fade when motion is reduced.
+ * context picture (e.g. the country's flag) beside it, then the Concept's
+ * Description when there is one. It enters with a short animation, a plain
+ * fade when motion is reduced.
  */
 export const IntroductionCard = <M>(
   h: Html.H<M>,
@@ -40,6 +41,9 @@ export const IntroductionCard = <M>(
                   .children(FaceView(h, introduction.context, { alt: "" })),
               FaceView(h, introduction.subject, { alt: "" }),
             ),
+          // Inside the figure, so screen readers read it out with the card.
+          introduction.description !== undefined &&
+            h.p.class("intro-card-description").children(introduction.description),
         ),
     ),
     h.div
