@@ -1,4 +1,5 @@
-import type { Capital, Country, Lesson } from "../index.ts";
+import type { Capital, Country, Lesson, OfficialLanguages } from "../index.ts";
+import { languages } from "./languages.ts";
 
 /** A capital with the other names a Learner may type for it. */
 const capital = (name: string, ...alternativeNames: ReadonlyArray<string>): Capital => ({
@@ -93,6 +94,66 @@ export const americas: ReadonlyArray<Lesson> = [
     ],
   },
 ];
+
+const {
+  anglais,
+  aymara,
+  créoleHaïtien,
+  espagnol,
+  français,
+  guarani,
+  néerlandais,
+  portugais,
+  quechua,
+} = languages;
+
+/**
+ * The official languages of the Americas' countries: those official at
+ * national level, or the de facto national language where none is official
+ * de jure (États-Unis, Mexique, Argentine, Chili, Uruguay). Indigenous
+ * languages official only where they are spoken, as in Peru, Colombia or
+ * Nicaragua, are left out.
+ */
+export const americasLanguages: OfficialLanguages = {
+  US: [anglais],
+  CA: [anglais, français],
+  MX: [espagnol],
+  BR: [portugais],
+  AR: [espagnol],
+  CL: [espagnol],
+  PE: [espagnol],
+  CO: [espagnol],
+  VE: [espagnol],
+  // The Constitution makes Spanish and all 36 indigenous languages official;
+  // only the most spoken ones are listed.
+  BO: [espagnol, quechua, aymara, guarani],
+  // Kichwa and Shuar are "official for intercultural relations" only.
+  EC: [espagnol],
+  UY: [espagnol],
+  PY: [espagnol, guarani],
+  GY: [anglais],
+  SR: [néerlandais],
+  GT: [espagnol],
+  BZ: [anglais],
+  HN: [espagnol],
+  SV: [espagnol],
+  NI: [espagnol],
+  CR: [espagnol],
+  PA: [espagnol],
+  CU: [espagnol],
+  JM: [anglais],
+  HT: [créoleHaïtien, français],
+  DO: [espagnol],
+  BS: [anglais],
+  BB: [anglais],
+  TT: [anglais],
+  AG: [anglais],
+  DM: [anglais],
+  GD: [anglais],
+  KN: [anglais],
+  LC: [anglais],
+  VC: [anglais],
+};
 
 /**
  * Asia's Lessons, in Course order. Western Asia (Turkey, Iran, the Arabian
