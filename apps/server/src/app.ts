@@ -1,4 +1,4 @@
-import { Api } from "@vca2/contracts";
+import { Api, type TipId, tipIds } from "@vca2/contracts";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { AchievementStore } from "./AchievementStore.ts";
@@ -11,6 +11,7 @@ import { today } from "./DailyGoal.ts";
 import { Leagues } from "./League.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionRunner } from "./SessionRunner.ts";
+import { TipStore } from "./TipStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
 import { XpStore } from "./XpStore.ts";
 
@@ -116,6 +117,28 @@ export const LeaguesLive = HttpApiBuilder.group(
   }),
 ).pipe(Layer.provide(Leagues.layer));
 
+/** Needs a Tip store and the current Learner. */
+export const TipsLive = HttpApiBuilder.group(
+  Api,
+  "tips",
+  Effect.fn(function* (handlers) {
+    const store = yield* TipStore;
+    const current = yield* CurrentLearner;
+    const markSeen = (deviceLearnerId: string, tips: ReadonlyArray<TipId>) =>
+      Effect.flatMap(current.resolve(deviceLearnerId), ({ learnerId }) =>
+        store.markSeen(learnerId, tips),
+      );
+    return handlers
+      .handle("seen", ({ params }) =>
+        Effect.flatMap(current.resolve(params.learnerId), ({ learnerId }) =>
+          Effect.map(store.seen(learnerId), (seen) => tipIds.filter((id) => seen.has(id))),
+        ),
+      )
+      .handle("markSeen", ({ params }) => markSeen(params.learnerId, [params.tipId]))
+      .handle("markAllSeen", ({ params }) => markSeen(params.learnerId, tipIds));
+  }),
+);
+
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide([
     HealthLive,
@@ -124,5 +147,6 @@ export const ApiLive = HttpApiBuilder.layer(Api).pipe(
     CoursesLive,
     AchievementsLive,
     LeaguesLive,
+    TipsLive,
   ]),
 );
