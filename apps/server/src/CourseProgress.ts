@@ -1,4 +1,4 @@
-import type { ConceptCounts, CourseProgress } from "@vca2/contracts";
+import type { ConceptProgressStatus, CourseProgress } from "@vca2/contracts";
 import { Effect } from "effect";
 import type { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import type { Course, CourseShape } from "./Course.ts";
@@ -22,24 +22,30 @@ const lessonsProgress = (
   locked: ReadonlySet<string>,
 ): Omit<CourseProgress, "dailyGoal" | "xp"> => {
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
-  const count = (conceptIds: ReadonlyArray<string>): ConceptCounts => {
-    const counts = { mastered: 0, inProgress: 0, unseen: 0 };
-    for (const id of conceptIds) {
-      const mastery = masteryOf.get(id);
-      if (mastery === undefined) counts.unseen++;
-      else if (mastery >= masteryThreshold) counts.mastered++;
-      else counts.inProgress++;
-    }
-    return counts;
+  const statusOf = (conceptId: string): ConceptProgressStatus => {
+    const mastery = masteryOf.get(conceptId);
+    if (mastery === undefined) return "Unseen";
+    return mastery >= masteryThreshold ? "Mastered" : "InProgress";
   };
-  const lessons = course.lessons.map((lesson) => ({
-    lessonId: lesson.id,
-    title: lesson.title,
-    ...count(lesson.conceptIds),
-    prerequisites: lesson.prerequisites,
-    locked: locked.has(lesson.id),
-    completed: completed.has(lesson.id),
-  }));
+  const lessons = course.lessons.map((lesson) => {
+    const concepts = lesson.conceptIds.map((conceptId) => ({
+      conceptId,
+      status: statusOf(conceptId),
+    }));
+    const countOf = (status: ConceptProgressStatus) =>
+      concepts.filter((concept) => concept.status === status).length;
+    return {
+      lessonId: lesson.id,
+      title: lesson.title,
+      mastered: countOf("Mastered"),
+      inProgress: countOf("InProgress"),
+      unseen: countOf("Unseen"),
+      prerequisites: lesson.prerequisites,
+      locked: locked.has(lesson.id),
+      completed: completed.has(lesson.id),
+      concepts,
+    };
+  });
   return {
     mastered: lessons.reduce((sum, lesson) => sum + lesson.mastered, 0),
     inProgress: lessons.reduce((sum, lesson) => sum + lesson.inProgress, 0),

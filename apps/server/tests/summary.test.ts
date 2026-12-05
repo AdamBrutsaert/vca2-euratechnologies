@@ -60,6 +60,8 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
       prerequisites: expect.anything(),
       locked: expect.anything(),
       completed: expect.anything(),
+      // Checked in prerequisites.test.ts.
+      concepts: expect.anything(),
     })),
     // Checked in dailyGoal.test.ts.
     dailyGoal: expect.anything(),
