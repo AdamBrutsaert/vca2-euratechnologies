@@ -1,4 +1,4 @@
-import type { ConceptProgressStatus, LessonProgress } from "@vca2/contracts";
+import type { ConceptProgress, ConceptProgressStatus, LessonProgress } from "@vca2/contracts";
 import { expect, test } from "vite-plus/test";
 import { knowledgeMapOf } from "../src/progress/knowledgeMap.ts";
 
@@ -18,7 +18,18 @@ const lesson = (
   locked,
   completed: false,
   concepts: Object.entries(countries).flatMap(([code, statuses]) =>
-    statuses.map((status, index) => ({ conceptId: `${code}/${facts[index]}`, status })),
+    statuses.map((status, index): ConceptProgress => {
+      const conceptId = `${code}/${facts[index]}`;
+      return status === "Unseen"
+        ? { conceptId, status }
+        : {
+            conceptId,
+            status,
+            name: conceptId,
+            fact: { _tag: "Text", text: code },
+            description: "",
+          };
+    }),
   ),
 });
 

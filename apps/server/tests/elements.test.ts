@@ -126,7 +126,7 @@ test("the Science Course is listed, its Lessons the rows of the periodic table",
   expect(progress.unseen).toBe(118);
 });
 
-test("a Science Session introduces elements in Course order, by symbol, name and family, each shown in its cell of the periodic table", async () => {
+test("a Science Session introduces elements in Course order, by symbol, name, family and Description, each shown in its cell of the periodic table", async () => {
   const { turns } = await runScenario((client) => playScience(client, "learner"), {
     courses: [science],
   });
@@ -139,6 +139,7 @@ test("a Science Session introduces elements in Course order, by symbol, name and
       fact: { _tag: "Text", text: "H" },
       subject: { _tag: "Text", text: "Hydrogène" },
       context: { _tag: "PeriodicTable", number: 1 },
+      description: element("H").description,
     },
     {
       conceptId: "element/He",
@@ -146,6 +147,7 @@ test("a Science Session introduces elements in Course order, by symbol, name and
       fact: { _tag: "Text", text: "He" },
       subject: { _tag: "Text", text: "Hélium" },
       context: { _tag: "PeriodicTable", number: 2 },
+      description: element("He").description,
     },
     {
       conceptId: "element/Li",
@@ -153,6 +155,7 @@ test("a Science Session introduces elements in Course order, by symbol, name and
       fact: { _tag: "Text", text: "Li" },
       subject: { _tag: "Text", text: "Lithium" },
       context: { _tag: "PeriodicTable", number: 3 },
+      description: element("Li").description,
     },
   ]);
   const names = turns.flatMap(({ answered }) =>

@@ -39,6 +39,8 @@ export const Introduction = Schema.Struct({
    * flag beside its capital. Absent when the Fact is that picture already.
    */
   context: Schema.optionalKey(Face),
+  /** A sentence or two that gives the Concept meaning, shown under the Fact. */
+  description: Schema.String,
 });
 export type Introduction = typeof Introduction.Type;
 
@@ -183,6 +185,13 @@ export type Grading = typeof Grading.Type;
 export const RunMilestone = Schema.Struct({ run: Schema.Int, bonus: Schema.Int });
 export type RunMilestone = typeof RunMilestone.Type;
 
+/** A Concept's Description, shown in the Feedback when the answer got that Concept wrong. */
+export const ConceptDescription = Schema.Struct({
+  conceptId: Schema.String,
+  description: Schema.String,
+});
+export type ConceptDescription = typeof ConceptDescription.Type;
+
 export const Feedback = Schema.Struct({
   ...Grading.fields,
   /** One entry per Concept the answer scored. */
@@ -193,6 +202,12 @@ export const Feedback = Schema.Struct({
   xpEarned: Schema.Int,
   /** The Run milestone this answer reached, e.g. 5, with the bonus XP it earned; null when it reached none. */
   runMilestone: Schema.NullOr(RunMilestone),
+  /**
+   * The Descriptions of the Concepts the answer got wrong, in the order they
+   * were scored: the Exercise's own Concept, or in match pairs those whose
+   * pairs were wrong. Empty after a right answer.
+   */
+  descriptions: Schema.Array(ConceptDescription),
 });
 export type Feedback = typeof Feedback.Type;
 
@@ -260,10 +275,31 @@ export type ConceptCounts = typeof ConceptCounts.Type;
 export const ConceptProgressStatus = Schema.Literals(["Unseen", ...ConceptStatus.literals]);
 export type ConceptProgressStatus = typeof ConceptProgressStatus.Type;
 
-export const ConceptProgress = Schema.Struct({
+/** A Concept the Learner hasn't had an Introduction to: only its ID, so nothing spoils it. */
+export const UnseenConceptProgress = Schema.Struct({
   conceptId: Schema.String,
-  status: ConceptProgressStatus,
+  status: Schema.Literal("Unseen"),
 });
+export type UnseenConceptProgress = typeof UnseenConceptProgress.Type;
+
+/**
+ * A Concept the Learner has had an Introduction to, with what they can read
+ * about it again: its name, Fact and Description.
+ */
+export const IntroducedConceptProgress = Schema.Struct({
+  conceptId: Schema.String,
+  status: ConceptStatus,
+  /** The Concept as the Learner reads it, e.g. "France (drapeau)". */
+  name: Schema.String,
+  /** The Fact its Introduction shows, e.g. the flag. */
+  fact: Face,
+  /** A sentence or two that gives the Concept meaning. */
+  description: Schema.String,
+});
+export type IntroducedConceptProgress = typeof IntroducedConceptProgress.Type;
+
+/** Where the Learner stands on one Concept; only an introduced one carries its name, Fact and Description. */
+export const ConceptProgress = Schema.Union([UnseenConceptProgress, IntroducedConceptProgress]);
 export type ConceptProgress = typeof ConceptProgress.Type;
 
 export const LessonProgress = Schema.Struct({

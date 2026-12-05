@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import { americas, asia, oceania } from "../src/content/americasAsiaOceania.ts";
+import { americas } from "../src/content/americas.ts";
+import { asia } from "../src/content/asia.ts";
+import { oceania } from "../src/content/oceania.ts";
 import { countriesOfTheWorld } from "../src/index.ts";
 import { worldMap } from "../src/map.ts";
 

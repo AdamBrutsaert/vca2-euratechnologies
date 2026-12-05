@@ -38,10 +38,13 @@ const LessonGraphMessage = UiSchema.TaggedEnum({
   RequestedOpenLessonDialog: { triggerId: Schema.NullOr(Schema.String) },
   RequestedCloseLessonDialog: {},
   ClickedPlayLesson: { lessonId: Schema.String },
+  ClickedOpenLessonPage: { lessonId: Schema.String },
 });
 
 export const LessonGraphEvents = UiSchema.TaggedEnum({
   RequestedPlay: { lessonId: Schema.String },
+  /** "Voir les concepts" on a Lesson's card: its Lesson page should open. */
+  RequestedOpenLessonPage: { lessonId: Schema.String },
   /** A Locked Lesson's card was opened: the Locked Tip explains it. */
   TouchedLocked: { lessonId: Schema.String },
 });
@@ -143,7 +146,8 @@ const LessonRound = <M>(
  * The Course's Lessons as the graph of their Prerequisites, top to bottom:
  * each Lesson a round node with its progress, linked to the Lessons it opens.
  * A tap on a node opens the Lesson's card in a dialog, a bottom sheet on a
- * phone, with its counts and the button to play it. The nodes come in Course
+ * phone, with its counts, the button to play it and the one that opens its
+ * Lesson page. The nodes come in Course
  * order, so a screen reader reads them as the list; the lines are only drawn.
  */
 export const LessonGraph = Html.component({
@@ -166,6 +170,8 @@ export const LessonGraph = Html.component({
     },
     RequestedCloseLessonDialog: ($) => $.evolve({ open: () => false }),
     ClickedPlayLesson: ($, { lessonId }) => $.emit(LessonGraphEvents.RequestedPlay({ lessonId })),
+    ClickedOpenLessonPage: ($, { lessonId }) =>
+      $.emit(LessonGraphEvents.RequestedOpenLessonPage({ lessonId })),
   },
   view: (h, model) => {
     const { lessons } = h.props.progress;
@@ -305,9 +311,11 @@ export const LessonGraph = Html.component({
                           .children(Icon(h, "cross")),
                       ),
                     LessonMeter(h, shown, (label) => label.children("Maîtrisés")),
-                    LessonFooter(h, shown, lessons, (lessonId) =>
-                      LessonGraphMessage.ClickedPlayLesson({ lessonId }),
-                    ),
+                    LessonFooter(h, shown, lessons, {
+                      onOpenLessonPage: (lessonId) =>
+                        LessonGraphMessage.ClickedOpenLessonPage({ lessonId }),
+                      onPlay: (lessonId) => LessonGraphMessage.ClickedPlayLesson({ lessonId }),
+                    }),
                   ),
               ),
             ),

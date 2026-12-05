@@ -868,14 +868,10 @@ const PlaceInPeriodicTableStep = (
   );
 };
 
-/**
- * The Concept's Description, when the API sends one with the Feedback. The
- * contract has no such field yet, so this reads it only if it is there.
- */
-const descriptionOf = (feedback: Feedback): string | undefined =>
-  "description" in feedback && typeof feedback.description === "string"
-    ? feedback.description
-    : undefined;
+/** The Concept's name as the Feedback reads it, e.g. "France (drapeau)". */
+const conceptName = (model: PlayingModel, conceptId: string): string =>
+  model.answered?.feedback.masteryChanges.find((change) => change.conceptId === conceptId)?.name ??
+  conceptId;
 
 /** Lolo's face on the banner: a cheer when a Concept is Mastered, a pout when wrong. */
 const bannerLolo = (feedback: Feedback) =>
@@ -898,7 +894,6 @@ const FeedbackFooter = (
 ) => {
   const feedback = model.answered?.feedback ?? null;
   const pairs = model.exercise.game._tag === "MatchPairs";
-  const description = feedback === null ? undefined : descriptionOf(feedback);
   return h.div
     .class("step-footer feedback")
     .attrs({
@@ -958,13 +953,20 @@ const FeedbackFooter = (
                 " ",
                 h.strong.children(answerText(feedback.correctAnswer)),
               ),
-          description !== undefined &&
-            feedback?.verdict === "wrong" &&
-            h.p.class("feedback-detail feedback-description").children(description),
           feedback?.watchSpelling !== undefined &&
             h.p
               .class("feedback-detail")
               .children(`Attention à l’orthographe\u00a0: ${feedback.watchSpelling}`),
+          // Under the correct answer and any spelling note. In match pairs
+          // several Concepts can be wrong, so each says which it describes.
+          ...(feedback === null ? [] : feedback.descriptions).map(({ conceptId, description }) =>
+            h.p
+              .class("feedback-description")
+              .children(
+                pairs && h.strong.children(`${conceptName(model, conceptId)}\u00a0: `),
+                description,
+              ),
+          ),
           ...(feedback?.masteryChanges ?? []).map(
             (change) =>
               change.became !== null &&

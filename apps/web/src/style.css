@@ -783,6 +783,28 @@ button:disabled {
   width: 2.5rem;
 }
 
+/* Under the subject, it closes the card: the subject gives up its bottom room. */
+.intro-card-subject:has(+ .intro-card-description) {
+  padding-bottom: var(--space-3);
+}
+
+.intro-card-description {
+  padding: 0 var(--space-6) var(--space-6);
+  font: var(--text-body);
+  color: var(--color-text-secondary);
+  text-align: center;
+  text-wrap: pretty;
+  animation: intro-card-description-in 400ms var(--ease-out) both;
+}
+
+/* On a short phone, the Fact gives up room so the Description and "Continuer" still fit. */
+@media (max-height: 44rem) {
+  .intro-card:has(.intro-card-description) .intro-card-fact {
+    min-height: 0;
+    padding-block: var(--space-6);
+  }
+}
+
 @keyframes intro-card-in {
   from {
     opacity: 0;
@@ -801,6 +823,12 @@ button:disabled {
   }
 }
 
+@keyframes intro-card-description-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* The Fact, then its subject, land one after the other. */
   .intro-card-fact {
@@ -809,6 +837,10 @@ button:disabled {
 
   .intro-card-subject {
     animation-delay: 240ms;
+  }
+
+  .intro-card-description {
+    animation-delay: 360ms;
   }
 
   @keyframes intro-card-in {
@@ -827,6 +859,13 @@ button:disabled {
   }
 
   @keyframes intro-card-subject-in {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  @keyframes intro-card-description-in {
     from {
       opacity: 0;
       translate: 0 6px;
@@ -1429,6 +1468,13 @@ button:disabled {
   font-weight: 900;
 }
 
+/* The meaning of what was missed, read in the body colour, apart from the verdict. */
+.feedback-description {
+  font: var(--text-body);
+  color: var(--color-text);
+  text-wrap: pretty;
+}
+
 .feedback-status {
   display: flex;
   align-items: center;
@@ -1922,12 +1968,36 @@ button:disabled {
   text-wrap: pretty;
 }
 
-.button-lesson {
-  --button-edge: var(--color-accent-edge);
+/* Locked: the part of the card a touch explains; its buttons sit beside it, not in it. */
+.lesson-card-touch {
+  display: contents;
+}
+
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.button-lesson,
+.button-concepts {
   min-height: 2.75rem;
   padding: var(--space-2) var(--space-3);
+}
+
+.button-lesson {
+  --button-edge: var(--color-accent-edge);
   background: var(--color-accent-solid);
   color: var(--color-on-accent);
+}
+
+/* Reading comes second to playing: it stays quiet beside the play button. */
+.button-concepts {
+  --button-edge: var(--color-control-edge);
+  background: var(--color-bg-surface);
+  border-color: var(--color-border-control);
+  color: var(--color-text);
 }
 
 /* Completed stays Completed: a quiet, positive mark next to the title. */
@@ -1966,7 +2036,6 @@ button.lesson-badge {
 }
 
 .lesson-waiting {
-  grid-column: 1 / -1;
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--text-caption);
@@ -1986,9 +2055,149 @@ button.lesson-badge {
     background: var(--color-accent-solid-hover);
   }
 
-  .button-lesson[data-review]:hover {
+  .button-lesson[data-review]:hover,
+  .button-concepts:hover {
     background: var(--color-bg-subtle);
   }
+}
+
+/* ==========================================================================
+   The Lesson page: one Lesson's Concepts, in Lesson order
+   ========================================================================== */
+
+.lesson-page-locked {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.lesson-concepts {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.concept-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: 0 0 0 1px var(--color-border-subtle);
+}
+
+.concept-item {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.concept-item + .concept-item {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.concept-fact {
+  display: grid;
+  place-items: center;
+  min-height: 3.375rem;
+}
+
+.concept-fact .face-text {
+  font: var(--text-label);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Unseen: an empty slot, so nothing gives its Introduction away. */
+.concept-item[data-status="Unseen"] .concept-fact {
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font: var(--text-label);
+}
+
+.concept-item[data-status="Unseen"] .concept-name {
+  color: var(--color-text-secondary);
+}
+
+.concept-text {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.concept-name {
+  margin: 0;
+  font: var(--text-label);
+  text-wrap: balance;
+}
+
+.concept-status {
+  justify-self: start;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+  font: var(--text-caption);
+  line-height: 1.5;
+}
+
+.concept-item[data-status="Mastered"] .concept-status {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.concept-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--text-body);
+  text-wrap: pretty;
+}
+
+/* ==========================================================================
+   Search: the field, and each Concept found with the way to its Lesson page
+   ========================================================================== */
+
+.search-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.search-label {
+  font: var(--text-label);
+}
+
+.search-input {
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  font: var(--text-body);
+  color: inherit;
+}
+
+.search-status .summary-empty {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.concept-where {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+}
+
+.concept-open {
+  justify-self: start;
+  min-height: 2.75rem;
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-4);
 }
 
 /* ==========================================================================
@@ -2570,8 +2779,8 @@ button.lesson-badge {
   height: 0.5rem;
 }
 
-.lesson-dialog .button-lesson {
-  width: 100%;
+.lesson-dialog .lesson-actions .button {
+  flex: 1 1 0;
 }
 
 .lesson-dialog[data-state="locked"] .lesson-title {

@@ -2,7 +2,7 @@ import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Meter } from "@effect/ui-kit";
 import type { CourseProgress } from "@vca2/contracts";
-import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
+import { LessonButtons, LessonMeter, LessonStatusLine, LessonTitle } from "./LessonCard.ts";
 import { describe, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import { KnowledgeMapView } from "./KnowledgeMapView.ts";
 import { hasKnowledgeMap } from "./knowledgeMap.ts";
@@ -19,6 +19,8 @@ import { tipAnchor } from "../tips/tips.ts";
 /** What the Course page adds to the Lessons: a way to play them, and to see them as a graph or a map. */
 export interface LessonsOnHome<M, G> {
   readonly onPlay: (lessonId: string) => M;
+  /** Opens the Lesson page, which lists its Concepts; Locked Lessons too. */
+  readonly onOpenLessonPage: (lessonId: string) => M;
   /** The view last picked; the map falls back to the graph in a Course without one. */
   readonly view: LessonsView;
   readonly onPickView: (view: LessonsView) => M;
@@ -108,7 +110,8 @@ export const CourseMeterView = <M>(h: Html.H<M>, progress: CourseProgress) =>
  * The Course page: one meter for the whole Course, then every Lesson in Course
  * order, each a compact row with its counts, shown Completed, open or Locked.
  * An open or Completed Lesson has a button that starts a Session in it, a
- * Locked one names the Prerequisites it is waiting for instead, and the
+ * Locked one names the Prerequisites it is waiting for instead; each has a
+ * button that opens its Lesson page, and the
  * Lessons can be shown as their graph, or for Pays du monde as the
  * Knowledge map, instead of the list. The first open Lesson not yet Completed is
  * marked as the one to play next. Each meter measures the Mastered Concepts.
@@ -118,7 +121,7 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
   progress: CourseProgress,
   home: LessonsOnHome<M, G>,
 ) => {
-  const { onPlay, locked } = home;
+  const { onPlay, onOpenLessonPage, locked } = home;
   const { offered: options, shown: view } = lessonsViewsOf(
     hasKnowledgeMap(progress.lessons),
     home.view,
@@ -156,7 +159,23 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                     const suggested = lesson.lessonId === suggestedId;
                     const touchable = stateOf(lesson) === "locked";
                     const beat = beats.lesson(lesson.lessonId);
-                    const card = h.li
+                    const summary = [
+                      LessonMeter(h, lesson, (label) =>
+                        h.h3
+                          .class("lesson-title")
+                          .children(
+                            ...LessonTitle(
+                              h,
+                              lesson,
+                              suggested,
+                              label.children(lesson.title),
+                              touchable,
+                            ),
+                          ),
+                      ),
+                      LessonStatusLine(h, lesson, progress.lessons),
+                    ];
+                    return h.li
                       .key(lesson.lessonId)
                       .class("lesson-card")
                       .attr("data-state", stateOf(lesson))
@@ -168,23 +187,18 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
                         ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),
                       })
                       .children(
-                        LessonMeter(h, lesson, (label) =>
-                          h.h3
-                            .class("lesson-title")
-                            .children(
-                              ...LessonTitle(
-                                h,
-                                lesson,
-                                suggested,
-                                label.children(lesson.title),
-                                touchable,
-                              ),
-                            ),
-                        ),
-                        LessonFooter(h, lesson, progress.lessons, onPlay),
+                        // Locked: a touch on the card starts nothing, it only says why. The
+                        // buttons sit outside the part that reacts, so none is inside another.
+                        ...(touchable
+                          ? [
+                              h.div
+                                .class("lesson-card-touch")
+                                .on("click", locked.onTouch(lesson.lessonId))
+                                .children(...summary),
+                            ]
+                          : summary),
+                        LessonButtons(h, lesson, { onOpenLessonPage, onPlay }),
                       );
-                    // Locked: no Session starts, the touch only says why.
-                    return touchable ? card.on("click", locked.onTouch(lesson.lessonId)) : card;
                   }),
                 ),
       ),

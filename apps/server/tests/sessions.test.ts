@@ -4,6 +4,7 @@ import { ProgressStore } from "../src/ProgressStore.ts";
 import {
   choose,
   conceptOf,
+  descriptionOf,
   multipleChoice,
   playSession,
   read,
@@ -82,5 +83,22 @@ test("each Exercise shows 4 different options, exactly one of them correct and a
     const right = options.find((option) => option.id === rightOptionId(exercise))!;
     expect(feedback.correctAnswer).toEqual(right.face);
     expect(feedback.verdict).toBe(index % 2 === 0 ? "correct" : "wrong");
+  }
+});
+
+test("a wrong answer's Feedback carries the Description of the Exercise's Concept, not the picked option's; a right answer's carries none", async () => {
+  let pickCorrect = false;
+  const turns = await runScenario((client) =>
+    playSession(client, "new-learner", (exercise) => {
+      pickCorrect = !pickCorrect;
+      return choose(exercise, pickCorrect);
+    }),
+  );
+
+  for (const [index, { exercise, answered }] of turns.entries()) {
+    const conceptId = conceptOf(exercise);
+    expect(answered.feedback.descriptions).toEqual(
+      index % 2 === 0 ? [] : [{ conceptId, description: descriptionOf(conceptId) }],
+    );
   }
 });
