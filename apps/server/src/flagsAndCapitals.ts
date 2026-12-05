@@ -1,6 +1,6 @@
 import type { Introduction } from "@vca2/contracts";
 import type { Country, FactKind, FlagsAndCapitals } from "@vca2/course";
-import type { CourseShape, Question } from "./Course.ts";
+import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 
 /**
  * The Flags & capitals adapter: turns countries into Fact Concepts and knows
@@ -16,7 +16,7 @@ interface FactKindAdapter {
   /** How the Fact kind is named after the country, as in "France (drapeau)". */
   readonly name: string;
   readonly introduction: (country: Country) => Omit<Introduction, "conceptId">;
-  readonly questions: (country: Country) => ReadonlyArray<Question>;
+  readonly exerciseTemplates: (country: Country) => ReadonlyArray<ExerciseTemplate>;
 }
 
 const flag = (country: Country) => ({ _tag: "Flag", countryCode: country.code }) as const;
@@ -40,32 +40,32 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       fact: flag(country),
       subject: countryName(country),
     }),
-    questions: (country) => [
+    exerciseTemplates: (country) => [
       {
         game: "MultipleChoice",
         key: "flag-to-name",
-        text: "À quel pays appartient ce drapeau\u202f?",
+        instruction: "À quel pays appartient ce drapeau\u202f?",
         prompt: flag(country),
         answer: countryName(country),
       },
       {
         game: "MultipleChoice",
         key: "name-to-flag",
-        text: "Quel est le drapeau de ce pays\u202f?",
+        instruction: "Quel est le drapeau de ce pays\u202f?",
         prompt: countryName(country),
         answer: flag(country),
       },
       {
         game: "MatchPairs",
         key: "flag-pairs",
-        text: "Associe chaque drapeau à son pays",
+        instruction: "Associe chaque drapeau à son pays",
         prompt: flag(country),
         answer: countryName(country),
       },
       {
         game: "TypeAnswer",
         key: "flag-to-typed-name",
-        text: "À quel pays appartient ce drapeau\u202f?",
+        instruction: "À quel pays appartient ce drapeau\u202f?",
         prompt: flag(country),
         answer: countryName(country),
         accepted: countryNames(country),
@@ -79,32 +79,32 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       fact: capitalName(country),
       subject: countryName(country),
     }),
-    questions: (country) => [
+    exerciseTemplates: (country) => [
       {
         game: "MultipleChoice",
         key: "country-to-capital",
-        text: "Quelle est la capitale de ce pays\u202f?",
+        instruction: "Quelle est la capitale de ce pays\u202f?",
         prompt: countryName(country),
         answer: capitalName(country),
       },
       {
         game: "MultipleChoice",
         key: "capital-to-country",
-        text: "Cette ville est la capitale de quel pays\u202f?",
+        instruction: "Cette ville est la capitale de quel pays\u202f?",
         prompt: capitalName(country),
         answer: countryName(country),
       },
       {
         game: "MatchPairs",
         key: "capital-pairs",
-        text: "Associe chaque pays à sa capitale",
+        instruction: "Associe chaque pays à sa capitale",
         prompt: countryName(country),
         answer: capitalName(country),
       },
       {
         game: "TypeAnswer",
         key: "country-to-typed-capital",
-        text: "Quelle est la capitale de ce pays\u202f?",
+        instruction: "Quelle est la capitale de ce pays\u202f?",
         prompt: countryName(country),
         answer: capitalName(country),
         accepted: capitalNames(country),
@@ -112,7 +112,7 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       {
         game: "TypeAnswer",
         key: "capital-to-typed-country",
-        text: "Cette ville est la capitale de quel pays\u202f?",
+        instruction: "Cette ville est la capitale de quel pays\u202f?",
         prompt: capitalName(country),
         answer: countryName(country),
         accepted: countryNames(country),
@@ -126,25 +126,25 @@ const adapters: Record<FactKind, FactKindAdapter> = {
       fact: map(country),
       subject: countryName(country),
     }),
-    questions: (country) => [
+    exerciseTemplates: (country) => [
       {
         game: "MultipleChoice",
         key: "map-to-name",
-        text: "Quel est ce pays\u202f?",
+        instruction: "Quel est ce pays\u202f?",
         prompt: map(country),
         answer: countryName(country),
       },
       {
         game: "MultipleChoice",
         key: "name-to-map",
-        text: "Où se trouve ce pays\u202f?",
+        instruction: "Où se trouve ce pays\u202f?",
         prompt: countryName(country),
         answer: map(country),
       },
       {
         game: "PickOnMap",
         key: "name-to-picked-map",
-        text: "Où se trouve ce pays\u202f?",
+        instruction: "Où se trouve ce pays\u202f?",
         prompt: countryName(country),
         answer: map(country),
       },
@@ -178,13 +178,14 @@ export const flagsAndCapitalsCourse = (content: FlagsAndCapitals): CourseShape =
       const { country, kind } = factOf(id);
       return `${country.name} (${adapters[kind].name})`;
     },
+    subject: (id) => factOf(id).country.code,
     introduction: (id) => {
       const { country, kind } = factOf(id);
       return { conceptId: id, ...adapters[kind].introduction(country) };
     },
-    questions: (id) => {
+    exerciseTemplates: (id) => {
       const { country, kind } = factOf(id);
-      return adapters[kind].questions(country);
+      return adapters[kind].exerciseTemplates(country);
     },
   };
 };

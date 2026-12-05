@@ -1,5 +1,6 @@
 import type { Answer, Feedback, Verdict } from "@vca2/contracts";
 import type { MatchedConcept, PlannedExercise } from "./SessionBuilder.ts";
+import type { TuningShape } from "./Tuning.ts";
 
 type GradedFeedback = Omit<Feedback, "masteryChanges">;
 
@@ -16,14 +17,18 @@ export interface Graded {
 }
 
 /** Checks the Learner's answer against a planned Exercise. Mastery is scored separately. */
-export const grade = (planned: PlannedExercise, answer: Answer): Graded => {
+export const grade = (planned: PlannedExercise, answer: Answer, tuning: TuningShape): Graded => {
   if (planned.matchPairs !== undefined) return gradeMatchPairs(planned, planned.matchPairs, answer);
-  const feedback = gradeOne(planned, answer);
+  const feedback = gradeOne(planned, answer, tuning);
   return { feedback, scores: [{ conceptId: planned.conceptId, verdict: feedback.verdict }] };
 };
 
 /** Grades an answer about a single Concept. */
-const gradeOne = (planned: PlannedExercise, answer: Answer): GradedFeedback => {
+const gradeOne = (
+  planned: PlannedExercise,
+  answer: Answer,
+  { typoMinLength }: TuningShape,
+): GradedFeedback => {
   const { solution, correctAnswer } = planned;
   switch (answer._tag) {
     case "MultipleChoice": {
@@ -31,7 +36,7 @@ const gradeOne = (planned: PlannedExercise, answer: Answer): GradedFeedback => {
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
     }
     case "TypeAnswer":
-      return gradeTyped(planned, answer.text);
+      return gradeTyped(planned, answer.text, typoMinLength);
     case "PickOnMap": {
       const correct = solution._tag === "PickOnMap" && answer.countryCode === solution.countryCode;
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
@@ -85,15 +90,17 @@ const gradeMatchPairs = (
   };
 };
 
-/** Names from this many letters (once normalized) forgive one typo. */
-const typoMinLength = 5;
-
 /**
  * Accepts a typed name forgivingly: any accepted name, ignoring case,
  * accents, hyphens, spaces, apostrophes and a leading article; and with one
  * typo on a longer name, in which case the feedback gives the spelling to watch.
  */
-const gradeTyped = (planned: PlannedExercise, text: string): GradedFeedback => {
+const gradeTyped = (
+  planned: PlannedExercise,
+  text: string,
+  /** Names from this many letters (once normalized) forgive one typo. */
+  typoMinLength: number,
+): GradedFeedback => {
   const { solution, correctAnswer } = planned;
   const typed = normalize(text);
   const accepted = planned.accepted ?? [];

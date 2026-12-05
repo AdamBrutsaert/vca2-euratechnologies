@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
+import { americas, asia, oceania } from "../src/content/americasAsiaOceania.ts";
 import { flagsAndCapitals } from "../src/index.ts";
 import { worldMap } from "../src/map.ts";
 
 const countries = flagsAndCapitals.lessons.flatMap((lesson) => lesson.countries);
+const byCode = new Map(countries.map((country) => [country.code, country]));
 
 describe("the Flags & capitals Course", () => {
   it("has each of the 195 countries once", () => {
@@ -33,6 +35,16 @@ describe("the Flags & capitals Course", () => {
     }
   });
 
+  it("lists every official capital of countries with several, the one shown first", () => {
+    const capitals = (code: string) => byCode.get(code)?.capitals.map((capital) => capital.name);
+    expect(capitals("ZA")).toEqual(["Pretoria", "Le Cap", "Bloemfontein"]);
+    expect(capitals("SZ")).toEqual(["Mbabane", "Lobamba"]);
+    expect(capitals("BI")).toEqual(["Gitega", "Bujumbura"]);
+    expect(capitals("BJ")).toEqual(["Porto-Novo", "Cotonou"]);
+    expect(capitals("BO")).toEqual(["Sucre", "La Paz"]);
+    expect(capitals("LK")).toEqual(["Sri Jayawardenapura Kotte", "Colombo"]);
+  });
+
   it("gives every country, microstates included, a shape on the world map", () => {
     const sprite = readFileSync(new URL("../map/world.svg", import.meta.url), "utf8");
     for (const country of countries) {
@@ -47,8 +59,6 @@ describe("the Flags & capitals Course", () => {
 });
 
 describe("Africa and the Middle East", () => {
-  const byCode = new Map(countries.map((country) => [country.code, country]));
-
   it("has every country in scope, Palestine included", () => {
     // The 54 African UN members and the Middle East from Iran to Egypt's east,
     // with Turkey, Cyprus and the Caucasus (UN M49 Western Asia), plus Palestine.
@@ -130,12 +140,24 @@ describe("Africa and the Middle East", () => {
     expect(inScope).toHaveLength(73);
     expect(inScope.filter((code) => !byCode.has(code))).toEqual([]);
   });
+});
 
-  it("lists every official capital of countries with several", () => {
-    const capitals = (code: string) => byCode.get(code)?.capitals.map((capital) => capital.name);
-    expect(capitals("ZA")).toEqual(["Pretoria", "Le Cap", "Bloemfontein"]);
-    expect(capitals("SZ")).toEqual(["Mbabane", "Lobamba"]);
-    expect(capitals("BI")).toEqual(["Gitega", "Bujumbura"]);
-    expect(capitals("BJ")).toEqual(["Porto-Novo", "Cotonou"]);
+describe("the Americas, Asia and Oceania", () => {
+  const codesOf = (lessons: typeof americas) =>
+    lessons.flatMap((lesson) => lesson.countries.map((country) => country.code)).toSorted();
+
+  it("cover every UN member of these regions, each in its own region", () => {
+    expect(codesOf(americas)).toEqual(
+      // prettier-ignore
+      ["AG", "AR", "BB", "BO", "BR", "BS", "BZ", "CA", "CL", "CO", "CR", "CU", "DM", "DO", "EC", "GD", "GT", "GY", "HN", "HT", "JM", "KN", "LC", "MX", "NI", "PA", "PE", "PY", "SR", "SV", "TT", "US", "UY", "VC", "VE"],
+    );
+    expect(codesOf(asia)).toEqual(
+      // prettier-ignore
+      ["AF", "BD", "BN", "BT", "CN", "ID", "IN", "JP", "KG", "KH", "KP", "KR", "KZ", "LA", "LK", "MM", "MN", "MV", "MY", "NP", "PH", "PK", "SG", "TH", "TJ", "TL", "TM", "UZ", "VN"],
+    );
+    expect(codesOf(oceania)).toEqual(
+      // prettier-ignore
+      ["AU", "FJ", "FM", "KI", "MH", "NR", "NZ", "PG", "PW", "SB", "TO", "TV", "VU", "WS"],
+    );
   });
 });

@@ -341,7 +341,7 @@ export const SessionNoDeps = Html.component({
                   exerciseId: model.exercise.id,
                   game: model.exercise.game,
                   heading: StepTitle(h, model),
-                  questionId,
+                  instructionId,
                   locked: !canPick(model),
                   verdict: model.answered?.feedback.verdict ?? null,
                   onSubmit: (text) => SessionMessage.SubmittedTypedAnswer({ text }),
@@ -422,20 +422,20 @@ const pictureOptionName = (face: Face, index: number) =>
 const promptAlt = (face: Face) =>
   face._tag === "Map" ? "Carte\u00a0: pays à identifier" : "Drapeau à identifier";
 
-/** The ID of an Exercise's heading, so a field can point at the question it answers. */
-const questionId = "exercise-question";
+/** The ID of an Exercise's heading, so a field can point at the instruction it answers. */
+const instructionId = "exercise-instruction";
 
-/** The heading of an Exercise: its question, marked when it is a Review. */
+/** The heading of an Exercise: its instruction, marked when it is a Review. */
 const StepTitle = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) =>
   h.h1
     .ref(StepHeading)
     .class("step-heading")
-    .attrs({ id: questionId, tabindex: "-1" })
+    .attrs({ id: instructionId, tabindex: "-1" })
     .children(
       // Inside the heading, so it is read out when focus lands on the Exercise.
       model.exercise.review && h.span.class("tag").children("Révision"),
       model.exercise.review && " ",
-      model.exercise.game.question,
+      model.exercise.game.instruction,
     );
 
 const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {

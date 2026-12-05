@@ -11,6 +11,12 @@ export interface TuningShape {
   readonly newConceptsPerSession: number;
   /** Mastery at which a Concept counts as Mastered. */
   readonly masteryThreshold: number;
+  /**
+   * Most planned Exercises one Concept takes part in per Session, match pairs
+   * included. Kept below `masteryThreshold`, so no Concept goes from Unseen to
+   * Mastered in a single Session.
+   */
+  readonly exercisesPerConcept: number;
   /** New Concepts are introduced only while fewer than this are In progress. */
   readonly inProgressCap: number;
   /** Mastery from which Recall Games may be used for a Concept. */
@@ -19,16 +25,26 @@ export interface TuningShape {
   readonly reviewsPerSession: { readonly min: number; readonly max: number };
   /** Share of practice Exercises played as match pairs, when enough introduced Concepts can be paired. */
   readonly matchPairsShare: number;
+  /** Fewest and most Concepts paired in one match pairs Exercise. */
+  readonly matchPairsSize: { readonly min: number; readonly max: number };
+  /** Options in a multiple choice Exercise, the right one included. */
+  readonly optionCount: number;
+  /** Typed names from this many letters (once normalized) forgive one typo. */
+  readonly typoMinLength: number;
 }
 
 export const defaultTuning: TuningShape = {
   sessionLength: 10,
   newConceptsPerSession: 3,
   masteryThreshold: 5,
+  exercisesPerConcept: 4,
   inProgressCap: 6,
   recallUnlockMastery: 2,
   reviewsPerSession: { min: 1, max: 2 },
   matchPairsShare: 0.25,
+  matchPairsSize: { min: 4, max: 5 },
+  optionCount: 4,
+  typoMinLength: 5,
 };
 
 /** Defaults to {@link defaultTuning}; provide another value to override it. */

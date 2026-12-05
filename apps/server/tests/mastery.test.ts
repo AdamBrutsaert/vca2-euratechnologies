@@ -5,6 +5,7 @@ import {
   answerExercise,
   conceptOf,
   multipleChoice,
+  playSession,
   runScenario,
   storedMastery,
 } from "./harness.ts";
@@ -138,4 +139,26 @@ test("an Answer on an unknown Session returns SessionNotFound", async () => {
   );
 
   expect(error._tag).toBe("SessionNotFound");
+});
+
+test("a brand-new Concept is not Mastered by the end of its first Session, even with every answer right", async () => {
+  const seeds = Array.from({ length: 20 }, (_, index) => `seed-${index}`);
+  const summaries = await Promise.all(
+    seeds.map((seed) =>
+      runScenario(
+        (client) =>
+          Effect.map(playSession(client, "learner"), (turns) => {
+            const last = turns[turns.length - 1]!.answered.next;
+            if (last._tag !== "Finished") throw new Error("The Session did not finish");
+            return last.summary;
+          }),
+        { seed, tuning: { matchPairsShare: 1 } },
+      ),
+    ),
+  );
+
+  for (const summary of summaries) {
+    expect(summary.introduced.length).toBeGreaterThan(0);
+    expect(summary.newlyMastered).toEqual([]);
+  }
 });

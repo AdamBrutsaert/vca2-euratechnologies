@@ -1,6 +1,6 @@
 import type { Answer, Exercise, Face, Game } from "@vca2/contracts";
 import { Effect, Random } from "effect";
-import type { CourseShape, Question } from "./Course.ts";
+import type { CourseShape, ExerciseTemplate } from "./Course.ts";
 import type { MasteryRow } from "./ProgressStore.ts";
 import type { TuningShape } from "./Tuning.ts";
 
@@ -63,7 +63,8 @@ interface Slot {
  * fewer than the cap are In progress; the other Exercises practice In-progress
  * Concepts, weighted toward the lowest Mastery; and a few Reviews of Mastered Concepts are mixed in.
  * Recall Games are used only for Concepts whose Mastery has reached the unlock level.
- * Wrong options are drawn from introduced Concepts first, then from the same Lesson.
+ * Wrong options are drawn from subjects already seen first (a country any of whose
+ * Facts is introduced), then from the same Lesson.
  * A share of the practice Exercises are match pairs, which pair introduced Concepts only.
  */
 export const buildSession = Effect.fn("buildSession")(function* (
@@ -95,19 +96,26 @@ export const buildSession = Effect.fn("buildSession")(function* (
   });
   const slots: Array<Slot> = [];
   const practiced = [...inProgress];
+  // Exercises each Concept takes part in, so none goes past `exercisesPerConcept`.
+  const uses = new Map<string, number>();
+  const use = (id: string) => uses.set(id, (uses.get(id) ?? 0) + 1);
+  const canUse = (id: string) => (uses.get(id) ?? 0) < tuning.exercisesPerConcept;
   let previous: string | undefined;
   for (let index = 0; index < tuning.sessionLength - reviewCount; index++) {
-    const introduce = toIntroduce.length > 0 && (practiced.length === 0 || index % 2 === 0);
+    const practicable = practiced.filter(canUse);
+    const introduce = toIntroduce.length > 0 && (practicable.length === 0 || index % 2 === 0);
     let conceptId: string;
     if (introduce) {
       conceptId = toIntroduce.shift()!;
       practiced.push(conceptId);
     } else {
-      if (practiced.length === 0) break;
-      const others = practiced.filter((id) => id !== previous);
-      conceptId = yield* pickWeighted(others.length > 0 ? others : practiced, weight);
+      // A Session may come out shorter when its few Concepts have all been used up.
+      if (practicable.length === 0) break;
+      const others = practicable.filter((id) => id !== previous);
+      conceptId = yield* pickWeighted(others.length > 0 ? others : practicable, weight);
     }
     slots.push(slot(conceptId, introduce, false));
+    use(conceptId);
     previous = conceptId;
   }
 
@@ -122,6 +130,7 @@ export const buildSession = Effect.fn("buildSession")(function* (
   for (const conceptId of yield* Random.shuffle(reviews)) {
     const at = yield* Random.nextIntBetween(0, slots.length);
     slots.splice(at, 0, slot(conceptId, false, true));
+    use(conceptId);
   }
 
   const lessonOf = new Map(
@@ -131,14 +140,17 @@ export const buildSession = Effect.fn("buildSession")(function* (
   const planned: Array<PlannedExercise> = [];
   for (const [index, slot] of slots.entries()) {
     introduced.add(slot.conceptId);
-    // Wrong options come first from introduced Concepts, then from the same Lesson, then from anywhere.
+    // A subject counts as seen once any of its Concepts is introduced, e.g. a country through its flag.
+    const seenSubjects = new Set(Array.from(introduced, course.subject));
+    const seenSubject = (id: string) => seenSubjects.has(course.subject(id));
+    // Wrong options come first from seen subjects, then from the same Lesson, then from anywhere.
     const tiers = [
-      inCourse.filter((id) => introduced.has(id)),
+      inCourse.filter(seenSubject),
       inCourse.filter(
-        (id) => !introduced.has(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
+        (id) => !seenSubject(id) && lessonOf.get(id) === lessonOf.get(slot.conceptId),
       ),
       inCourse.filter(
-        (id) => !introduced.has(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
+        (id) => !seenSubject(id) && lessonOf.get(id) !== lessonOf.get(slot.conceptId),
       ),
     ];
     const candidates: Array<string> = [];
@@ -147,30 +159,40 @@ export const buildSession = Effect.fn("buildSession")(function* (
     const matchPairs =
       slot.introduce || slot.review || tuning.matchPairsShare <= 0
         ? undefined
-        : planMatchPairs(course, candidates, tiers[0]!.length, slot, exerciseId);
+        : planMatchPairs(
+            course,
+            tuning,
+            candidates,
+            // Only introduced Concepts with Exercises to spare may be paired in.
+            (id) => introduced.has(id) && canUse(id),
+            slot,
+            exerciseId,
+          );
     const playMatchPairs =
       matchPairs !== undefined && (yield* Random.next) < tuning.matchPairsShare;
-    planned.push(
-      playMatchPairs
-        ? yield* matchPairs
-        : yield* planExercise(course, candidates, slot, exerciseId),
-    );
+    if (playMatchPairs) {
+      const exercise = yield* matchPairs;
+      for (const { conceptId } of exercise.matchPairs)
+        if (conceptId !== slot.conceptId) use(conceptId);
+      planned.push(exercise);
+    } else {
+      planned.push(yield* planExercise(course, tuning, candidates, slot, exerciseId));
+    }
   }
   return planned;
 });
 
-const optionCount = 4;
-
 const planExercise = Effect.fn("planExercise")(function* (
   course: CourseShape,
+  tuning: TuningShape,
   /** Concepts whose answers may be wrong options, most wanted first. */
   candidates: ReadonlyArray<string>,
   slot: Slot,
   exerciseId: string,
 ) {
-  const question = yield* pick(
+  const template = yield* pick(
     course
-      .questions(slot.conceptId)
+      .exerciseTemplates(slot.conceptId)
       // Match pairs asks about several Concepts at once: it is chosen apart, in `buildSession`.
       .filter((candidate) => candidate.game !== "MatchPairs")
       .filter((candidate) => slot.recall || !recallGames.has(candidate.game)),
@@ -180,135 +202,141 @@ const planExercise = Effect.fn("planExercise")(function* (
     review: slot.review,
     introductions: slot.introduce ? [course.introduction(slot.conceptId)] : [],
   };
-  switch (question.game) {
+  switch (template.game) {
     case "MultipleChoice":
-      return yield* planMultipleChoice(course, candidates, slot, question, exercise);
+      return yield* planMultipleChoice(course, tuning, candidates, slot, template, exercise);
     case "TypeAnswer":
-      return planTypeAnswer(slot, question, exercise);
+      return planTypeAnswer(slot, template, exercise);
     case "PickOnMap":
-      return planPickOnMap(slot, question, exercise);
-    case "MatchPairs":
-      return yield* Effect.die("Match pairs is planned by planMatchPairs");
+      return planPickOnMap(slot, template, exercise);
   }
 });
+
+/** The templates of one Game. */
+type Template<G extends ExerciseTemplate["game"]> = Extract<ExerciseTemplate, { readonly game: G }>;
 
 /** What every Exercise carries, whatever its Game. */
 type ExerciseBase = Omit<Exercise, "game">;
 
 const planMultipleChoice = Effect.fn("planMultipleChoice")(function* (
   course: CourseShape,
+  { optionCount }: TuningShape,
   candidates: ReadonlyArray<string>,
   { conceptId }: Slot,
-  question: Question,
+  template: Template<"MultipleChoice">,
   exercise: ExerciseBase,
 ) {
   const wrongAnswers: Array<Face> = [];
   for (const otherId of candidates) {
     if (wrongAnswers.length === optionCount - 1) break;
     if (otherId === conceptId) continue;
-    const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
-    if (other === undefined || sameFace(other.answer, question.answer)) continue;
+    const other = course
+      .exerciseTemplates(otherId)
+      .find((candidate) => candidate.key === template.key);
+    if (other === undefined || sameFace(other.answer, template.answer)) continue;
     if (wrongAnswers.some((face) => sameFace(face, other.answer))) continue;
     wrongAnswers.push(other.answer);
   }
-  const faces = yield* Random.shuffle([question.answer, ...wrongAnswers]);
+  const faces = yield* Random.shuffle([template.answer, ...wrongAnswers]);
   const options = faces.map((face, index) => ({ id: `${index + 1}`, face }));
-  const correct = options.find((option) => option.face === question.answer)!;
+  const correct = options.find((option) => option.face === template.answer)!;
 
   return {
     exercise: {
       ...exercise,
-      game: { _tag: "MultipleChoice", question: question.text, prompt: question.prompt, options },
+      game: {
+        _tag: "MultipleChoice",
+        instruction: template.instruction,
+        prompt: template.prompt,
+        options,
+      },
     },
     conceptId,
-    correctAnswer: question.answer,
+    correctAnswer: template.answer,
     solution: { _tag: "MultipleChoice", optionId: correct.id },
   } satisfies PlannedExercise;
 });
 
 const planTypeAnswer = (
   { conceptId }: Slot,
-  question: Question,
+  template: Template<"TypeAnswer">,
   exercise: ExerciseBase,
-): PlannedExercise => {
-  const shown = question.answer._tag === "Text" ? question.answer.text : "";
-  return {
-    exercise: {
-      ...exercise,
-      game: { _tag: "TypeAnswer", question: question.text, prompt: question.prompt },
-    },
-    conceptId,
-    correctAnswer: question.answer,
-    solution: { _tag: "TypeAnswer", text: shown },
-    accepted: question.accepted ?? [shown],
-  };
-};
+): PlannedExercise => ({
+  exercise: {
+    ...exercise,
+    game: { _tag: "TypeAnswer", instruction: template.instruction, prompt: template.prompt },
+  },
+  conceptId,
+  correctAnswer: template.answer,
+  solution: { _tag: "TypeAnswer", text: template.answer.text },
+  accepted: template.accepted,
+});
 
 const planPickOnMap = (
   { conceptId }: Slot,
-  question: Question,
+  template: Template<"PickOnMap">,
   exercise: ExerciseBase,
-): PlannedExercise => {
-  const countryCode = question.answer._tag === "Map" ? question.answer.countryCode : "";
-  return {
-    exercise: {
-      ...exercise,
-      game: { _tag: "PickOnMap", question: question.text, prompt: question.prompt },
-    },
-    conceptId,
-    correctAnswer: question.answer,
-    solution: { _tag: "PickOnMap", countryCode },
-  };
-};
-
-const minPairs = 4;
-const maxPairs = 5;
+): PlannedExercise => ({
+  exercise: {
+    ...exercise,
+    game: { _tag: "PickOnMap", instruction: template.instruction, prompt: template.prompt },
+  },
+  conceptId,
+  correctAnswer: template.answer,
+  solution: { _tag: "PickOnMap", countryCode: template.answer.countryCode },
+});
 
 /**
- * Plans a match pairs Exercise on the slot's Concept and 3–4 other introduced
- * Concepts asked the same way, or returns undefined when there are too few.
+ * Plans a match pairs Exercise on the slot's Concept and other introduced
+ * Concepts asked the same way, as many as `matchPairsSize` allows, or returns
+ * undefined when there are too few.
  * Each paired Concept also gets a multiple choice Exercise to come back as.
  */
 const planMatchPairs = (
   course: CourseShape,
+  tuning: TuningShape,
   /** Concepts whose answers may be wrong options, most wanted first. */
   candidates: ReadonlyArray<string>,
-  /** How many of the candidates, from the start, are introduced: only they can be paired. */
-  introducedCount: number,
+  /** Whether a Concept other than the slot's may be paired in. */
+  pairable: (conceptId: string) => boolean,
   slot: Slot,
   exerciseId: string,
 ) => {
-  const question = course
-    .questions(slot.conceptId)
+  const template = course
+    .exerciseTemplates(slot.conceptId)
     .find((candidate) => candidate.game === "MatchPairs");
-  if (question === undefined) return undefined;
-  const chosen = [{ conceptId: slot.conceptId, question }];
-  for (const otherId of candidates.slice(0, introducedCount)) {
-    if (chosen.length === maxPairs) break;
-    if (otherId === slot.conceptId) continue;
-    const other = course.questions(otherId).find((candidate) => candidate.key === question.key);
+  if (template === undefined) return undefined;
+  const chosen: Array<{ readonly conceptId: string; readonly template: ExerciseTemplate }> = [
+    { conceptId: slot.conceptId, template },
+  ];
+  for (const otherId of candidates) {
+    if (chosen.length === tuning.matchPairsSize.max) break;
+    if (otherId === slot.conceptId || !pairable(otherId)) continue;
+    const other = course
+      .exerciseTemplates(otherId)
+      .find((candidate) => candidate.key === template.key);
     if (other === undefined) continue;
     const clash = chosen.some(
       (pair) =>
-        sameFace(pair.question.prompt, other.prompt) ||
-        sameFace(pair.question.answer, other.answer),
+        sameFace(pair.template.prompt, other.prompt) ||
+        sameFace(pair.template.answer, other.answer),
     );
-    if (!clash) chosen.push({ conceptId: otherId, question: other });
+    if (!clash) chosen.push({ conceptId: otherId, template: other });
   }
-  if (chosen.length < minPairs) return undefined;
+  if (chosen.length < tuning.matchPairsSize.min) return undefined;
 
   return Effect.gen(function* () {
-    const count = yield* Random.nextIntBetween(minPairs, chosen.length);
+    const count = yield* Random.nextIntBetween(tuning.matchPairsSize.min, chosen.length);
     const pairs = chosen.slice(0, count);
     const leftOrder = yield* Random.shuffle(pairs);
     const rightOrder = yield* Random.shuffle(pairs);
     const left = leftOrder.map((pair, index) => ({
       id: `l${index + 1}`,
-      face: pair.question.prompt,
+      face: pair.template.prompt,
     }));
     const right = rightOrder.map((pair, index) => ({
       id: `r${index + 1}`,
-      face: pair.question.answer,
+      face: pair.template.answer,
     }));
     const matched: Array<MatchedConcept> = [];
     for (const pair of pairs) {
@@ -318,6 +346,7 @@ const planMatchPairs = (
         right: right[rightOrder.indexOf(pair)]!.id,
         retry: yield* planExercise(
           course,
+          tuning,
           candidates,
           // Comes back as a Recognition Game, like the match pairs it was missed in.
           { conceptId: pair.conceptId, introduce: false, review: false, recall: false },
@@ -332,14 +361,14 @@ const planMatchPairs = (
         introductions: [],
         game: {
           _tag: "MatchPairs",
-          question: question.text,
+          instruction: template.instruction,
           left,
           right,
           pairs: matched.map(({ left, right }) => ({ left, right })),
         },
       },
       conceptId: slot.conceptId,
-      correctAnswer: question.answer,
+      correctAnswer: template.answer,
       solution: {
         _tag: "MatchPairs",
         attempts: matched.map(({ left, right }) => ({ first: left, second: right })),

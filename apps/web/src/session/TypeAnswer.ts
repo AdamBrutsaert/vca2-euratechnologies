@@ -18,10 +18,10 @@ export const TypeAnswer = <M>(
   options: {
     readonly exerciseId: string;
     readonly game: TypeAnswerGame;
-    /** The Exercise's heading, carrying its question. */
+    /** The Exercise's heading, carrying its instruction. */
     readonly heading: View.Content<M>;
-    /** The heading's ID: the field is described by the question. */
-    readonly questionId: string;
+    /** The heading's ID: the field is described by the instruction. */
+    readonly instructionId: string;
     /** Whether an answer was sent, so the field can no longer change. */
     readonly locked: boolean;
     readonly verdict: Verdict | null;
@@ -30,7 +30,7 @@ export const TypeAnswer = <M>(
     readonly footer: View.Content<M>;
   },
 ) => {
-  const { exerciseId, game, heading, questionId, locked, verdict, onSubmit, footer } = options;
+  const { exerciseId, game, heading, instructionId, locked, verdict, onSubmit, footer } = options;
   return h.div.class("step").children(
     h.div.class("step-body").children(
       heading,
@@ -62,7 +62,7 @@ export const TypeAnswer = <M>(
                 autocorrect: "off",
                 spellcheck: "false",
                 enterkeyhint: "go",
-                "aria-describedby": questionId,
+                "aria-describedby": instructionId,
                 readonly: locked ? "" : undefined,
                 "data-verdict": verdict ?? undefined,
               }),

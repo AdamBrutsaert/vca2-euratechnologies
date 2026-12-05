@@ -184,6 +184,7 @@ export class SessionRunner extends Context.Service<
         exerciseId: string,
         answer: Answer,
       ) {
+        const tuning = yield* Tuning;
         // Grade and advance in one step, so an answer is never counted twice.
         const step = yield* Ref.modify(
           sessions,
@@ -207,7 +208,7 @@ export class SessionRunner extends Context.Service<
             if (current === undefined || current.exercise.id !== exerciseId) {
               return [Effect.fail(new ExerciseNotCurrent({ exerciseId })), all];
             }
-            const graded = grade(current, answer);
+            const graded = grade(current, answer, tuning);
             const wrong = graded.feedback.verdict === "wrong";
             const firstTry = session.answered < session.planned.length;
             const comebacks = comebacksOf(current, graded).map((planned, index) =>
