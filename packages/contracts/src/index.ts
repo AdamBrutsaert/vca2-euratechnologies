@@ -46,6 +46,8 @@ export type Game = typeof Game.Type;
 
 export const Exercise = Schema.Struct({
   id: Schema.String,
+  /** Whether the Exercise is a Review: it asks about a Concept the Learner has Mastered. */
+  review: Schema.Boolean,
   /** Shown, in order, before the Exercise itself. */
   introductions: Schema.Array(Introduction),
   game: Game,

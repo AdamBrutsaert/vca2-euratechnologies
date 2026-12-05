@@ -1,6 +1,14 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
-import { answerExercise, flagOf, playSession, runScenario, type Turn } from "./harness.ts";
+import {
+  answerExercise,
+  countryName,
+  flagOf,
+  playSession,
+  runScenario,
+  textOf,
+  type Turn,
+} from "./harness.ts";
 
 const inProgress = (codes: ReadonlyArray<string>, mastery = 1) =>
   codes.map((code) => ({ conceptId: `${code}/flag`, mastery }));
@@ -10,8 +18,7 @@ const introducedIn = (turns: ReadonlyArray<Turn>) =>
 
 test("with 6 Concepts In progress a Session introduces none; with 5 it introduces one", async () => {
   const { six, five } = await runScenario(
-    (client) =>
-      Effect.all({ six: playSession(client, "six"), five: playSession(client, "five") }),
+    (client) => Effect.all({ six: playSession(client, "six"), five: playSession(client, "five") }),
     {
       mastery: {
         six: inProgress(["FR", "DE", "BE", "CH", "ES", "IT"]),
@@ -52,6 +59,66 @@ test("reaching Mastery 5 makes a Concept Mastered, and the feedback says so", as
 
   expect(feedbacks.map(({ masteryChanges }) => masteryChanges)).toEqual([
     [{ conceptId: "FR/flag", name: "France (drapeau)", previous: 3, mastery: 4, became: null }],
-    [{ conceptId: "FR/flag", name: "France (drapeau)", previous: 4, mastery: 5, became: "Mastered" }],
+    [
+      {
+        conceptId: "FR/flag",
+        name: "France (drapeau)",
+        previous: 4,
+        mastery: 5,
+        became: "Mastered",
+      },
+    ],
   ]);
+});
+
+test("a Session includes 1–2 Reviews of Mastered Concepts, and a wrong Review drops the Concept back to In progress", async () => {
+  const reviewed = new Set<string>();
+  const turns = await runScenario(
+    (client) =>
+      playSession(client, "learner", (exercise) => {
+        const country = flagOf(exercise.game.prompt);
+        // Each Review is answered wrong once, then right on its Retry.
+        const correct = !exercise.review || reviewed.has(country);
+        if (exercise.review) reviewed.add(country);
+        const right = countryName(country);
+        return exercise.game.options.find((option) => (textOf(option.face) === right) === correct)!
+          .id;
+      }),
+    {
+      mastery: { learner: [...inProgress(["FR", "DE"], 5), ...inProgress(["BE", "CH"], 1)] },
+    },
+  );
+
+  // Retries come after the 10 planned Exercises.
+  const reviews = turns.slice(0, 10).filter(({ exercise }) => exercise.review);
+  expect(reviews.length).toBeGreaterThanOrEqual(1);
+  expect(reviews.length).toBeLessThanOrEqual(2);
+  for (const { exercise, answered } of reviews) {
+    const conceptId = `${flagOf(exercise.game.prompt)}/flag`;
+    expect(["FR/flag", "DE/flag"]).toContain(conceptId);
+    expect(answered.feedback.masteryChanges).toEqual([
+      expect.objectContaining({ conceptId, previous: 5, mastery: 4, became: "InProgress" }),
+    ]);
+  }
+  // Only Reviews ask about Mastered Concepts.
+  for (const { exercise } of turns.slice(0, 10).filter(({ exercise }) => !exercise.review)) {
+    expect(["FR", "DE"]).not.toContain(flagOf(exercise.game.prompt));
+  }
+});
+
+test("across many seeded Sessions, low-Mastery Concepts come up more often than high-Mastery ones", async () => {
+  const low = ["FR", "DE", "BE"];
+  const high = ["CH", "ES", "IT"];
+  const counts = { low: 0, high: 0 };
+  for (let seed = 0; seed < 20; seed++) {
+    const turns = await runScenario((client) => playSession(client, "learner"), {
+      seed: String(seed),
+      mastery: { learner: [...inProgress(low, 0), ...inProgress(high, 4)] },
+    });
+    for (const { exercise } of turns) {
+      counts[low.includes(flagOf(exercise.game.prompt)) ? "low" : "high"]++;
+    }
+  }
+
+  expect(counts.low).toBeGreaterThan(2 * counts.high);
 });
