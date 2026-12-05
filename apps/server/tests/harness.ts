@@ -126,6 +126,12 @@ export interface Scenario {
  * in-memory Progress store and a seeded Random. The program may also read
  * the same Progress store.
  */
+/**
+ * Match pairs is off unless a scenario turns it on, so Sessions stay made of
+ * Exercises about one Concept for the tests that read them one at a time.
+ */
+const harnessTuning: TuningShape = { ...defaultTuning, matchPairsShare: 0 };
+
 export const runScenario = <A, E>(
   program: (client: Client) => Effect.Effect<A, E, ProgressStore>,
   scenario: Scenario = {},
@@ -141,7 +147,7 @@ export const runScenario = <A, E>(
         ),
       ),
     ),
-    Effect.provideService(Tuning, { ...defaultTuning, ...scenario.tuning }),
+    Effect.provideService(Tuning, { ...harnessTuning, ...scenario.tuning }),
     Random.withSeed(scenario.seed ?? "seed"),
     Effect.scoped,
     Effect.runPromise,
@@ -191,6 +197,8 @@ export interface Reading {
 
 export const read = (exercise: Exercise): Reading => {
   const { game } = exercise;
+  // Match pairs asks about several Concepts: read it with `matchItems`.
+  if (game._tag === "MatchPairs") throw new Error("Expected an Exercise about one Concept");
   const { prompt } = game;
   const country = countryOf(prompt);
   const direction: Direction =
@@ -238,7 +246,23 @@ export const rightOptionId = (exercise: Exercise): string => {
   return right[0]!.id;
 };
 
-/** Answers right, or wrong, whatever the Game. */
+/** The item IDs of a match pairs Exercise, per country: its prompt side (left) and answer side (right). */
+export const matchItems = (
+  exercise: Exercise,
+): Record<string, { readonly prompt: string; readonly answer: string }> => {
+  if (exercise.game._tag !== "MatchPairs") throw new Error(`Expected match pairs`);
+  const { left, right } = exercise.game;
+  return Object.fromEntries(
+    left.map((item) => {
+      const country = countryOf(item.face);
+      const answer = right.find((other) => countryOf(other.face) === country);
+      if (answer === undefined) throw new Error(`Nothing pairs with ${country}`);
+      return [country, { prompt: item.id, answer: answer.id }];
+    }),
+  );
+};
+
+/** Answers right, or wrong (in match pairs: one wrong pairing first), whatever the Game. */
 export const choose = (exercise: Exercise, correct: boolean): Answer => {
   const { game } = exercise;
   switch (game._tag) {
@@ -257,6 +281,12 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       const { country } = read(exercise);
       const other = fixtureCountries.find((candidate) => candidate.code !== country)!;
       return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
+    }
+    case "MatchPairs": {
+      const items = Object.values(matchItems(exercise));
+      const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));
+      if (!correct) attempts.unshift({ first: items[0]!.prompt, second: items[1]!.answer });
+      return { _tag: "MatchPairs", attempts };
     }
   }
 };

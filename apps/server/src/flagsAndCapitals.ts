@@ -56,6 +56,13 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         answer: flag(country),
       },
       {
+        game: "MatchPairs",
+        key: "flag-pairs",
+        text: "Associe chaque drapeau à son pays",
+        prompt: flag(country),
+        answer: countryName(country),
+      },
+      {
         game: "TypeAnswer",
         key: "flag-to-typed-name",
         text: "À quel pays appartient ce drapeau\u202f?",
@@ -86,6 +93,13 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         text: "Cette ville est la capitale de quel pays\u202f?",
         prompt: capitalName(country),
         answer: countryName(country),
+      },
+      {
+        game: "MatchPairs",
+        key: "capital-pairs",
+        text: "Associe chaque pays à sa capitale",
+        prompt: countryName(country),
+        answer: capitalName(country),
       },
       {
         game: "TypeAnswer",

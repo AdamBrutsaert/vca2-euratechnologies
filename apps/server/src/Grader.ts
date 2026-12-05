@@ -1,10 +1,29 @@
-import type { Answer, Feedback } from "@vca2/contracts";
-import type { PlannedExercise } from "./SessionBuilder.ts";
+import type { Answer, Feedback, Verdict } from "@vca2/contracts";
+import type { MatchedConcept, PlannedExercise } from "./SessionBuilder.ts";
 
-type Graded = Omit<Feedback, "masteryChanges">;
+type GradedFeedback = Omit<Feedback, "masteryChanges">;
+
+/** How the answer went for one Concept. */
+export interface Score {
+  readonly conceptId: string;
+  readonly verdict: Verdict;
+}
+
+export interface Graded {
+  readonly feedback: GradedFeedback;
+  /** One per Concept the answer scored. */
+  readonly scores: ReadonlyArray<Score>;
+}
 
 /** Checks the Learner's answer against a planned Exercise. Mastery is scored separately. */
 export const grade = (planned: PlannedExercise, answer: Answer): Graded => {
+  if (planned.matchPairs !== undefined) return gradeMatchPairs(planned, planned.matchPairs, answer);
+  const feedback = gradeOne(planned, answer);
+  return { feedback, scores: [{ conceptId: planned.conceptId, verdict: feedback.verdict }] };
+};
+
+/** Grades an answer about a single Concept. */
+const gradeOne = (planned: PlannedExercise, answer: Answer): GradedFeedback => {
   const { solution, correctAnswer } = planned;
   switch (answer._tag) {
     case "MultipleChoice": {
@@ -17,7 +36,53 @@ export const grade = (planned: PlannedExercise, answer: Answer): Graded => {
       const correct = solution._tag === "PickOnMap" && answer.countryCode === solution.countryCode;
       return { verdict: correct ? "correct" : "wrong", correctAnswer, solution };
     }
+    case "MatchPairs":
+      return { verdict: "wrong", correctAnswer, solution };
   }
+};
+
+/**
+ * Grades the ordered log of pairing attempts. A Concept paired right on its
+ * first attempt scores correct. A wrong pairing counts against the Concept of
+ * the item tapped first (the prompt side), however many times it happens. A
+ * Concept never paired right also counts as wrong. Attempts on items already
+ * locked in, unknown items or two items from the same column are ignored.
+ */
+const gradeMatchPairs = (
+  planned: PlannedExercise,
+  matched: ReadonlyArray<MatchedConcept>,
+  answer: Answer,
+): Graded => {
+  const items = new Map<string, { readonly conceptId: string; readonly side: "left" | "right" }>();
+  for (const { conceptId, left, right } of matched) {
+    items.set(left, { conceptId, side: "left" });
+    items.set(right, { conceptId, side: "right" });
+  }
+  const locked = new Set<string>();
+  const mismatched = new Set<string>();
+  for (const { first, second } of answer._tag === "MatchPairs" ? answer.attempts : []) {
+    const a = items.get(first);
+    const b = items.get(second);
+    if (a === undefined || b === undefined || a.side === b.side) continue;
+    if (locked.has(a.conceptId) || locked.has(b.conceptId)) continue;
+    if (a.conceptId === b.conceptId) locked.add(a.conceptId);
+    else mismatched.add(a.conceptId);
+  }
+  const scores = matched.map(({ conceptId }) => ({
+    conceptId,
+    verdict:
+      locked.has(conceptId) && !mismatched.has(conceptId)
+        ? ("correct" as const)
+        : ("wrong" as const),
+  }));
+  return {
+    feedback: {
+      verdict: scores.every((score) => score.verdict === "correct") ? "correct" : "wrong",
+      correctAnswer: planned.correctAnswer,
+      solution: planned.solution,
+    },
+    scores,
+  };
 };
 
 /** Names from this many letters (once normalized) forgive one typo. */
@@ -28,7 +93,7 @@ const typoMinLength = 5;
  * accents, hyphens, spaces, apostrophes and a leading article; and with one
  * typo on a longer name, in which case the feedback gives the spelling to watch.
  */
-const gradeTyped = (planned: PlannedExercise, text: string): Graded => {
+const gradeTyped = (planned: PlannedExercise, text: string): GradedFeedback => {
   const { solution, correctAnswer } = planned;
   const typed = normalize(text);
   const accepted = planned.accepted ?? [];

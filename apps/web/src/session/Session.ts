@@ -8,6 +8,7 @@ import {
   Exercise,
   type Face,
   type Introduction,
+  PairingAttempt,
   Progress as SessionProgress,
   SessionSummary,
   StartedSession,
@@ -16,6 +17,7 @@ import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { FaceView } from "../components/FaceView.ts";
 import { Icon } from "../components/Icon.ts";
+import { MatchPairs } from "./MatchPairs.ts";
 import { AnswerInput, TypeAnswer } from "./TypeAnswer.ts";
 
 const Playing = {
@@ -26,6 +28,8 @@ const Playing = {
   introductionsSeen: Schema.Int,
   /** The answer sent and waiting for its feedback: the option picked, or the text typed. */
   picked: Schema.NullOr(Schema.String),
+  /** In match pairs, the pairing log sent and waiting for its feedback, or to send again. */
+  pairingLog: Schema.NullOr(Schema.Array(PairingAttempt)),
   answered: Schema.NullOr(AnsweredExercise),
   failedToSubmit: Schema.Boolean,
   /** The server lost the previous Session (e.g. on a restart), so this one replaced it. */
@@ -49,6 +53,8 @@ export const SessionMessage = UiSchema.TaggedEnum({
   ClickedContinueIntroduction: {},
   PickedOption: { optionId: Schema.String },
   SubmittedTypedAnswer: { text: Schema.String },
+  CompletedPairs: { attempts: Schema.Array(PairingAttempt) },
+  ClickedResendPairs: {},
   SucceededSubmitAnswer: { answered: AnsweredExercise },
   FailedSubmitAnswer: {},
   LostSession: {},
@@ -126,7 +132,10 @@ const currentIntroduction = (model: PlayingModel): Introduction | undefined =>
 
 /** Whether the Learner can pick an option right now. */
 const canPick = (model: PlayingModel) =>
-  currentIntroduction(model) === undefined && model.picked === null && model.answered === null;
+  currentIntroduction(model) === undefined &&
+  model.picked === null &&
+  model.pairingLog === null &&
+  model.answered === null;
 
 export const SessionNoDeps = Html.component({
   name: "Session",
@@ -147,6 +156,7 @@ export const SessionNoDeps = Html.component({
         progress: started.progress,
         introductionsSeen: 0,
         picked: null,
+        pairingLog: null,
         answered: null,
         failedToSubmit: false,
         replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
@@ -187,6 +197,31 @@ export const SessionNoDeps = Html.component({
         }),
       );
     },
+    CompletedPairs: ($, { attempts }) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || !canPick(model)) return $.model;
+      return $.set({ ...model, pairingLog: attempts, failedToSubmit: false }).run(
+        SubmitAnswer.make({
+          sessionId: model.sessionId,
+          exerciseId: model.exercise.id,
+          answer: { _tag: "MatchPairs", attempts },
+        }),
+      );
+    },
+    // The pairs can't be found again once locked in, so a failed send is retried as is.
+    ClickedResendPairs: ($) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || model.pairingLog === null || !model.failedToSubmit) {
+        return $.model;
+      }
+      return $.set({ ...model, failedToSubmit: false }).run(
+        SubmitAnswer.make({
+          sessionId: model.sessionId,
+          exerciseId: model.exercise.id,
+          answer: { _tag: "MatchPairs", attempts: model.pairingLog },
+        }),
+      );
+    },
     SucceededSubmitAnswer: ($, { answered }) =>
       $.set(
         playing($.model, (model) => ({ ...model, answered, progress: answered.next.progress })),
@@ -211,6 +246,7 @@ export const SessionNoDeps = Html.component({
         progress: next.progress,
         introductionsSeen: 0,
         picked: null,
+        pairingLog: null,
         answered: null,
         failedToSubmit: false,
         replacedLostSession: false,
@@ -297,7 +333,9 @@ export const SessionNoDeps = Html.component({
                     face._tag === "Text" ? face.text : "",
                   ),
                 })
-              : MultipleChoice(h, model),
+              : model.exercise.game._tag === "MatchPairs"
+                ? MatchPairsStep(h, model, model.exercise.game)
+                : MultipleChoice(h, model),
         );
       }
     }
@@ -437,6 +475,24 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
   );
 };
 
+const MatchPairsStep = (
+  h: Html.H<typeof SessionMessage.Type>,
+  model: PlayingModel,
+  game: Extract<Exercise["game"], { _tag: "MatchPairs" }>,
+) =>
+  h.div.class("step").children(
+    h.div.class("step-body").children(
+      StepTitle(h, model),
+      MatchPairs(h, {
+        key: model.exercise.id,
+        props: { game, locked: model.pairingLog !== null || model.answered !== null },
+        onEmit: { Completed: ({ attempts }) => SessionMessage.CompletedPairs({ attempts }) },
+      }),
+    ),
+    // The pairs on the board show the correct answer.
+    FeedbackFooter(h, model, () => ""),
+  );
+
 /**
  * The feedback under an Exercise, and the button to go on. `answerText` names
  * the correct answer in words.
@@ -447,6 +503,7 @@ const FeedbackFooter = (
   answerText: (face: Face) => string,
 ) => {
   const feedback = model.answered?.feedback ?? null;
+  const pairs = model.exercise.game._tag === "MatchPairs";
   return (
     // Rendered before it has text, so screen readers announce what lands in it.
     h.div
@@ -462,13 +519,23 @@ const FeedbackFooter = (
                 .class("feedback-verdict")
                 .children(
                   Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
-                  feedback.verdict === "correct" ? "Bonne réponse" : "Mauvaise réponse",
+                  pairs
+                    ? feedback.verdict === "correct"
+                      ? "Toutes les paires du premier coup"
+                      : "Paires trouvées, avec des erreurs"
+                    : feedback.verdict === "correct"
+                      ? "Bonne réponse"
+                      : "Mauvaise réponse",
                 ),
             feedback !== null &&
               feedback.verdict === "wrong" &&
               h.p
                 .class("feedback-detail")
-                .children(`Réponse\u00a0: ${answerText(feedback.correctAnswer)}`),
+                .children(
+                  pairs
+                    ? "Celles que tu as ratées reviendront à la fin de la session."
+                    : `Réponse\u00a0: ${answerText(feedback.correctAnswer)}`,
+                ),
             feedback?.watchSpelling !== undefined &&
               h.p
                 .class("feedback-detail")
@@ -492,9 +559,18 @@ const FeedbackFooter = (
                 .children(
                   model.exercise.game._tag === "TypeAnswer"
                     ? "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et valide à nouveau."
-                    : "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
+                    : pairs
+                      ? "Tes paires n’ont pas pu être envoyées. Vérifie ta connexion, puis renvoie-les."
+                      : "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
                 ),
           ),
+        pairs &&
+          model.failedToSubmit &&
+          h.button
+            .class("button button-primary")
+            .attr("type", "button")
+            .on("click", SessionMessage.ClickedResendPairs())
+            .children("Renvoyer"),
         feedback !== null &&
           h.button
             .ref(ContinueButton)
