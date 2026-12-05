@@ -3,6 +3,7 @@ import { Html, HtmlCommand } from "@effect/ui/html";
 import { Api, CourseProgress, SessionSummary } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
+import { DailyGoalView } from "./dailyGoal/DailyGoalView.ts";
 import { browserTimeZone } from "./learner.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { Session } from "./session/Session.ts";
@@ -129,6 +130,8 @@ export const AppNoDeps = Html.component({
                       .children("Ta progression n’a pas pu être chargée. Vérifie ta connexion."),
                 ),
             ),
+            model.courseProgress._tag === "Loaded" &&
+              DailyGoalView(h, model.courseProgress.progress.dailyGoal),
             model.courseProgress._tag === "Loaded" &&
               CourseProgressView(h, model.courseProgress.progress),
           ),
