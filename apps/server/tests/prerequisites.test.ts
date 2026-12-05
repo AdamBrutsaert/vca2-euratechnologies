@@ -7,7 +7,10 @@ import { historyInCatalogue } from "../src/history.ts";
 import {
   fixtureCatalogueCourse,
   answerExercise,
+  conceptOf,
+  daysAgo,
   fixtureCourseId,
+  flagOf,
   playSession,
   runScenario,
 } from "./harness.ts";
@@ -114,6 +117,74 @@ test("a wrong answer on a Concept of a Completed Lesson leaves it Completed and 
 
   expect(progress.lessons[0]).toMatchObject({ lessonId: "west", inProgress: 1, completed: true });
   expect(progress.lessons[1]).toMatchObject({ lessonId: "south", locked: false });
+});
+
+test("the Review from another Lesson is never about a Concept of a Locked Lesson, even a Mastered one", async () => {
+  const turns = await runScenario((client) => playSession(client, "learner"), {
+    tuning: { sessionLength: 3, reviewsPerSession: { min: 0, max: 0 }, newConceptsPerSession: 1 },
+    mastery: {
+      learner: [
+        // South is open, Americas is Locked: its flag, answered longest ago, would come first.
+        { conceptId: "ES/flag", mastery: 5, lastAnsweredAt: daysAgo(5) },
+        { conceptId: "US/flag", mastery: 5, lastAnsweredAt: daysAgo(30) },
+      ],
+    },
+    completed: { learner: ["west"] },
+  });
+
+  const reviews = turns
+    .filter(({ exercise }) => exercise.review)
+    .map(({ exercise }) => conceptOf(exercise));
+  expect(reviews).toEqual(["ES/flag"]);
+});
+
+test("a Weak spots Session never includes a Concept of a Locked Lesson", async () => {
+  const turns = await runScenario(
+    (client) => playSession(client, "learner", undefined, { kind: "WeakSpots" }),
+    {
+      // Match pairs on whenever possible, to check it pairs no Locked Concept in.
+      tuning: { matchPairsShare: 1 },
+      mastery: {
+        learner: [
+          { conceptId: "FR/flag", mastery: 2 },
+          { conceptId: "DE/flag", mastery: 2 },
+          // In progress, and the weakest, but in Americas, which is Locked.
+          { conceptId: "US/flag", mastery: 0 },
+          { conceptId: "BO/flag", mastery: 0 },
+        ],
+      },
+    },
+  );
+
+  const asked = new Set(
+    turns.flatMap(({ exercise }) =>
+      exercise.game._tag === "MatchPairs"
+        ? exercise.game.left.map(({ face }) => `${flagOf(face)}/flag`)
+        : [conceptOf(exercise)],
+    ),
+  );
+  expect([...asked].sort()).toEqual(["DE/flag", "FR/flag"]);
+});
+
+test("a Weak spots Session whose only In progress Concepts are in Locked Lessons fails with NothingInProgress", async () => {
+  const error = await runScenario(
+    (client) =>
+      Effect.flip(
+        client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId, kind: "WeakSpots" },
+        }),
+      ),
+    {
+      mastery: {
+        learner: [
+          { conceptId: "ES/flag", mastery: 1 },
+          { conceptId: "US/flag", mastery: 1 },
+        ],
+      },
+    },
+  );
+
+  expect(error).toMatchObject({ _tag: "NothingInProgress" });
 });
 
 /** The fixture Course, with West's Prerequisites replaced. */

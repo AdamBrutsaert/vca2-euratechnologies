@@ -102,6 +102,7 @@ test("match pairs pairs countries with one of their languages, never two countri
       mastery: {
         learner: withLanguages.map((code) => ({ conceptId: `${code}/language`, mastery: 2 })),
       },
+      completed: { learner: ["west", "south"] },
     });
     for (const { exercise } of turns) {
       if (exercise.game._tag !== "MatchPairs") continue;
