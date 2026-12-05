@@ -2,6 +2,7 @@ import { PgClient } from "@effect/sql-pg";
 import { AchievementStore } from "./AchievementStore.ts";
 import { Config, Effect, Layer, Option } from "effect";
 import { AccountStore } from "./AccountStore.ts";
+import { CompletedStore } from "./CompletedStore.ts";
 import { LeagueStore } from "./LeagueStore.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { SessionStore } from "./SessionStore.ts";
@@ -13,7 +14,7 @@ export const databaseUrl = Config.option(Config.Redacted("DATABASE_URL"));
 /** A Postgres client for `DATABASE_URL`, which must be set. */
 export const PgLive = PgClient.layerConfig({ url: Config.Redacted("DATABASE_URL") });
 
-/** The Progress, Session, XP, Account, Achievement and League stores in a migrated Postgres database. */
+/** The Progress, Session, XP, Account, Achievement, League and Completed stores in a migrated Postgres database. */
 export const StoresPostgres = Layer.mergeAll(
   ProgressStore.layerPostgres,
   SessionStore.layerPostgres,
@@ -21,9 +22,10 @@ export const StoresPostgres = Layer.mergeAll(
   AccountStore.layerPostgres,
   AchievementStore.layerPostgres,
   LeagueStore.layerPostgres,
+  CompletedStore.layerPostgres,
 );
 
-/** The Progress, Session, XP, Account, Achievement and League stores in memory: lost when the process stops. */
+/** The Progress, Session, XP, Account, Achievement, League and Completed stores in memory: lost when the process stops. */
 export const StoresMemory = Layer.mergeAll(
   ProgressStore.layerMemory(),
   SessionStore.layerMemory,
@@ -31,6 +33,7 @@ export const StoresMemory = Layer.mergeAll(
   AccountStore.layerMemory,
   AchievementStore.layerMemory,
   LeagueStore.layerMemory,
+  CompletedStore.layerMemory(),
 );
 
 /** Postgres when `DATABASE_URL` is set (run `vp run migrate` first), memory otherwise. */

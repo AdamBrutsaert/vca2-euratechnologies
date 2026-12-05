@@ -31,6 +31,7 @@ const pickUnitedStates = (countryCode: string) =>
     {
       tuning: { newConceptsPerSession: 0, sessionLength: 30 },
       mastery: { learner: [{ conceptId: "US/location", mastery: 3 }] },
+      completed: { learner: ["west", "south"] },
     },
   );
 

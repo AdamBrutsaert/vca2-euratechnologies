@@ -13,8 +13,9 @@ import {
 const countryOfConcept = (conceptId: string) => conceptId.split("/")[0]!;
 
 test("a Session started in a Lesson introduces and asks only that Lesson's Concepts", async () => {
-  const turns = await runScenario((client) =>
-    playSession(client, "learner", undefined, { lessonId: "south" }),
+  const turns = await runScenario(
+    (client) => playSession(client, "learner", undefined, { lessonId: "south" }),
+    { completed: { learner: ["west"] } },
   );
 
   const introduced = turns.flatMap(({ exercise }) =>
@@ -45,6 +46,7 @@ test("Concepts In progress up to the limit in one Lesson don't stop another Less
       }),
     {
       tuning: { inProgressCap: 2 },
+      completed: { learner: ["west"] },
       // West already has two Concepts In progress: its cap is reached.
       mastery: { learner: ["FR/flag", "DE/flag"].map((conceptId) => ({ conceptId, mastery: 1 })) },
     },
@@ -58,6 +60,7 @@ test("one Review comes from another Lesson when a Concept is Mastered there, non
   const play = (mastered: ReadonlyArray<string>) =>
     runScenario((client) => playSession(client, "learner", undefined, { lessonId: "south" }), {
       mastery: { learner: mastered.map((conceptId) => ({ conceptId, mastery: 5 })) },
+      completed: { learner: ["west"] },
     });
 
   const withOther = reviewedIn(await play(["FR/flag", "DE/capital"]));
@@ -75,6 +78,7 @@ test("a fully Mastered Lesson starts a Session of Reviews only", async () => {
       mastery: {
         learner: [...south, "FR/flag"].map((conceptId) => ({ conceptId, mastery: 5 })),
       },
+      completed: { learner: ["west"] },
     },
   );
 

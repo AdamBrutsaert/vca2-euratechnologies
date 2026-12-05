@@ -41,6 +41,7 @@ test("flag and capital Concepts are introduced in the Lesson's order, each with 
         // Mastered, so they don't take In-progress slots.
         learner: [...inProgress(["ES"], 5, "location"), ...inProgress(["ES"], 5, "language")],
       },
+      completed: { learner: ["west"] },
     },
   );
 

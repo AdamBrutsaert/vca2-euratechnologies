@@ -5,6 +5,7 @@ import {
   type CourseNotFound,
   ExerciseNotCurrent,
   type Feedback,
+  LessonLocked,
   LessonNotFound,
   type MasteryChange,
   NothingInProgress,
@@ -17,11 +18,13 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer } from "effect";
 import { AchievementStore } from "./AchievementStore.ts";
+import { CompletedStore } from "./CompletedStore.ts";
 import { achievements, earnedBy, listingOf, statsOf } from "./Achievements.ts";
 import { type Course, Courses } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { CurrentLearner } from "./CurrentLearner.ts";
 import { Leagues } from "./League.ts";
+import { lockedLessons, recordCompleted } from "./LessonPath.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
@@ -68,14 +71,18 @@ export interface SessionRequest {
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
  * grades the answers. Needs the Courses, a Progress store, a Session store,
- * an XP store, an Achievement store, the Leagues and the current Learner.
+ * an XP store, an Achievement store, a Completed store, the Leagues and the
+ * current Learner.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
   {
     readonly start: (
       request: SessionRequest,
-    ) => Effect.Effect<StartedSession, CourseNotFound | LessonNotFound | NothingInProgress>;
+    ) => Effect.Effect<
+      StartedSession,
+      CourseNotFound | LessonNotFound | LessonLocked | NothingInProgress
+    >;
     readonly answer: (
       sessionId: string,
       exerciseId: string,
@@ -92,6 +99,7 @@ export class SessionRunner extends Context.Service<
       const sessions = yield* SessionStore;
       const xpStore = yield* XpStore;
       const achievementStore = yield* AchievementStore;
+      const completedStore = yield* CompletedStore;
       const leagues = yield* Leagues;
       const currentLearner = yield* CurrentLearner;
 
@@ -152,7 +160,14 @@ export class SessionRunner extends Context.Service<
         const perfectSession = session.firstTriesCorrect === total;
         const xpEarned = xpOfSession(session.firstTriesCorrect, total, tuning);
         yield* xpStore.credit(learnerId, xpEarned);
-        const courseProgress = yield* progressOn(course, store, xpStore, learnerId, date);
+        const courseProgress = yield* progressOn(
+          course,
+          store,
+          xpStore,
+          completedStore,
+          learnerId,
+          date,
+        );
         yield* leagues.earned(learnerId);
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
         const masteredAtStart = new Set(session.masteredAtStart);
@@ -211,6 +226,12 @@ export class SessionRunner extends Context.Service<
           return yield* new LessonNotFound(
             lessonId === undefined ? { courseId } : { courseId, lessonId },
           );
+        }
+        if (kind === "Regular" && lesson !== undefined) {
+          const locked = yield* lockedLessons(completedStore, course, learnerId);
+          if (locked.has(lesson.id)) {
+            return yield* new LessonLocked({ courseId: course.id, lessonId: lesson.id });
+          }
         }
         const tuning = yield* Tuning;
         const rows = yield* store.read(learnerId);
@@ -295,6 +316,14 @@ export class SessionRunner extends Context.Service<
         for (const { conceptId, verdict } of graded.scores) {
           masteryChanges.push(yield* applyToMastery(course, learnerId, conceptId, verdict));
         }
+        // Recorded for good: a later drop in Mastery keeps the Lesson Completed.
+        yield* recordCompleted(
+          completedStore,
+          course,
+          learnerId,
+          yield* store.read(learnerId),
+          tuning.masteryThreshold,
+        );
         const feedback: Feedback = { ...graded.feedback, masteryChanges };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
