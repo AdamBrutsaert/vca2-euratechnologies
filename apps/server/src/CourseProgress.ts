@@ -1,19 +1,21 @@
-import type { ConceptCounts, CourseProgress, DailyGoal } from "@vca2/contracts";
+import type { ConceptCounts, CourseProgress } from "@vca2/contracts";
+import { Effect } from "effect";
 import type { CourseShape } from "./Course.ts";
-import type { MasteryRow } from "./ProgressStore.ts";
+import { dailyGoalOn } from "./DailyGoal.ts";
+import type { MasteryRow, ProgressStore } from "./ProgressStore.ts";
+import { Tuning } from "./Tuning.ts";
 
 /**
  * Where a Learner stands in the Course: each Concept of each Lesson is
  * Mastered, In progress or Unseen. Works on whatever Concepts the Course's
  * Lessons hold, whatever their kind; rows for Concepts outside the Course are
- * ignored. The Daily goal comes along as given.
+ * ignored.
  */
-export const courseProgress = (
+const conceptsProgress = (
   course: CourseShape,
   rows: ReadonlyArray<MasteryRow>,
   masteryThreshold: number,
-  dailyGoal: DailyGoal,
-): CourseProgress => {
+): Omit<CourseProgress, "dailyGoal"> => {
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
   const count = (conceptIds: ReadonlyArray<string>): ConceptCounts => {
     const counts = { mastered: 0, inProgress: 0, unseen: 0 };
@@ -35,6 +37,21 @@ export const courseProgress = (
     inProgress: lessons.reduce((sum, lesson) => sum + lesson.inProgress, 0),
     unseen: lessons.reduce((sum, lesson) => sum + lesson.unseen, 0),
     lessons,
-    dailyGoal,
   };
 };
+
+/** The Learner's Course progress, with their Daily goal on the local date `date`. */
+export const progressOn = Effect.fn("progressOn")(function* (
+  course: CourseShape,
+  store: ProgressStore["Service"],
+  learnerId: string,
+  date: string,
+) {
+  const { masteryThreshold } = yield* Tuning;
+  const rows = yield* store.read(learnerId);
+  const dailyGoal = yield* dailyGoalOn(store, learnerId, date);
+  return {
+    ...conceptsProgress(course, rows, masteryThreshold),
+    dailyGoal,
+  } satisfies CourseProgress;
+});

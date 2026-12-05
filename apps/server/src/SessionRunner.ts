@@ -15,8 +15,8 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, type DateTime, Effect, Layer, Ref } from "effect";
 import { Course } from "./Course.ts";
-import { courseProgress } from "./CourseProgress.ts";
-import { dailyGoalOn, today } from "./DailyGoal.ts";
+import { progressOn } from "./CourseProgress.ts";
+import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
@@ -137,7 +137,6 @@ export class SessionRunner extends Context.Service<
         const { masteryThreshold, dailyGoal: goal } = yield* Tuning;
         const date = yield* today(session.timeZone);
         const finishedToday = yield* store.finishSession(session.learnerId, date);
-        const dailyGoal = yield* dailyGoalOn(store, session.learnerId, date);
         const rows = yield* store.read(session.learnerId);
         const total = session.planned.length;
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
@@ -164,7 +163,7 @@ export class SessionRunner extends Context.Service<
                 !session.masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
-          courseProgress: courseProgress(course, rows, masteryThreshold, dailyGoal),
+          courseProgress: yield* progressOn(course, store, session.learnerId, date),
           dailyGoalJustMet: finishedToday === goal,
         } satisfies SessionSummary;
       });
