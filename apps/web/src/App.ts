@@ -81,8 +81,8 @@ export const AppModel = Schema.Struct({
   account: AccountState,
   /** Until the Learner leaves the Account screen it opened. */
   resetLink: Schema.NullOr(ResetLink),
-  /** The screen the Achievements screen goes back to. */
-  backFromAchievements: Schema.Literals(["courses", "home"]),
+  /** The screen the Achievements and League screens go back to: the one they were opened from. */
+  backFromPage: Schema.Literals(["courses", "home"]),
   achievements: AchievementsState,
   courses: CoursesState,
   /** The Course picked last; set on every screen but `courses` at first. */
@@ -141,7 +141,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   SucceededLoadAchievements: { achievements: Schema.Array(AchievementState) },
   FailedLoadAchievements: {},
   ClickedRetryLoadAchievements: {},
-  ClickedBackFromAchievements: {},
+  ClickedBackFromPage: {},
 });
 
 export class LoadCourses extends Command.Service<LoadCourses>()("app/LoadCourses", {
@@ -259,7 +259,8 @@ export class PickLoloLines extends Command.Service<PickLoloLines>()("app/PickLol
 const summaryCues = (summary: typeof SessionSummary.Type): Array<LoloCue> => {
   const { streak } = summary.courseProgress.dailyGoal;
   return [
-    ...(summary.firstTry.total > 0 && summary.firstTry.accuracy === 100
+    // Every Exercise right the first time, as the server counts it: accuracy is rounded.
+    ...(summary.firstTry.total > 0 && summary.firstTry.correct === summary.firstTry.total
       ? [{ moment: "perfectSession" as const, count: 0 }]
       : []),
     // Meeting the Daily goal is what makes the Streak go up: past day one, the Streak is the news.
@@ -296,13 +297,39 @@ const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
     .on("click", onClick)
     .children(Icon(h, "user"), account._tag === "SignedIn" ? account.name : "Se connecter");
 
-/** The League entry point. */
-const LeagueButton = <M>(h: Html.H<M>, onClick: M) =>
+/** What every main screen's toolbar ends with, in the same order: Achievements, League, sound. */
+const PageButtons = (h: Html.H<typeof AppMessage.Type>, muted: boolean) => [
+  h.button
+    .class("icon-button")
+    .attrs({ type: "button", "aria-label": "Mes succès" })
+    .on("click", AppMessage.ClickedAchievements())
+    .children(Icon(h, "award")),
   h.button
     .class("league-button")
     .attr("type", "button")
-    .on("click", onClick)
-    .children(Icon(h, "trophy"), "Ligue");
+    .on("click", AppMessage.ClickedLeague())
+    .children(Icon(h, "trophy"), "Ligue"),
+  MuteToggle(h, muted, AppMessage.ToggledMute()),
+];
+
+/** The screen a page opened from the toolbar goes back to: the one it was opened from. */
+const backFrom =
+  (model: typeof AppModel.Type) =>
+  (back: "courses" | "home"): "courses" | "home" =>
+    model.screen === "home" || model.screen === "courses" ? model.screen : back;
+
+/** Back to the screen the page was opened from, named after it. */
+const BackLink = (h: Html.H<typeof AppMessage.Type>, model: typeof AppModel.Type) =>
+  h.button
+    .class("back-link")
+    .attr("type", "button")
+    .on("click", AppMessage.ClickedBackFromPage())
+    .children(
+      Icon(h, "arrow-left"),
+      model.backFromPage === "home" && model.course !== null
+        ? model.course.title
+        : "Tous les cours",
+    );
 
 export const AppNoDeps = Html.component({
   name: "App",
@@ -315,7 +342,7 @@ export const AppNoDeps = Html.component({
       screen: $.props.resetLink === null ? ("courses" as const) : ("account" as const),
       account: AccountState.cases.Loading.make({}),
       resetLink: $.props.resetLink,
-      backFromAchievements: "courses" as const,
+      backFromPage: "courses" as const,
       achievements: loadingAchievements,
       courses: loadingCourses,
       course: null,
@@ -409,10 +436,11 @@ export const AppNoDeps = Html.component({
       $.evolve({ screen: () => "courses" as const, resetLink: () => null }).run(focusTitle),
     LostDeviceToAccount: ($) => $.set($.model).run(StartAsNewDevice.make({})),
     ClickedLeague: ($) =>
-      $.evolve({ screen: () => "league" as const, league: () => loadingLeague }).run(
-        focusTitle,
-        LoadLeague.make({}),
-      ),
+      $.evolve({
+        screen: () => "league" as const,
+        backFromPage: backFrom($.model),
+        league: () => loadingLeague,
+      }).run(focusTitle, LoadLeague.make({})),
     SucceededLoadLeague: ($, { league }) =>
       $.evolve({ league: () => LeagueState.cases.Loaded.make({ league }) }),
     FailedLoadLeague: ($) => $.evolve({ league: () => LeagueState.cases.FailedToLoad.make({}) }),
@@ -438,8 +466,7 @@ export const AppNoDeps = Html.component({
     ClickedAchievements: ($) =>
       $.evolve({
         screen: () => "achievements" as const,
-        backFromAchievements: (back) =>
-          $.model.screen === "home" || $.model.screen === "courses" ? $.model.screen : back,
+        backFromPage: backFrom($.model),
         achievements: () => loadingAchievements,
       }).run(focusTitle, LoadAchievements.make({ learnerId: $.props.learnerId })),
     SucceededLoadAchievements: ($, { achievements }) =>
@@ -450,8 +477,7 @@ export const AppNoDeps = Html.component({
       $.evolve({ achievements: () => loadingAchievements }).run(
         LoadAchievements.make({ learnerId: $.props.learnerId }),
       ),
-    ClickedBackFromAchievements: ($) =>
-      $.evolve({ screen: () => $.model.backFromAchievements }).run(focusTitle),
+    ClickedBackFromPage: ($) => $.evolve({ screen: () => $.model.backFromPage }).run(focusTitle),
   },
   subscriptions: ({ model }) => {
     const popup = model.loloPopups[0];
@@ -481,13 +507,7 @@ export const AppNoDeps = Html.component({
               .class("page-toolbar")
               .children(
                 AccountButton(h, model.account, AppMessage.ClickedAccount()),
-                h.button
-                  .class("icon-button")
-                  .attrs({ type: "button", "aria-label": "Mes succès" })
-                  .on("click", AppMessage.ClickedAchievements())
-                  .children(Icon(h, "award")),
-                LeagueButton(h, AppMessage.ClickedLeague()),
-                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+                ...PageButtons(h, model.muted),
               ),
             h.div.class("page-intro").children(
               Lolo(h, {
@@ -498,12 +518,12 @@ export const AppNoDeps = Html.component({
                       ? "shocked"
                       : "happy",
               }),
-              h.h1
-                .ref(ScreenTitle)
-                .class("title")
-                .attr("tabindex", "-1")
-                .children("Qu’as‑tu envie d’apprendre ?"),
-              h.p.class("lead").children("Choisis un cours. Tu pourras en changer quand tu veux."),
+              h.h1.ref(ScreenTitle).class("title").attr("tabindex", "-1").children("Curio"),
+              h.p
+                .class("lead")
+                .children(
+                  "Qu’as‑tu envie d’apprendre ? Choisis un cours et apprends avec Lolo, quelques notions à la fois.",
+                ),
               h.div
                 .class("course-progress-status")
                 .attrs({ role: "status" })
@@ -544,12 +564,7 @@ export const AppNoDeps = Html.component({
                   .attr("type", "button")
                   .on("click", AppMessage.ClickedAllCourses())
                   .children(Icon(h, "arrow-left"), "Tous les cours"),
-                h.button
-                  .class("icon-button")
-                  .attrs({ type: "button", "aria-label": "Mes succès" })
-                  .on("click", AppMessage.ClickedAchievements())
-                  .children(Icon(h, "award")),
-                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
+                ...PageButtons(h, model.muted),
               ),
             h.div.class("page-intro").children(
               Lolo(h, {
@@ -616,19 +631,9 @@ export const AppNoDeps = Html.component({
       model.screen === "achievements" &&
         h.div.class("screen screen-page").children(
           h.div.class("page-body").children(
-            h.div.class("page-toolbar").children(
-              h.button
-                .class("back-link")
-                .attr("type", "button")
-                .on("click", AppMessage.ClickedBackFromAchievements())
-                .children(
-                  Icon(h, "arrow-left"),
-                  model.backFromAchievements === "home" && model.course !== null
-                    ? model.course.title
-                    : "Tous les cours",
-                ),
-              MuteToggle(h, model.muted, AppMessage.ToggledMute()),
-            ),
+            h.div
+              .class("page-toolbar")
+              .children(BackLink(h, model), MuteToggle(h, model.muted, AppMessage.ToggledMute())),
             h.div.class("page-intro").children(
               Lolo(h, {
                 expression:
@@ -698,14 +703,7 @@ export const AppNoDeps = Html.component({
           h.div.class("page-body").children(
             h.div
               .class("page-toolbar")
-              .children(
-                h.button
-                  .class("back-link")
-                  .attr("type", "button")
-                  .on("click", AppMessage.ClickedAllCourses())
-                  .children(Icon(h, "arrow-left"), "Tous les cours"),
-                MuteToggle(h, model.muted, AppMessage.ToggledMute()),
-              ),
+              .children(BackLink(h, model), MuteToggle(h, model.muted, AppMessage.ToggledMute())),
             h.h1
               .ref(ScreenTitle)
               .class("title")

@@ -454,32 +454,7 @@ export const SessionNoDeps = Html.component({
                   .children(introduction.heading),
                 onContinue: SessionMessage.ClickedContinueIntroduction(),
               })
-            : model.exercise.game._tag === "TypeAnswer"
-              ? TypeAnswer(h, {
-                  exerciseId: model.exercise.id,
-                  game: model.exercise.game,
-                  heading: StepTitle(h, model),
-                  instructionId,
-                  locked: !canPick(model),
-                  verdict: model.answered?.feedback.verdict ?? null,
-                  onSubmit: (text) => SessionMessage.SubmittedTypedAnswer({ text }),
-                  footer: FeedbackFooter(h, model, (face) =>
-                    face._tag === "Text"
-                      ? face.text
-                      : face._tag === "Languages"
-                        ? languageList(face.names, "disjunction")
-                        : "",
-                  ),
-                })
-              : model.exercise.game._tag === "MatchPairs"
-                ? MatchPairsStep(h, model, model.exercise.game)
-                : model.exercise.game._tag === "PickOnMap"
-                  ? PickOnMapStep(h, model, model.exercise.game)
-                  : model.exercise.game._tag === "PlaceOnTimeline"
-                    ? TimelineStep(h, model, model.exercise.game)
-                    : model.exercise.game._tag === "PlaceInPeriodicTable"
-                      ? PlaceInPeriodicTableStep(h, model, model.exercise.game)
-                      : MultipleChoice(h, model),
+            : GameStep(h, model),
         );
       }
     }
@@ -541,6 +516,53 @@ const StepTitle = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) =
       model.exercise.review && " ",
       model.exercise.game.instruction,
     );
+
+/** The Exercise's Game, played with the view made for it. */
+const GameStep = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {
+  const game = model.exercise.game;
+  switch (game._tag) {
+    case "MultipleChoice":
+      return MultipleChoice(h, model);
+    case "MatchPairs":
+      return MatchPairsStep(h, model, game);
+    case "TypeAnswer":
+      return TypeAnswer(h, {
+        exerciseId: model.exercise.id,
+        game,
+        heading: StepTitle(h, model),
+        instructionId,
+        locked: !canPick(model),
+        verdict: model.answered?.feedback.verdict ?? null,
+        onSubmit: (text) => SessionMessage.SubmittedTypedAnswer({ text }),
+        footer: FeedbackFooter(h, model, (face) =>
+          face._tag === "Text"
+            ? face.text
+            : face._tag === "Languages"
+              ? languageList(face.names, "disjunction")
+              : "",
+        ),
+      });
+    case "PickOnMap":
+      return PickOnMapStep(h, model, game);
+    case "PlaceOnTimeline":
+      return TimelineStep(h, model, game);
+    case "PlaceInPeriodicTable":
+      return PlaceInPeriodicTableStep(h, model, game);
+  }
+};
+
+const resendAfterValidating =
+  "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et valide à nouveau.";
+
+/** What to do when an answer could not be sent, by how the Game takes answers. */
+const resendHints: Record<Exercise["game"]["_tag"], string> = {
+  MultipleChoice: "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
+  MatchPairs: "Tes paires n’ont pas pu être envoyées. Vérifie ta connexion, puis renvoie-les.",
+  TypeAnswer: resendAfterValidating,
+  PickOnMap: resendAfterValidating,
+  PlaceOnTimeline: resendAfterValidating,
+  PlaceInPeriodicTable: resendAfterValidating,
+};
 
 const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {
   const { game } = model.exercise;
@@ -748,18 +770,7 @@ const FeedbackFooter = (
                   ),
             ),
             model.failedToSubmit &&
-              h.p
-                .class("feedback-detail")
-                .children(
-                  model.exercise.game._tag === "TypeAnswer" ||
-                    model.exercise.game._tag === "PickOnMap" ||
-                    model.exercise.game._tag === "PlaceOnTimeline" ||
-                    model.exercise.game._tag === "PlaceInPeriodicTable"
-                    ? "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et valide à nouveau."
-                    : pairs
-                      ? "Tes paires n’ont pas pu être envoyées. Vérifie ta connexion, puis renvoie-les."
-                      : "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
-                ),
+              h.p.class("feedback-detail").children(resendHints[model.exercise.game._tag]),
           ),
         pairs &&
           model.failedToSubmit &&
