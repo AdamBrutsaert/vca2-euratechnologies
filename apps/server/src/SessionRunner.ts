@@ -17,7 +17,7 @@ import {
   type StartedSession,
   type Verdict,
 } from "@vca2/contracts";
-import { Clock, Context, DateTime, Effect, Layer } from "effect";
+import { Clock, Context, DateTime, Effect, Layer, Option } from "effect";
 import { AchievementStore } from "./AchievementStore.ts";
 import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { achievements, earnedBy, listingOf, statsOf } from "./Achievements.ts";
@@ -161,6 +161,7 @@ export class SessionRunner extends Context.Service<
         const perfectSession = session.firstTriesCorrect === total;
         const run = runOf(session);
         const xpEarned = xpOfSession(session.firstTriesCorrect, total, run.bonuses, tuning);
+        const placeBefore = yield* leagues.placeOf(learnerId);
         yield* xpStore.credit(learnerId, xpEarned);
         const courseProgress = yield* progressOn(
           course,
@@ -171,6 +172,7 @@ export class SessionRunner extends Context.Service<
           date,
         );
         yield* leagues.earned(learnerId);
+        const placeAfter = yield* leagues.placeOf(learnerId);
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
         const masteredAtStart = new Set(session.masteredAtStart);
         const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });
@@ -225,6 +227,14 @@ export class SessionRunner extends Context.Service<
           achievementsUnlocked: achievements
             .filter(({ achievementId }) => unlockedNow.has(achievementId))
             .map(listingOf),
+          league: Option.match(placeAfter, {
+            onNone: () => null,
+            onSome: ({ division, place }) => ({
+              division,
+              before: Option.getOrNull(Option.map(placeBefore, ({ place }) => place)),
+              after: place,
+            }),
+          }),
         } satisfies SessionSummary;
       });
 

@@ -5,6 +5,13 @@ import type { CourseProgress } from "@vca2/contracts";
 import { LessonFooter, LessonMeter, LessonTitle } from "./LessonCard.ts";
 import { describe, stateOf, suggestedLessonId, totalOf } from "./lessons.ts";
 import type { LessonsView } from "./lessonsView.ts";
+import {
+  type LessonOpening,
+  lessonOpeningBeats,
+  openingAt,
+  ScrollOpenedLessonIntoView,
+} from "./lessonOpening.ts";
+import { lessonTransition } from "../screenTransitions.ts";
 import { tipAnchor } from "../tips/tips.ts";
 
 /** What the Course page adds to the Lessons: a way to play them, and to see them as a graph. */
@@ -20,6 +27,8 @@ export interface LessonsOnHome<M, G> {
    * at the one touched last.
    */
   readonly locked: { readonly touchedId: string | null; readonly onTouch: (lessonId: string) => M };
+  /** The Lessons a Session just changed: the list highlights them, once. */
+  readonly opening: LessonOpening | null;
 }
 
 const viewLabels: Record<LessonsView, string> = { graph: "Graphe", list: "Liste" };
@@ -98,6 +107,7 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
   const suggestedId = suggestedLessonId(progress.lessons);
   // The Lessons Tip points at the Lesson to play next, else at the first one.
   const lessonsTipId = suggestedId ?? progress.lessons[0]?.lessonId;
+  const beats = lessonOpeningBeats(progress.lessons, home.opening);
   return h.div.class("course-progress-sections").children(
     CourseMeterView(h, progress),
     h.section
@@ -123,39 +133,45 @@ export const CourseProgressView = <M, G extends View.Content<M> = never>(
           ),
         view === "graph"
           ? home.graph()
-          : h.ul.class("lesson-list").children(
-              ...progress.lessons.map((lesson) => {
-                const suggested = lesson.lessonId === suggestedId;
-                const touchable = stateOf(lesson) === "locked";
-                const card = h.li
-                  .key(lesson.lessonId)
-                  .class("lesson-card")
-                  .attr("data-state", stateOf(lesson))
-                  .attr("data-suggested", suggested ? "" : undefined)
-                  .attrs({
-                    ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
-                    ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),
-                  })
-                  .children(
-                    LessonMeter(h, lesson, (label) =>
-                      h.h3
-                        .class("lesson-title")
-                        .children(
-                          ...LessonTitle(
-                            h,
-                            lesson,
-                            suggested,
-                            label.children(lesson.title),
-                            touchable,
+          : h.ul
+              .class("lesson-list")
+              .onMount(ScrollOpenedLessonIntoView())
+              .children(
+                ...progress.lessons.map((lesson) => {
+                  const suggested = lesson.lessonId === suggestedId;
+                  const touchable = stateOf(lesson) === "locked";
+                  const beat = beats.lesson(lesson.lessonId);
+                  const card = h.li
+                    .key(lesson.lessonId)
+                    .class("lesson-card")
+                    .attr("data-state", stateOf(lesson))
+                    .attr("data-suggested", suggested ? "" : undefined)
+                    .attr("data-opening", beat?.kind)
+                    .style({ ...lessonTransition(lesson.lessonId), ...openingAt(beat?.at) })
+                    .attrs({
+                      ...(lesson.lessonId === lessonsTipId ? tipAnchor("lessons") : {}),
+                      ...(lesson.lessonId === locked.touchedId ? tipAnchor("locked") : {}),
+                    })
+                    .children(
+                      LessonMeter(h, lesson, (label) =>
+                        h.h3
+                          .class("lesson-title")
+                          .children(
+                            ...LessonTitle(
+                              h,
+                              lesson,
+                              suggested,
+                              label.children(lesson.title),
+                              touchable,
+                            ),
                           ),
-                        ),
-                    ),
-                    LessonFooter(h, lesson, progress.lessons, onPlay),
-                  );
-                // Locked: no Session starts, the touch only says why.
-                return touchable ? card.on("click", locked.onTouch(lesson.lessonId)) : card;
-              }),
-            ),
+                      ),
+                      LessonFooter(h, lesson, progress.lessons, onPlay),
+                    );
+                  // Locked: no Session starts, the touch only says why.
+                  return touchable ? card.on("click", locked.onTouch(lesson.lessonId)) : card;
+                }),
+              ),
       ),
   );
 };

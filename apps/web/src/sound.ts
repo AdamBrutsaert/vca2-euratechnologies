@@ -8,6 +8,9 @@ export const SoundName = Schema.Literals([
   "wrong",
   "finished",
   "dailyGoal",
+  "achievement",
+  "promotion",
+  "lessonOpened",
   "mastered",
   "runMilestone",
 ]);
@@ -66,6 +69,30 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
     { frequency: E6, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
     { frequency: G5, at: 0.56, duration: 0.7, wave: "triangle", volume: 0.08 },
   ],
+  // A sparkle running up to a bright held chord, an octave above the fanfare.
+  achievement: [
+    { frequency: G5, at: 0, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: C6, at: 0.07, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: E6, at: 0.14, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: G6, at: 0.21, duration: 0.08, wave: "triangle", volume: 0.08 },
+    { frequency: C6, at: 0.3, duration: 0.8, wave: "sine" },
+    { frequency: E6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.08 },
+    { frequency: G6, at: 0.3, duration: 0.8, wave: "sine", volume: 0.06 },
+  ],
+  // Two rising glides and a high ring.
+  promotion: [
+    { frequency: G5, to: C6, at: 0, duration: 0.16, wave: "triangle" },
+    { frequency: C6, to: E6, at: 0.16, duration: 0.16, wave: "triangle" },
+    { frequency: E6, at: 0.34, duration: 0.5, wave: "sine", volume: 0.1 },
+    { frequency: G5, at: 0.34, duration: 0.5, wave: "triangle", volume: 0.06 },
+  ],
+  // A lock clicking open, then a shimmer rising out of it.
+  lessonOpened: [
+    { frequency: 1800, to: 900, at: 0, duration: 0.04, wave: "square", volume: 0.05 },
+    { frequency: 1400, to: 700, at: 0.06, duration: 0.04, wave: "square", volume: 0.05 },
+    { frequency: G5, to: C6, at: 0.12, duration: 0.3, wave: "sine" },
+    { frequency: E6, at: 0.3, duration: 0.45, wave: "triangle", volume: 0.07 },
+  ],
   // A sparkling chime climbing high, held as it rings out. It starts after
   // "right", which plays with it.
   mastered: [
@@ -84,6 +111,17 @@ const sounds: Record<SoundName, ReadonlyArray<Note>> = {
   ],
 };
 
+/**
+ * How long a sound waits, in seconds, for what it goes with to appear: the
+ * League badge comes in after the end-of-Session sound (the stylesheet's
+ * `league-badge-in` delay). Under reduced motion the badge shows at once, so
+ * the sound plays at once too.
+ */
+const delays: Partial<Record<SoundName, number>> = { promotion: 1.8 };
+
+const delayOf = (name: SoundName) =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : (delays[name] ?? 0);
+
 let context: AudioContext | null = null;
 
 /** Plays the sound `semitones` higher than written. */
@@ -93,7 +131,7 @@ const play = (name: SoundName, semitones: number) => {
   const audio = context;
   // Browsers start the context suspended until the page has had a gesture.
   if (audio.state === "suspended") void audio.resume();
-  const start = audio.currentTime + 0.01;
+  const start = audio.currentTime + 0.01 + delayOf(name);
   const shift = 2 ** (semitones / 12);
   for (const note of sounds[name]) {
     const oscillator = audio.createOscillator();
