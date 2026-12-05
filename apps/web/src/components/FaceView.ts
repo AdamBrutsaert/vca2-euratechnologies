@@ -2,6 +2,7 @@ import type { Html } from "@effect/ui/html";
 import type { Face } from "@vca2/contracts";
 import { flagUrl } from "@vca2/course/flags";
 import { MapView } from "./MapView.ts";
+import { PeriodicTableView } from "./PeriodicTableView.ts";
 
 /**
  * Shows a Face. The `alt` of a flag or a map is the caller's: naming the
@@ -23,6 +24,8 @@ export const FaceView = <M>(h: Html.H<M>, face: Face, options: { readonly alt: s
       return h.span.class("face-text").children(face.text);
     case "Languages":
       return h.span.class("face-text").children(languageList(face.names, "conjunction"));
+    case "PeriodicTable":
+      return PeriodicTableView(h, face.number, options);
   }
 };
 
