@@ -7,7 +7,7 @@ import {
   type Game,
   type SessionKind,
 } from "@vca2/contracts";
-import type { FlagsAndCapitals } from "@vca2/course";
+import type { CountriesOfTheWorld } from "@vca2/course";
 import { Context, Duration, Effect, Layer, Option, Random, Ref } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
@@ -25,7 +25,7 @@ import { AchievementStore } from "../src/AchievementStore.ts";
 import { LessonCompletedStore } from "../src/LessonCompletedStore.ts";
 import { type Course, Courses } from "../src/Course.ts";
 import { CurrentAccount, CurrentLearner } from "../src/CurrentLearner.ts";
-import { flagsAndCapitalsCourse } from "../src/flagsAndCapitals.ts";
+import { countriesOfTheWorldCourse } from "../src/countriesOfTheWorld.ts";
 import { LeagueStore } from "../src/LeagueStore.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
 import { SessionStore } from "../src/SessionStore.ts";
@@ -33,13 +33,12 @@ import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 import { XpStore } from "../src/XpStore.ts";
 
 /**
- * A small Course: three Lessons, nine countries, each with a flag, a capital,
- * a location and a language Concept. West is open from the start, South needs
- * West, and Americas needs both. The last Lesson has a name with accents and alternative names, a country with
- * several capitals, and a capital starting with an article. Switzerland and
- * Belgium have several languages, shared with France, Germany and Italy.
+ * A small Course: three Lessons, nine countries, each with a flag, a capital
+ * and a location Concept. West is open from the start, South needs West, and
+ * Americas needs both. The last Lesson has a name with accents and alternative
+ * names, a country with several capitals, and a capital starting with an article.
  */
-export const fixtureCourse: FlagsAndCapitals = {
+export const fixtureCourse: CountriesOfTheWorld = {
   lessons: [
     {
       id: "west",
@@ -50,37 +49,24 @@ export const fixtureCourse: FlagsAndCapitals = {
           name: "France",
           alternativeNames: [],
           capitals: [{ name: "Paris", alternativeNames: [] }],
-          languages: [{ name: "français", alternativeNames: [] }],
         },
         {
           code: "DE",
           name: "Allemagne",
           alternativeNames: [],
           capitals: [{ name: "Berlin", alternativeNames: [] }],
-          languages: [{ name: "allemand", alternativeNames: [] }],
         },
         {
           code: "BE",
           name: "Belgique",
           alternativeNames: [],
           capitals: [{ name: "Bruxelles", alternativeNames: [] }],
-          languages: [
-            { name: "néerlandais", alternativeNames: ["flamand"] },
-            { name: "français", alternativeNames: [] },
-            { name: "allemand", alternativeNames: [] },
-          ],
         },
         {
           code: "CH",
           name: "Suisse",
           alternativeNames: [],
           capitals: [{ name: "Berne", alternativeNames: [] }],
-          languages: [
-            { name: "allemand", alternativeNames: [] },
-            { name: "français", alternativeNames: [] },
-            { name: "italien", alternativeNames: [] },
-            { name: "romanche", alternativeNames: [] },
-          ],
         },
       ],
     },
@@ -94,21 +80,18 @@ export const fixtureCourse: FlagsAndCapitals = {
           name: "Espagne",
           alternativeNames: [],
           capitals: [{ name: "Madrid", alternativeNames: [] }],
-          languages: [{ name: "espagnol", alternativeNames: ["castillan"] }],
         },
         {
           code: "IT",
           name: "Italie",
           alternativeNames: [],
           capitals: [{ name: "Rome", alternativeNames: [] }],
-          languages: [{ name: "italien", alternativeNames: [] }],
         },
         {
           code: "PT",
           name: "Portugal",
           alternativeNames: [],
           capitals: [{ name: "Lisbonne", alternativeNames: [] }],
-          languages: [{ name: "portugais", alternativeNames: [] }],
         },
       ],
     },
@@ -122,7 +105,6 @@ export const fixtureCourse: FlagsAndCapitals = {
           name: "États-Unis",
           alternativeNames: ["USA", "US", "États-Unis d’Amérique"],
           capitals: [{ name: "Washington", alternativeNames: ["Washington DC"] }],
-          languages: [{ name: "anglais", alternativeNames: [] }],
         },
         {
           code: "BO",
@@ -132,7 +114,6 @@ export const fixtureCourse: FlagsAndCapitals = {
             { name: "Sucre", alternativeNames: [] },
             { name: "La Paz", alternativeNames: [] },
           ],
-          languages: [{ name: "espagnol", alternativeNames: ["castillan"] }],
         },
       ],
     },
@@ -145,8 +126,8 @@ export const fixtureCourseId = "flags-and-capitals";
 /** The fixture Course, as the catalogue lists it. */
 export const fixtureCatalogueCourse: Course = {
   id: fixtureCourseId,
-  title: "Drapeaux et capitales",
-  ...flagsAndCapitalsCourse(fixtureCourse),
+  title: "Pays du monde",
+  ...countriesOfTheWorldCourse(fixtureCourse),
 };
 
 const fixtureCountries = fixtureCourse.lessons.flatMap((lesson) => lesson.countries);
@@ -305,17 +286,6 @@ export const countryOf = (face: Face): string => {
   return country.code;
 };
 
-/** The official languages of a fixture country, by name. */
-export const languagesOf = (code: string): ReadonlyArray<string> =>
-  fixtureCountries
-    .find((country) => country.code === code)
-    ?.languages?.map((language) => language.name) ?? [];
-
-/** Whether a Face names a language of the fixture Course. */
-const isLanguage = (face: Face): boolean =>
-  face._tag === "Text" &&
-  fixtureCountries.some((country) => languagesOf(country.code).includes(face.text));
-
 /** The Lesson a fixture country belongs to. */
 export const lessonOf = (code: string): string =>
   fixtureCourse.lessons.find((lesson) => lesson.countries.some((c) => c.code === code))!.id;
@@ -326,9 +296,7 @@ export type Direction =
   | "country-to-capital"
   | "capital-to-country"
   | "map-to-name"
-  | "name-to-map"
-  | "country-to-language"
-  | "language-to-country";
+  | "name-to-map";
 
 const kindOf: Record<Direction, string> = {
   "flag-to-name": "flag",
@@ -337,8 +305,6 @@ const kindOf: Record<Direction, string> = {
   "capital-to-country": "capital",
   "map-to-name": "location",
   "name-to-map": "location",
-  "country-to-language": "language",
-  "language-to-country": "language",
 };
 
 /** What an Exercise asks, read the way a Learner who knows the fixture Course would. */
@@ -350,21 +316,11 @@ export interface Reading {
 }
 
 /** The ID of each option of a multiple choice Exercise that answers it right. */
-const rightOptionIds = (game: Game, direction: Direction, country: string) => {
+const rightOptionIds = (game: Game, country: string) => {
   if (game._tag !== "MultipleChoice") return [];
-  const right = (face: Face) => {
-    switch (direction) {
-      case "country-to-language":
-        return face._tag === "Text" && languagesOf(country).includes(face.text);
-      case "language-to-country":
-        return (
-          game.prompt._tag === "Text" && languagesOf(countryOf(face)).includes(game.prompt.text)
-        );
-      default:
-        return countryOf(face) === country;
-    }
-  };
-  return game.options.filter((option) => right(option.face)).map((option) => option.id);
+  return game.options
+    .filter((option) => countryOf(option.face) === country)
+    .map((option) => option.id);
 };
 
 export const read = (exercise: Exercise): Reading => {
@@ -380,27 +336,14 @@ export const read = (exercise: Exercise): Reading => {
         ? "flag-to-name"
         : prompt._tag === "Map"
           ? "map-to-name"
-          : isLanguage(prompt)
-            ? "language-to-country"
-            : firstOption?._tag === "Flag"
-              ? "name-to-flag"
-              : firstOption?._tag === "Map"
-                ? "name-to-map"
-                : (firstOption !== undefined && isLanguage(firstOption)) ||
-                    (game._tag === "TypeAnswer" && game.instruction.includes("langue"))
-                  ? "country-to-language"
-                  : fixtureNames.includes(textOf(prompt))
-                    ? "country-to-capital"
-                    : "capital-to-country";
-  let country: string;
-  if (direction === "language-to-country") {
-    // The country asked about is the one option where the prompt's language is official.
-    const right = rightOptionIds(game, direction, "");
-    if (right.length !== 1) throw new Error(`Expected one right option, got ${right.length}`);
-    country = countryOf(multipleChoice(exercise).options.find(({ id }) => id === right[0])!.face);
-  } else {
-    country = countryOf(prompt);
-  }
+          : firstOption?._tag === "Flag"
+            ? "name-to-flag"
+            : firstOption?._tag === "Map"
+              ? "name-to-map"
+              : fixtureNames.includes(textOf(prompt))
+                ? "country-to-capital"
+                : "capital-to-country";
+  const country = countryOf(prompt);
   return { conceptId: `${country}/${kindOf[direction]}`, country, direction, game: game._tag };
 };
 
@@ -416,8 +359,8 @@ export const multipleChoice = (exercise: Exercise) => {
 
 /** The ID of a multiple choice Exercise's right option; fails unless exactly one is right. */
 export const rightOptionId = (exercise: Exercise): string => {
-  const { country, direction } = read(exercise);
-  const right = rightOptionIds(exercise.game, direction, country);
+  const { country } = read(exercise);
+  const right = rightOptionIds(exercise.game, country);
   if (right.length !== 1) throw new Error(`Expected one right option, got ${right.length}`);
   return right[0]!;
 };
@@ -431,11 +374,7 @@ export const matchItems = (
   return Object.fromEntries(
     left.map((item) => {
       const country = countryOf(item.face);
-      const answers = right.filter((other) =>
-        isLanguage(other.face)
-          ? languagesOf(country).includes(textOf(other.face))
-          : countryOf(other.face) === country,
-      );
+      const answers = right.filter((other) => countryOf(other.face) === country);
       if (answers.length !== 1) throw new Error(`${answers.length} items pair with ${country}`);
       return [country, { prompt: item.id, answer: answers[0]!.id }];
     }),
@@ -454,12 +393,7 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
     case "TypeAnswer": {
       const { country, direction } = read(exercise);
       const named = fixtureCountries.find((candidate) => candidate.code === country)!;
-      const text =
-        direction === "country-to-capital"
-          ? named.capitals[0].name
-          : direction === "country-to-language"
-            ? languagesOf(country)[0]!
-            : named.name;
+      const text = direction === "country-to-capital" ? named.capitals[0].name : named.name;
       return { _tag: "TypeAnswer", text: correct ? text : "Atlantide" };
     }
     case "PickOnMap": {
@@ -468,7 +402,7 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       return { _tag: "PickOnMap", countryCode: correct ? country : other.code };
     }
     case "PlaceInPeriodicTable":
-      throw new Error("Flags & capitals has no periodic table");
+      throw new Error("Pays du monde has no periodic table");
     case "MatchPairs": {
       const items = Object.values(matchItems(exercise));
       const attempts = items.map((item) => ({ first: item.prompt, second: item.answer }));
@@ -476,7 +410,7 @@ export const choose = (exercise: Exercise, correct: boolean): Answer => {
       return { _tag: "MatchPairs", attempts };
     }
     case "PlaceOnTimeline":
-      throw new Error("Flags & capitals has no timeline");
+      throw new Error("Pays du monde has no timeline");
   }
 };
 

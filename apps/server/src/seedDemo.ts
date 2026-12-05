@@ -1,7 +1,7 @@
 import { NodeRuntime } from "@effect/platform-node";
 import { Array as Arr, Clock, Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { flagsAndCapitalsInCatalogue } from "./Course.ts";
+import { countriesOfTheWorldInCatalogue } from "./Course.ts";
 import { dayBefore, today } from "./DailyGoal.ts";
 import { PgLive } from "./database.ts";
 import { migrate } from "./migrations.ts";
@@ -29,7 +29,7 @@ const ago = (now: number, duration: Duration.Input) => new Date(now - Duration.t
 
 const seed = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const course = flagsAndCapitalsInCatalogue;
+  const course = countriesOfTheWorldInCatalogue;
   const { dailyGoal, masteryThreshold } = yield* Tuning;
   const now = yield* Clock.currentTimeMillis;
   /** A Concept last answered `answeredAgo`, and last answered wrong `wrongAgo` if given. */

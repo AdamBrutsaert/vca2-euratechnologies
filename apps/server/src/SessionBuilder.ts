@@ -55,21 +55,6 @@ const pickWeighted = <A>(items: ReadonlyArray<A>, weight: (item: A) => number) =
 
 const sameFace = (a: Face, b: Face) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Every answer right for a template's prompt. */
-const rightAnswers = (template: ExerciseTemplate) => template.rightAnswers ?? [template.answer];
-
-/** Whether two templates could be answered with the same Face. */
-const overlap = (a: ExerciseTemplate, b: ExerciseTemplate) =>
-  rightAnswers(a).some((face) => rightAnswers(b).some((other) => sameFace(face, other)));
-
-/** Picks a key, then one of its variants. */
-const pickTemplate = <T extends ExerciseTemplate>(templates: ReadonlyArray<T>) =>
-  Effect.gen(function* () {
-    const key = yield* pick([...new Set(templates.map((template) => template.key))]);
-    const variants = templates.filter((template) => template.key === key);
-    return variants.length === 1 ? variants[0]! : yield* pick(variants);
-  });
-
 /** One Exercise to plan: the Concept it asks about, and how. */
 interface Slot {
   readonly conceptId: string;
@@ -320,7 +305,7 @@ const planExercise = Effect.fn("planExercise")(function* (
   slot: Slot,
   exerciseId: string,
 ) {
-  const template = yield* pickTemplate(
+  const template = yield* pick(
     course
       .exerciseTemplates(slot.conceptId)
       // Match pairs asks about several Concepts at once: it is chosen apart, in `buildSession`.
@@ -368,9 +353,8 @@ const planMultipleChoice = Effect.fn("planMultipleChoice")(function* (
       .exerciseTemplates(otherId)
       .find((candidate) => candidate.key === template.key);
     if (other === undefined) continue;
-    // A wrong option must be wrong: not any of the prompt's right answers.
-    if (rightAnswers(template).some((face) => sameFace(face, other.answer))) continue;
-    if (wrongAnswers.some((face) => sameFace(face, other.answer))) continue;
+    // A wrong option must be wrong, and offered once.
+    if ([template.answer, ...wrongAnswers].some((face) => sameFace(face, other.answer))) continue;
     wrongAnswers.push(other.answer);
   }
   const faces = yield* Random.shuffle([template.answer, ...wrongAnswers]);
@@ -521,7 +505,9 @@ const planMatchPairs = (
       .find((candidate) => candidate.key === template.key);
     if (other === undefined) continue;
     const clash = chosen.some(
-      (pair) => sameFace(pair.template.prompt, other.prompt) || overlap(pair.template, other),
+      (pair) =>
+        sameFace(pair.template.prompt, other.prompt) ||
+        sameFace(pair.template.answer, other.answer),
     );
     if (!clash) chosen.push({ conceptId: otherId, template: other });
   }

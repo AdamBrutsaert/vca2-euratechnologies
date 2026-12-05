@@ -30,7 +30,7 @@ test("an Achievement unlocks once, in the summary of the Session that earned it"
 
 test("mastering every Concept of a Lesson unlocks its Achievement, whichever Lesson is played", async () => {
   const south = fixtureCourse.lessons.find(({ id }) => id === "south")!;
-  const kinds = ["flag", "capital", "location", "language"];
+  const kinds = ["flag", "capital", "location"];
   const mastered = south.countries.flatMap(({ code }) =>
     kinds.map((kind) => ({
       conceptId: `${code}/${kind}`,

@@ -34,7 +34,7 @@ test("Reviews pick the Mastered Concept answered longest ago, and a reviewed one
           mastered("DE/flag", 20),
           // Plenty to practise in the same Lesson.
           ...["FR", "DE", "BE", "CH"].flatMap((code) =>
-            ["capital", "location", "language"].map((kind) => ({
+            ["capital", "location"].map((kind) => ({
               conceptId: `${code}/${kind}`,
               mastery: 0,
             })),
