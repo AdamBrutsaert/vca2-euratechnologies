@@ -2,6 +2,7 @@ import type { Html } from "@effect/ui/html";
 import type { SessionLeagueChange, SessionSummary } from "@vca2/contracts";
 import { CountUp } from "../components/CountUp.ts";
 import { Icon } from "../components/Icon.ts";
+import { RewardIcon } from "../components/RewardIcon.ts";
 import { divisionNames } from "../league/LeagueView.ts";
 
 /** "1er", "4ᵉ". */
@@ -42,7 +43,7 @@ export const LeagueClimbView = <M>(h: Html.H<M>, summary: SessionSummary) => {
         .attrs({ role: "status", "aria-atomic": "true" })
         .children(
           h.p.class("league-climb-place").children(
-            Icon(h, "trophy"),
+            RewardIcon(h, "trophy", { division: league.division }),
             CountUp(h, {
               from: before?.place ?? after.place,
               to: after.place,
