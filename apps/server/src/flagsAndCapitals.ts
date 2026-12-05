@@ -26,6 +26,12 @@ const countryName = (country: Country) => ({ _tag: "Text", text: country.name })
 const capitalName = (country: Country) =>
   ({ _tag: "Text", text: country.capitals[0].name }) as const;
 
+/** Every name the Learner may type for the country. */
+const countryNames = (country: Country) => [country.name, ...country.alternativeNames];
+/** Every name the Learner may type for one of its capitals: any official capital counts. */
+const capitalNames = (country: Country) =>
+  country.capitals.flatMap((capital) => [capital.name, ...capital.alternativeNames]);
+
 const adapters: Record<FactKind, FactKindAdapter> = {
   flag: {
     name: "drapeau",
@@ -48,6 +54,14 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         text: "Quel est le drapeau de ce pays\u202f?",
         prompt: countryName(country),
         answer: flag(country),
+      },
+      {
+        game: "TypeAnswer",
+        key: "flag-to-typed-name",
+        text: "À quel pays appartient ce drapeau\u202f?",
+        prompt: flag(country),
+        answer: countryName(country),
+        accepted: countryNames(country),
       },
     ],
   },
@@ -72,6 +86,22 @@ const adapters: Record<FactKind, FactKindAdapter> = {
         text: "Cette ville est la capitale de quel pays\u202f?",
         prompt: capitalName(country),
         answer: countryName(country),
+      },
+      {
+        game: "TypeAnswer",
+        key: "country-to-typed-capital",
+        text: "Quelle est la capitale de ce pays\u202f?",
+        prompt: countryName(country),
+        answer: capitalName(country),
+        accepted: capitalNames(country),
+      },
+      {
+        game: "TypeAnswer",
+        key: "capital-to-typed-country",
+        text: "Cette ville est la capitale de quel pays\u202f?",
+        prompt: capitalName(country),
+        answer: countryName(country),
+        accepted: countryNames(country),
       },
     ],
   },

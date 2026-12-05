@@ -532,6 +532,60 @@ button:disabled {
   color: var(--color-danger-text);
 }
 
+/* Type the answer: the field and its button share a row under the prompt, so
+   both stay in view above a phone's keyboard. */
+.typed-answer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.typed-answer-label {
+  font: var(--text-label);
+}
+
+.typed-answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* At least 16px, so iOS doesn't zoom the page when the field takes focus. */
+.typed-answer-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  font: var(--text-label);
+  color: inherit;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+.typed-answer-input[data-verdict="correct"] {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.typed-answer-input[data-verdict="wrong"] {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  text-decoration: line-through;
+}
+
+.typed-answer-row > .button {
+  flex: none;
+}
+
+.button[aria-disabled="true"] {
+  cursor: default;
+}
+
 .feedback[data-verdict="correct"] {
   background: var(--color-success-bg);
 }

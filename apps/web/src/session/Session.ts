@@ -2,6 +2,7 @@ import { Command, Component, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Progress } from "@effect/ui-kit";
 import {
+  Answer,
   AnsweredExercise,
   Api,
   Exercise,
@@ -15,6 +16,7 @@ import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { FaceView } from "../components/FaceView.ts";
 import { Icon } from "../components/Icon.ts";
+import { AnswerInput, TypeAnswer } from "./TypeAnswer.ts";
 
 const Playing = {
   sessionId: Schema.String,
@@ -22,7 +24,7 @@ const Playing = {
   progress: SessionProgress,
   /** How many of the Exercise's Introductions the Learner has moved past. */
   introductionsSeen: Schema.Int,
-  /** The option sent and waiting for its feedback. */
+  /** The answer sent and waiting for its feedback: the option picked, or the text typed. */
   picked: Schema.NullOr(Schema.String),
   answered: Schema.NullOr(AnsweredExercise),
   failedToSubmit: Schema.Boolean,
@@ -46,6 +48,7 @@ export const SessionMessage = UiSchema.TaggedEnum({
   ClickedRetryStart: {},
   ClickedContinueIntroduction: {},
   PickedOption: { optionId: Schema.String },
+  SubmittedTypedAnswer: { text: Schema.String },
   SucceededSubmitAnswer: { answered: AnsweredExercise },
   FailedSubmitAnswer: {},
   LostSession: {},
@@ -77,28 +80,23 @@ export class StartSession extends Command.Service<StartSession>()("session/Start
 }
 
 export class SubmitAnswer extends Command.Service<SubmitAnswer>()("session/SubmitAnswer", {
-  args: { sessionId: Schema.String, exerciseId: Schema.String, optionId: Schema.String },
+  args: { sessionId: Schema.String, exerciseId: Schema.String, answer: Answer },
   success: SessionMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
-      return ({ sessionId, exerciseId, optionId }) =>
-        client.sessions
-          .answer({
-            params: { sessionId },
-            payload: { exerciseId, answer: { _tag: "MultipleChoice", optionId } },
-          })
-          .pipe(
-            Effect.match({
-              onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
-              onFailure: (error) =>
-                // The server no longer knows this Session: only a new one can go on.
-                error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
-                  ? SessionMessage.LostSession()
-                  : SessionMessage.FailedSubmitAnswer(),
-            }),
-          );
+      return ({ sessionId, exerciseId, answer }) =>
+        client.sessions.answer({ params: { sessionId }, payload: { exerciseId, answer } }).pipe(
+          Effect.match({
+            onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
+            onFailure: (error) =>
+              // The server no longer knows this Session: only a new one can go on.
+              error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
+                ? SessionMessage.LostSession()
+                : SessionMessage.FailedSubmitAnswer(),
+          }),
+        );
     }),
   );
 }
@@ -108,6 +106,17 @@ const StepHeading = Html.ref("Session.stepHeading", "h1");
 const ContinueButton = Html.ref("Session.continue", "button");
 
 const focusStep = HtmlCommand.focus(StepHeading, () => Component.noop);
+
+/**
+ * Focuses the step the model now shows: the answer field when the Learner is
+ * to type, so they can start at once; the heading otherwise.
+ */
+const focusStepOf = (model: SessionModel) =>
+  model._tag === "Playing" &&
+  currentIntroduction(model) === undefined &&
+  model.exercise.game._tag === "TypeAnswer"
+    ? HtmlCommand.focus(AnswerInput, () => Component.noop)
+    : focusStep;
 
 const playing = (model: SessionModel, f: (model: PlayingModel) => SessionModel): SessionModel =>
   model._tag === "Playing" ? f(model) : model;
@@ -131,36 +140,51 @@ export const SessionNoDeps = Html.component({
       StartSession.make({ learnerId: $.props.learnerId }),
     ),
   update: {
-    SucceededStartSession: ($, { started }) =>
-      $.set(
-        SessionModel.cases.Playing.make({
-          sessionId: started.sessionId,
-          exercise: started.exercise,
-          progress: started.progress,
-          introductionsSeen: 0,
-          picked: null,
-          answered: null,
-          failedToSubmit: false,
-          replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
-        }),
-      ).run(focusStep),
+    SucceededStartSession: ($, { started }) => {
+      const model = SessionModel.cases.Playing.make({
+        sessionId: started.sessionId,
+        exercise: started.exercise,
+        progress: started.progress,
+        introductionsSeen: 0,
+        picked: null,
+        answered: null,
+        failedToSubmit: false,
+        replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
+      });
+      return $.set(model).run(focusStepOf(model));
+    },
     FailedStartSession: ($) => $.set(SessionModel.cases.FailedToStart.make({})).run(focusStep),
     ClickedRetryStart: ($) =>
       $.set(SessionModel.cases.Starting.make({})).run(
         StartSession.make({ learnerId: $.props.learnerId }),
       ),
-    ClickedContinueIntroduction: ($) =>
-      $.set(
-        playing($.model, (model) => ({
-          ...model,
-          introductionsSeen: model.introductionsSeen + 1,
-        })),
-      ).run(focusStep),
+    ClickedContinueIntroduction: ($) => {
+      const model = playing($.model, (model) => ({
+        ...model,
+        introductionsSeen: model.introductionsSeen + 1,
+      }));
+      return $.set(model).run(focusStepOf(model));
+    },
     PickedOption: ($, { optionId }) => {
       const model = $.model;
       if (model._tag !== "Playing" || !canPick(model)) return $.model;
       return $.set({ ...model, picked: optionId, failedToSubmit: false }).run(
-        SubmitAnswer.make({ sessionId: model.sessionId, exerciseId: model.exercise.id, optionId }),
+        SubmitAnswer.make({
+          sessionId: model.sessionId,
+          exerciseId: model.exercise.id,
+          answer: { _tag: "MultipleChoice", optionId },
+        }),
+      );
+    },
+    SubmittedTypedAnswer: ($, { text }) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || !canPick(model)) return $.model;
+      return $.set({ ...model, picked: text, failedToSubmit: false }).run(
+        SubmitAnswer.make({
+          sessionId: model.sessionId,
+          exerciseId: model.exercise.id,
+          answer: { _tag: "TypeAnswer", text },
+        }),
       );
     },
     SucceededSubmitAnswer: ($, { answered }) =>
@@ -181,7 +205,7 @@ export const SessionNoDeps = Html.component({
       if (next._tag === "Finished") {
         return $.emit(SessionEvents.Finished({ summary: next.summary }));
       }
-      return $.set({
+      const upcoming: SessionModel = {
         ...model,
         exercise: next.exercise,
         progress: next.progress,
@@ -190,13 +214,15 @@ export const SessionNoDeps = Html.component({
         answered: null,
         failedToSubmit: false,
         replacedLostSession: false,
-      }).run(focusStep);
+      };
+      return $.set(upcoming).run(focusStepOf(upcoming));
     },
     ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
   },
   subscriptions: ({ model }) => [
     model._tag === "Playing" &&
       canPick(model) &&
+      model.exercise.game._tag === "MultipleChoice" &&
       HtmlSubscription.shortcuts(
         model.exercise.game.options.map((option, index) => ({
           key: String(index + 1),
@@ -256,7 +282,22 @@ export const SessionNoDeps = Html.component({
               model.replacedLostSession &&
                 h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
             ),
-          introduction === undefined ? MultipleChoice(h, model) : IntroductionCard(h, introduction),
+          introduction !== undefined
+            ? IntroductionCard(h, introduction)
+            : model.exercise.game._tag === "TypeAnswer"
+              ? TypeAnswer(h, {
+                  exerciseId: model.exercise.id,
+                  game: model.exercise.game,
+                  heading: StepTitle(h, model),
+                  questionId,
+                  locked: !canPick(model),
+                  verdict: model.answered?.feedback.verdict ?? null,
+                  onSubmit: (text) => SessionMessage.SubmittedTypedAnswer({ text }),
+                  footer: FeedbackFooter(h, model, (face) =>
+                    face._tag === "Text" ? face.text : "",
+                  ),
+                })
+              : MultipleChoice(h, model),
         );
       }
     }
@@ -325,8 +366,25 @@ const pictureOptionName = (face: Face, index: number) =>
 const promptAlt = (face: Face) =>
   face._tag === "Map" ? "Carte\u00a0: pays à identifier" : "Drapeau à identifier";
 
+/** The ID of an Exercise's heading, so a field can point at the question it answers. */
+const questionId = "exercise-question";
+
+/** The heading of an Exercise: its question, marked when it is a Review. */
+const StepTitle = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) =>
+  h.h1
+    .ref(StepHeading)
+    .class("step-heading")
+    .attrs({ id: questionId, tabindex: "-1" })
+    .children(
+      // Inside the heading, so it is read out when focus lands on the Exercise.
+      model.exercise.review && h.span.class("tag").children("Révision"),
+      model.exercise.review && " ",
+      model.exercise.game.question,
+    );
+
 const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {
   const { game } = model.exercise;
+  if (game._tag !== "MultipleChoice") return null;
   const feedback = model.answered?.feedback ?? null;
   const solution = feedback?.solution._tag === "MultipleChoice" ? feedback.solution.optionId : null;
   const solutionIndex = game.options.findIndex((option) => option.id === solution);
@@ -334,16 +392,7 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
   const pictureOptions = game.options.every((option) => option.face._tag !== "Text");
   return h.div.class("step").children(
     h.div.class("step-body").children(
-      h.h1
-        .ref(StepHeading)
-        .class("step-heading")
-        .attr("tabindex", "-1")
-        .children(
-          // Inside the heading, so it is read out when focus lands on the Exercise.
-          model.exercise.review && h.span.class("tag").children("Révision"),
-          model.exercise.review && " ",
-          game.question,
-        ),
+      StepTitle(h, model),
       h.div.class("prompt").children(FaceView(h, game.prompt, { alt: promptAlt(game.prompt) })),
       h.ol
         .class("options")
@@ -382,6 +431,23 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
           }),
         ),
     ),
+    FeedbackFooter(h, model, (face) =>
+      face._tag === "Text" ? face.text : pictureOptionName(face, solutionIndex).toLowerCase(),
+    ),
+  );
+};
+
+/**
+ * The feedback under an Exercise, and the button to go on. `answerText` names
+ * the correct answer in words.
+ */
+const FeedbackFooter = (
+  h: Html.H<typeof SessionMessage.Type>,
+  model: PlayingModel,
+  answerText: (face: Face) => string,
+) => {
+  const feedback = model.answered?.feedback ?? null;
+  return (
     // Rendered before it has text, so screen readers announce what lands in it.
     h.div
       .class("step-footer feedback")
@@ -402,13 +468,11 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
               feedback.verdict === "wrong" &&
               h.p
                 .class("feedback-detail")
-                .children(
-                  `Réponse\u00a0: ${
-                    feedback.correctAnswer._tag === "Text"
-                      ? feedback.correctAnswer.text
-                      : pictureOptionName(feedback.correctAnswer, solutionIndex).toLowerCase()
-                  }`,
-                ),
+                .children(`Réponse\u00a0: ${answerText(feedback.correctAnswer)}`),
+            feedback?.watchSpelling !== undefined &&
+              h.p
+                .class("feedback-detail")
+                .children(`Attention à l’orthographe\u00a0: ${feedback.watchSpelling}`),
             ...(feedback?.masteryChanges ?? []).map(
               (change) =>
                 change.became !== null &&
@@ -426,7 +490,9 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
               h.p
                 .class("feedback-detail")
                 .children(
-                  "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
+                  model.exercise.game._tag === "TypeAnswer"
+                    ? "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et valide à nouveau."
+                    : "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
                 ),
           ),
         feedback !== null &&
@@ -436,6 +502,6 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
             .attr("type", "button")
             .on("click", SessionMessage.ClickedContinue())
             .children("Continuer"),
-      ),
+      )
   );
 };
