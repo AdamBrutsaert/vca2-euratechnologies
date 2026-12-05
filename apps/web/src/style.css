@@ -204,7 +204,7 @@ button:disabled {
 }
 
 .button:not(:disabled):active,
-.option:not(:disabled):active {
+.option:not(:disabled, [aria-disabled="true"]):active {
   scale: 0.96;
 }
 
@@ -238,7 +238,7 @@ button:disabled {
   }
   .button-secondary:hover,
   .icon-button:hover,
-  .option:not(:disabled):hover {
+  .option:not(:disabled, [aria-disabled="true"], [data-state]):hover {
     background: var(--color-bg-subtle);
   }
 }
@@ -480,6 +480,95 @@ button:disabled {
   border-color: var(--color-danger-border);
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
+}
+
+/* Match pairs: two columns side by side, each item as tall as its row. */
+.pairs-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.pairs-column {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.pair-item {
+  position: relative;
+  height: 100%;
+  padding-inline: var(--space-3);
+}
+
+.pair-item[aria-disabled="true"] {
+  cursor: default;
+}
+
+.pair-item[data-layout="flag"] {
+  padding: var(--space-2);
+}
+
+.pair-item[data-layout="flag"] .option-key {
+  display: inline-grid;
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-start: var(--space-1);
+  background: var(--color-bg-surface);
+}
+
+/* The number shared by the two items of a pair found, so it reads which goes with which. */
+.pair-number {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-success-text);
+  color: var(--color-on-accent);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.pair-item > .icon,
+.pair-item > .pair-number {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+}
+
+/* Text items keep their badge in the flow, so it never covers a long name. */
+.pair-item:not([data-layout="flag"]) > .icon,
+.pair-item:not([data-layout="flag"]) > .pair-number {
+  position: static;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pair-item[data-state="correct"] {
+    animation: pair-lock 200ms var(--ease-out);
+  }
+
+  .pair-item[data-state="wrong"] {
+    animation: pair-mistake 300ms var(--ease-out);
+  }
+}
+
+@keyframes pair-lock {
+  from {
+    scale: 0.96;
+  }
+}
+
+@keyframes pair-mistake {
+  25% {
+    translate: -4px 0;
+  }
+  75% {
+    translate: 4px 0;
+  }
 }
 
 .feedback[data-verdict="correct"] {

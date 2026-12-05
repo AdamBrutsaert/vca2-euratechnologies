@@ -64,13 +64,15 @@ export const Exercise = Schema.Struct({
 });
 export type Exercise = typeof Exercise.Type;
 
+/** One pairing tried in match pairs: the item tapped first (the prompt side), then the one tapped second. */
+export const PairingAttempt = Schema.Struct({ first: Schema.String, second: Schema.String });
+export type PairingAttempt = typeof PairingAttempt.Type;
+
 /** What the Learner did, shaped by the Game. */
 export const Answer = Schema.TaggedUnion({
   MultipleChoice: { optionId: Schema.String },
-  /** Every pairing tried, in order: the item tapped first, then the one tapped second. */
-  MatchPairs: {
-    attempts: Schema.Array(Schema.Struct({ first: Schema.String, second: Schema.String })),
-  },
+  /** Every pairing tried, in order. */
+  MatchPairs: { attempts: Schema.Array(PairingAttempt) },
 });
 export type Answer = typeof Answer.Type;
 

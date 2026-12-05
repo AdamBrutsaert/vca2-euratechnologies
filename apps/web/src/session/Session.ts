@@ -2,10 +2,12 @@ import { Command, Component, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Progress } from "@effect/ui-kit";
 import {
+  Answer,
   AnsweredExercise,
   Api,
   Exercise,
   type Introduction,
+  PairingAttempt,
   Progress as SessionProgress,
   StartedSession,
 } from "@vca2/contracts";
@@ -13,6 +15,7 @@ import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { FaceView } from "../components/FaceView.ts";
 import { Icon } from "../components/Icon.ts";
+import { MatchPairs } from "./MatchPairs.ts";
 
 const Playing = {
   sessionId: Schema.String,
@@ -22,6 +25,8 @@ const Playing = {
   introductionsSeen: Schema.Int,
   /** The option sent and waiting for its feedback. */
   picked: Schema.NullOr(Schema.String),
+  /** In match pairs, the pairing log sent and waiting for its feedback, or to send again. */
+  pairingLog: Schema.NullOr(Schema.Array(PairingAttempt)),
   answered: Schema.NullOr(AnsweredExercise),
   failedToSubmit: Schema.Boolean,
   /** The server lost the previous Session (e.g. on a restart), so this one replaced it. */
@@ -44,6 +49,8 @@ export const SessionMessage = UiSchema.TaggedEnum({
   ClickedRetryStart: {},
   ClickedContinueIntroduction: {},
   PickedOption: { optionId: Schema.String },
+  CompletedPairs: { attempts: Schema.Array(PairingAttempt) },
+  ClickedResendPairs: {},
   SucceededSubmitAnswer: { answered: AnsweredExercise },
   FailedSubmitAnswer: {},
   LostSession: {},
@@ -75,28 +82,23 @@ export class StartSession extends Command.Service<StartSession>()("session/Start
 }
 
 export class SubmitAnswer extends Command.Service<SubmitAnswer>()("session/SubmitAnswer", {
-  args: { sessionId: Schema.String, exerciseId: Schema.String, optionId: Schema.String },
+  args: { sessionId: Schema.String, exerciseId: Schema.String, answer: Answer },
   success: SessionMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
-      return ({ sessionId, exerciseId, optionId }) =>
-        client.sessions
-          .answer({
-            params: { sessionId },
-            payload: { exerciseId, answer: { _tag: "MultipleChoice", optionId } },
-          })
-          .pipe(
-            Effect.match({
-              onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
-              onFailure: (error) =>
-                // The server no longer knows this Session: only a new one can go on.
-                error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
-                  ? SessionMessage.LostSession()
-                  : SessionMessage.FailedSubmitAnswer(),
-            }),
-          );
+      return ({ sessionId, exerciseId, answer }) =>
+        client.sessions.answer({ params: { sessionId }, payload: { exerciseId, answer } }).pipe(
+          Effect.match({
+            onSuccess: (answered) => SessionMessage.SucceededSubmitAnswer({ answered }),
+            onFailure: (error) =>
+              // The server no longer knows this Session: only a new one can go on.
+              error._tag === "SessionNotFound" || error._tag === "ExerciseNotCurrent"
+                ? SessionMessage.LostSession()
+                : SessionMessage.FailedSubmitAnswer(),
+          }),
+        );
     }),
   );
 }
@@ -115,7 +117,13 @@ const currentIntroduction = (model: PlayingModel): Introduction | undefined =>
 
 /** Whether the Learner can pick an option right now. */
 const canPick = (model: PlayingModel) =>
-  currentIntroduction(model) === undefined && model.picked === null && model.answered === null;
+  currentIntroduction(model) === undefined &&
+  model.picked === null &&
+  model.pairingLog === null &&
+  model.answered === null;
+
+const submit = (model: PlayingModel, answer: Answer) =>
+  SubmitAnswer.make({ sessionId: model.sessionId, exerciseId: model.exercise.id, answer });
 
 export const SessionNoDeps = Html.component({
   name: "Session",
@@ -137,6 +145,7 @@ export const SessionNoDeps = Html.component({
           progress: started.progress,
           introductionsSeen: 0,
           picked: null,
+          pairingLog: null,
           answered: null,
           failedToSubmit: false,
           replacedLostSession: $.model._tag === "Playing" && $.model.replacedLostSession,
@@ -158,7 +167,23 @@ export const SessionNoDeps = Html.component({
       const model = $.model;
       if (model._tag !== "Playing" || !canPick(model)) return $.model;
       return $.set({ ...model, picked: optionId, failedToSubmit: false }).run(
-        SubmitAnswer.make({ sessionId: model.sessionId, exerciseId: model.exercise.id, optionId }),
+        submit(model, { _tag: "MultipleChoice", optionId }),
+      );
+    },
+    CompletedPairs: ($, { attempts }) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || !canPick(model)) return $.model;
+      return $.set({ ...model, pairingLog: attempts, failedToSubmit: false }).run(
+        submit(model, { _tag: "MatchPairs", attempts }),
+      );
+    },
+    ClickedResendPairs: ($) => {
+      const model = $.model;
+      if (model._tag !== "Playing" || model.pairingLog === null || !model.failedToSubmit) {
+        return $.model;
+      }
+      return $.set({ ...model, failedToSubmit: false }).run(
+        submit(model, { _tag: "MatchPairs", attempts: model.pairingLog }),
       );
     },
     SucceededSubmitAnswer: ($, { answered }) =>
@@ -183,6 +208,7 @@ export const SessionNoDeps = Html.component({
         progress: next.progress,
         introductionsSeen: 0,
         picked: null,
+        pairingLog: null,
         answered: null,
         failedToSubmit: false,
         replacedLostSession: false,
@@ -193,6 +219,7 @@ export const SessionNoDeps = Html.component({
   subscriptions: ({ model }) => [
     model._tag === "Playing" &&
       canPick(model) &&
+      model.exercise.game._tag === "MultipleChoice" &&
       HtmlSubscription.shortcuts(
         model.exercise.game.options.map((option, index) => ({
           key: String(index + 1),
@@ -252,7 +279,11 @@ export const SessionNoDeps = Html.component({
               model.replacedLostSession &&
                 h.p.children("Ta session a été interrompue. Une nouvelle session commence."),
             ),
-          introduction === undefined ? MultipleChoice(h, model) : IntroductionCard(h, introduction),
+          introduction !== undefined
+            ? IntroductionCard(h, introduction)
+            : model.exercise.game._tag === "MatchPairs"
+              ? MatchPairsStep(h, model, model.exercise.game)
+              : MultipleChoice(h, model, model.exercise.game),
         );
       }
     }
@@ -316,8 +347,22 @@ const IntroductionCard = (h: Html.H<typeof SessionMessage.Type>, introduction: I
  */
 const flagOptionName = (index: number) => `Drapeau ${index + 1}`;
 
-const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingModel) => {
-  const { game } = model.exercise;
+type H = Html.H<typeof SessionMessage.Type>;
+type GameOf<Tag extends Exercise["game"]["_tag"]> = Extract<Exercise["game"], { _tag: Tag }>;
+
+const ExerciseHeading = (h: H, model: PlayingModel) =>
+  h.h1
+    .ref(StepHeading)
+    .class("step-heading")
+    .attr("tabindex", "-1")
+    .children(
+      // Inside the heading, so it is read out when focus lands on the Exercise.
+      model.exercise.review && h.span.class("tag").children("Révision"),
+      model.exercise.review && " ",
+      model.exercise.game.question,
+    );
+
+const MultipleChoice = (h: H, model: PlayingModel, game: GameOf<"MultipleChoice">) => {
   const feedback = model.answered?.feedback ?? null;
   const solution = feedback?.solution._tag === "MultipleChoice" ? feedback.solution.optionId : null;
   const solutionIndex = game.options.findIndex((option) => option.id === solution);
@@ -325,16 +370,7 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
   const flagOptions = game.options.every((option) => option.face._tag === "Flag");
   return h.div.class("step").children(
     h.div.class("step-body").children(
-      h.h1
-        .ref(StepHeading)
-        .class("step-heading")
-        .attr("tabindex", "-1")
-        .children(
-          // Inside the heading, so it is read out when focus lands on the Exercise.
-          model.exercise.review && h.span.class("tag").children("Révision"),
-          model.exercise.review && " ",
-          game.question,
-        ),
+      ExerciseHeading(h, model),
       h.div.class("prompt").children(FaceView(h, game.prompt, { flagAlt: "Drapeau à identifier" })),
       h.ol
         .class("options")
@@ -371,60 +407,104 @@ const MultipleChoice = (h: Html.H<typeof SessionMessage.Type>, model: PlayingMod
           }),
         ),
     ),
-    // Rendered before it has text, so screen readers announce what lands in it.
-    h.div
-      .class("step-footer feedback")
-      .attrs({ "data-verdict": feedback?.verdict })
-      .children(
-        h.div
-          .attrs({ role: "status" })
-          .class("feedback-message")
-          .children(
-            feedback !== null &&
+    FeedbackFooter(h, model, {
+      verdicts: { correct: "Bonne réponse", wrong: "Mauvaise réponse" },
+      wrongDetail:
+        feedback === null
+          ? ""
+          : `Réponse\u00a0: ${
+              feedback.correctAnswer._tag === "Text"
+                ? feedback.correctAnswer.text
+                : flagOptionName(solutionIndex).toLowerCase()
+            }`,
+      failedToSubmit:
+        "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
+    }),
+  );
+};
+
+const MatchPairsStep = (h: H, model: PlayingModel, game: GameOf<"MatchPairs">) =>
+  h.div.class("step").children(
+    h.div.class("step-body").children(
+      ExerciseHeading(h, model),
+      MatchPairs(h, {
+        key: model.exercise.id,
+        props: { game, locked: model.pairingLog !== null || model.answered !== null },
+        onEmit: { Completed: ({ attempts }) => SessionMessage.CompletedPairs({ attempts }) },
+      }),
+    ),
+    FeedbackFooter(h, model, {
+      verdicts: {
+        correct: "Toutes les paires du premier coup",
+        wrong: "Paires trouvées, avec des erreurs",
+      },
+      wrongDetail: "Celles que tu as ratées reviendront à la fin de la session.",
+      failedToSubmit:
+        "Tes paires n’ont pas pu être envoyées. Vérifie ta connexion, puis renvoie-les.",
+      resend: true,
+    }),
+  );
+
+/** The verdict, what to remember and the way on, once the answer is graded. */
+const FeedbackFooter = (
+  h: H,
+  model: PlayingModel,
+  text: {
+    readonly verdicts: Record<"correct" | "wrong", string>;
+    readonly wrongDetail: string;
+    readonly failedToSubmit: string;
+    /** Offers to send the answer again when it failed, as it can't be given again. */
+    readonly resend?: boolean;
+  },
+) => {
+  const feedback = model.answered?.feedback ?? null;
+  // Rendered before it has text, so screen readers announce what lands in it.
+  return h.div
+    .class("step-footer feedback")
+    .attrs({ "data-verdict": feedback?.verdict })
+    .children(
+      h.div
+        .attrs({ role: "status" })
+        .class("feedback-message")
+        .children(
+          feedback !== null &&
+            h.p
+              .class("feedback-verdict")
+              .children(
+                Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
+                text.verdicts[feedback.verdict],
+              ),
+          feedback !== null &&
+            feedback.verdict === "wrong" &&
+            h.p.class("feedback-detail").children(text.wrongDetail),
+          ...(feedback?.masteryChanges ?? []).map(
+            (change) =>
+              change.became !== null &&
               h.p
-                .class("feedback-verdict")
+                .class("feedback-detail feedback-status")
+                .attr("data-became", change.became)
                 .children(
-                  Icon(h, feedback.verdict === "correct" ? "check" : "cross"),
-                  feedback.verdict === "correct" ? "Bonne réponse" : "Mauvaise réponse",
-                ),
-            feedback !== null &&
-              feedback.verdict === "wrong" &&
-              h.p
-                .class("feedback-detail")
-                .children(
-                  `Réponse\u00a0: ${
-                    feedback.correctAnswer._tag === "Text"
-                      ? feedback.correctAnswer.text
-                      : flagOptionName(solutionIndex).toLowerCase()
-                  }`,
-                ),
-            ...(feedback?.masteryChanges ?? []).map(
-              (change) =>
-                change.became !== null &&
-                h.p
-                  .class("feedback-detail feedback-status")
-                  .attr("data-became", change.became)
-                  .children(
-                    change.became === "Mastered" && Icon(h, "star"),
-                    change.became === "Mastered"
-                      ? `Maîtrise atteinte\u00a0: ${change.name}`
-                      : `À retravailler\u00a0: ${change.name}`,
-                  ),
-            ),
-            model.failedToSubmit &&
-              h.p
-                .class("feedback-detail")
-                .children(
-                  "Ta réponse n’a pas pu être envoyée. Vérifie ta connexion et choisis à nouveau.",
+                  change.became === "Mastered" && Icon(h, "star"),
+                  change.became === "Mastered"
+                    ? `Maîtrise atteinte\u00a0: ${change.name}`
+                    : `À retravailler\u00a0: ${change.name}`,
                 ),
           ),
-        feedback !== null &&
-          h.button
-            .ref(ContinueButton)
-            .class("button button-primary")
-            .attr("type", "button")
-            .on("click", SessionMessage.ClickedContinue())
-            .children("Continuer"),
-      ),
-  );
+          model.failedToSubmit && h.p.class("feedback-detail").children(text.failedToSubmit),
+        ),
+      model.failedToSubmit &&
+        text.resend === true &&
+        h.button
+          .class("button button-primary")
+          .attr("type", "button")
+          .on("click", SessionMessage.ClickedResendPairs())
+          .children("Renvoyer"),
+      feedback !== null &&
+        h.button
+          .ref(ContinueButton)
+          .class("button button-primary")
+          .attr("type", "button")
+          .on("click", SessionMessage.ClickedContinue())
+          .children("Continuer"),
+    );
 };
