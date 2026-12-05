@@ -42,14 +42,15 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
   );
 
   expect(progress).toEqual({
-    // Three Concepts per country: its flag, its capital and its location.
+    // Four Concepts per country: its flag, its capital, its location and its
+    // languages; Bolivia has no languages yet, so only three.
     mastered: 4,
     inProgress: 3,
-    unseen: 20,
+    unseen: 28,
     lessons: [
-      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 9 },
-      { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 5 },
-      { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 6 },
+      { lessonId: "west", title: "Ouest", mastered: 1, inProgress: 2, unseen: 13 },
+      { lessonId: "south", title: "Sud", mastered: 3, inProgress: 1, unseen: 8 },
+      { lessonId: "americas", title: "Amériques", mastered: 0, inProgress: 0, unseen: 7 },
     ],
   });
 });
@@ -91,7 +92,7 @@ test("the summary lists exactly the Concepts introduced and the Concepts newly M
   expect(summary.introduced).toEqual([
     { conceptId: "FR/capital", name: "France (capitale)" },
     { conceptId: "FR/location", name: "France (carte)" },
-    { conceptId: "DE/capital", name: "Allemagne (capitale)" },
+    { conceptId: "FR/language", name: "France (langue officielle)" },
   ]);
   expect(summary.newlyMastered).toEqual([{ conceptId: "FR/flag", name: "France (drapeau)" }]);
   expect(summary.courseProgress).toEqual(progress);

@@ -15,7 +15,7 @@ import {
 } from "@vca2/contracts";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { FaceView } from "../components/FaceView.ts";
+import { FaceView, languageList } from "../components/FaceView.ts";
 import { browserTimeZone } from "../learner.ts";
 import { Icon } from "../components/Icon.ts";
 import { MatchPairs } from "./MatchPairs.ts";
@@ -352,7 +352,11 @@ export const SessionNoDeps = Html.component({
                   verdict: model.answered?.feedback.verdict ?? null,
                   onSubmit: (text) => SessionMessage.SubmittedTypedAnswer({ text }),
                   footer: FeedbackFooter(h, model, (face) =>
-                    face._tag === "Text" ? face.text : "",
+                    face._tag === "Text"
+                      ? face.text
+                      : face._tag === "Languages"
+                        ? languageList(face.names, "disjunction")
+                        : "",
                   ),
                 })
               : model.exercise.game._tag === "MatchPairs"
