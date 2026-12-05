@@ -1058,6 +1058,7 @@ export const AppNoDeps = Html.component({
           props: {
             learnerId: h.props.learnerId,
             courseId: model.course.courseId,
+            color: model.course.color,
             lessonId: model.lessonId,
             kind: model.sessionKind,
             muted: model.muted,

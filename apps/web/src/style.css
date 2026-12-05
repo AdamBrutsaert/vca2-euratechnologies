@@ -95,6 +95,12 @@
   --color-danger-bg: var(--red-100);
   --color-danger-border: var(--red-600);
   --color-danger-text: var(--red-800);
+  /* The feedback banner's button: white on success solid 7.0:1, on danger
+     solid 6.6:1; its edge on the banner's background 7.7:1 and 7.5:1. */
+  --color-success-solid: var(--green-700);
+  --color-success-edge: var(--green-800);
+  --color-danger-solid: var(--red-700);
+  --color-danger-edge: var(--red-800);
   --color-streak: var(--orange-600);
   --color-streak-bg: var(--orange-100);
   --color-gold: var(--gold-500);
@@ -495,6 +501,9 @@ button:disabled {
 
 .session {
   padding: 0;
+  /* Hides the feedback banner while it slides up from below; a clip, so the
+     footer still sticks. */
+  overflow-y: clip;
 }
 
 .session-header {
@@ -521,7 +530,7 @@ button:disabled {
   position: absolute;
   inset-block: 0;
   border-radius: inherit;
-  background: var(--color-accent-solid);
+  background: var(--course-solid);
   transition: width 300ms var(--ease-out);
 }
 
@@ -670,7 +679,7 @@ button:disabled {
   place-items: center;
   min-height: 9rem;
   padding: var(--space-8) var(--space-6);
-  background: var(--color-accent-subtle);
+  background: var(--course-subtle);
   animation: intro-card-fact-in 500ms var(--ease-out) both;
 }
 
@@ -687,7 +696,7 @@ button:disabled {
 .intro-card-fact > .face-text {
   font: var(--text-title);
   font-size: 2.25rem;
-  color: var(--color-accent-text);
+  color: var(--course-on-subtle);
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -864,8 +873,8 @@ button:disabled {
 }
 
 .option[data-picked] {
-  border-color: var(--color-accent-solid);
-  background: var(--color-accent-subtle);
+  border-color: var(--course-solid);
+  background: var(--course-subtle);
 }
 
 .option[data-state="correct"] {
@@ -1169,8 +1178,8 @@ button:disabled {
 }
 
 .timeline-place:hover:not(:has(:disabled)) {
-  border-color: var(--color-accent-solid);
-  background: var(--color-accent-subtle);
+  border-color: var(--course-solid);
+  background: var(--course-subtle);
 }
 
 .timeline-place:has(:focus-visible) {
@@ -1190,8 +1199,8 @@ button:disabled {
 .timeline-place:has(:checked),
 .timeline-place[data-state] {
   border-style: solid;
-  border-color: var(--color-accent-solid);
-  background: var(--color-accent-subtle);
+  border-color: var(--course-solid);
+  background: var(--course-subtle);
 }
 
 .timeline-place:has(:checked) .timeline-place-hint,
@@ -1250,12 +1259,66 @@ button:disabled {
   cursor: default;
 }
 
+/* The feedback banner: once answered, the footer becomes a green or red
+   panel with a rounded top, Lolo peeking over its rim. It slides up from the
+   bottom when motion is allowed and simply appears otherwise. Green and red
+   only say right and wrong, so its button leaves the coral too. */
 .feedback[data-verdict="correct"] {
-  background: var(--color-success-bg);
+  --banner-bg: var(--color-success-bg);
+  --banner-rim: var(--color-success-border);
+  --banner-ink: var(--color-success-text);
+  --banner-solid: var(--color-success-solid);
+  --banner-edge: var(--color-success-edge);
 }
 
 .feedback[data-verdict="wrong"] {
-  background: var(--color-danger-bg);
+  --banner-bg: var(--color-danger-bg);
+  --banner-rim: var(--color-danger-border);
+  --banner-ink: var(--color-danger-text);
+  --banner-solid: var(--color-danger-solid);
+  --banner-edge: var(--color-danger-edge);
+}
+
+.feedback[data-verdict] {
+  /* How far Lolo rises above the rim. */
+  --banner-peek: 1.25rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-lg);
+  background: var(--banner-bg);
+  box-shadow:
+    inset 0 3px 0 var(--banner-rim),
+    0 -8px 24px oklch(0 0 0 / 0.08);
+  color: var(--banner-ink);
+}
+
+.feedback[data-verdict] > .feedback-lolo {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-block-start: calc(-1 * (var(--space-4) + var(--banner-peek)));
+}
+
+.feedback[data-verdict] > .feedback-message {
+  grid-column: 2;
+}
+
+.feedback[data-verdict] > .button,
+.feedback[data-verdict] > .mastered-burst {
+  grid-column: 1 / -1;
+}
+
+.feedback[data-verdict] > .button-primary {
+  --button-edge: var(--banner-edge);
+  background: var(--banner-solid);
+  color: var(--color-on-accent);
+}
+
+@media (hover: hover) {
+  .feedback[data-verdict] > .button-primary:hover {
+    background: color-mix(in oklch, var(--banner-solid), var(--banner-edge));
+  }
 }
 
 .feedback-message {
@@ -1267,16 +1330,39 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font: var(--text-heading);
+  font: var(--text-title);
+  font-size: 1.5rem;
 }
 
-.feedback[data-verdict="correct"] .feedback-verdict {
-  color: var(--color-success-text);
+/* The verdict's mark on a disc: white on the rim colour, 3.7:1 and 4.7:1. */
+.feedback-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  background: var(--banner-rim);
+  color: var(--color-on-accent);
 }
 
-.feedback[data-verdict="wrong"] .feedback-verdict,
-.feedback[data-verdict="wrong"] .feedback-detail {
-  color: var(--color-danger-text);
+.feedback-badge .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 3;
+}
+
+.feedback-answer {
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.feedback-answer-label {
+  font-weight: 700;
+}
+
+.feedback-answer strong {
+  font-weight: 900;
 }
 
 .feedback-status {
@@ -1314,13 +1400,35 @@ button:disabled {
     }
   }
 
-  /* The verdict icon lands with a bounce when right, a wobble when wrong. */
-  .feedback[data-verdict="correct"] .feedback-verdict .icon {
+  /* The banner rises from below the window, then Lolo pops over its rim. */
+  .feedback[data-verdict] {
+    animation: banner-up 300ms var(--ease-out) both;
+  }
+
+  .feedback-lolo {
+    animation: lolo-peek 450ms var(--ease-overshoot) 150ms both;
+  }
+
+  /* The verdict mark lands with a bounce when right, a wobble when wrong. */
+  .feedback[data-verdict="correct"] .feedback-badge {
     animation: verdict-right 400ms var(--ease-overshoot) both;
   }
 
-  .feedback[data-verdict="wrong"] .feedback-verdict .icon {
+  .feedback[data-verdict="wrong"] .feedback-badge {
     animation: verdict-wrong 400ms var(--ease-out) both;
+  }
+}
+
+@keyframes banner-up {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes lolo-peek {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
   }
 }
 
@@ -3911,7 +4019,16 @@ button.lesson-badge {
   }
 
   .feedback[data-verdict] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
     border-block-start-color: transparent;
+  }
+
+  .feedback[data-verdict] > .feedback-lolo {
+    margin-block-start: calc(-1 * (var(--space-6) + var(--banner-peek)));
+  }
+
+  .feedback[data-verdict] > .button {
+    grid-column: 3;
   }
 
   /* Before an answer, the feedback bar is empty: no line, no room taken. */
