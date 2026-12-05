@@ -1,0 +1,126 @@
+import { SessionNotFound } from "@vca2/contracts";
+import { Context, Effect, Layer, SynchronizedRef } from "effect";
+import { SqlClient } from "effect/sql";
+import type { PlannedExercise } from "./SessionBuilder.ts";
+
+/** A Session in play: everything needed to grade its next answer. Plain JSON, so it can be stored. */
+export interface LiveSession {
+  readonly learnerId: string;
+  /**
+   * The Learner's time zone, as last sent: it decides their local day. Its
+   * IANA name, or an offset such as "+00:00" when they sent none or an unknown one.
+   */
+  readonly timeZone: string;
+  /** The Exercises still to answer, the current one first, Retries at the end. */
+  readonly queue: ReadonlyArray<PlannedExercise>;
+  /** Answers given so far, Retries included. */
+  readonly answered: number;
+  /** Retries queued so far, to give each one its own Exercise ID. */
+  readonly retries: number;
+  /**
+   * The Exercises planned when the Session started. Retries always queue
+   * after them, so the first `planned.length` answers are the first tries.
+   */
+  readonly planned: ReadonlyArray<PlannedExercise>;
+  /** First tries answered right so far. */
+  readonly firstTriesCorrect: number;
+  /** The Concepts already Mastered when the Session started. */
+  readonly masteredAtStart: ReadonlyArray<string>;
+}
+
+/**
+ * One step of a Session: what it returns, and the Session's next state, or
+ * `undefined` once the Session is over.
+ */
+export type Step<A, E> = (
+  session: LiveSession,
+) => Effect.Effect<readonly [A, LiveSession | undefined], E>;
+
+/** Keeps the Sessions in play. Losing one only ends it early: progress lives in the Progress store. */
+export class SessionStore extends Context.Service<
+  SessionStore,
+  {
+    readonly create: (sessionId: string, session: LiveSession) => Effect.Effect<void>;
+    /**
+     * Runs `step` on the Session and saves its next state, or deletes the
+     * Session once it is over. Steps on one Session run one at a time.
+     */
+    readonly advance: <A, E>(
+      sessionId: string,
+      step: Step<A, E>,
+    ) => Effect.Effect<A, E | SessionNotFound>;
+  }
+>()("server/SessionStore") {
+  /** Keeps Sessions in memory, so they last as long as the process. */
+  static readonly layerMemory = Layer.effect(
+    SessionStore,
+    Effect.gen(function* () {
+      const sessions = yield* SynchronizedRef.make(new Map<string, LiveSession>());
+      return SessionStore.of({
+        create: (sessionId, session) =>
+          SynchronizedRef.update(sessions, (all) => new Map(all).set(sessionId, session)),
+        advance: <A, E>(sessionId: string, step: Step<A, E>) =>
+          SynchronizedRef.modifyEffect(
+            sessions,
+            (all): Effect.Effect<readonly [A, Map<string, LiveSession>], E | SessionNotFound> => {
+              const session = all.get(sessionId);
+              if (session === undefined) return Effect.fail(new SessionNotFound({ sessionId }));
+              return Effect.map(step(session), ([result, next]) => {
+                const updated = new Map(all);
+                if (next === undefined) updated.delete(sessionId);
+                else updated.set(sessionId, next);
+                return [result, updated] as const;
+              });
+            },
+          ),
+      });
+    }),
+  );
+
+  /**
+   * Keeps Sessions in the `live_session` table of a migrated Postgres
+   * database. A Session untouched for 24 hours has expired: starting any
+   * Session deletes the expired ones. Database failures are defects.
+   */
+  static readonly layerPostgres = Layer.effect(
+    SessionStore,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return SessionStore.of({
+        create: (sessionId, session) =>
+          Effect.gen(function* () {
+            yield* sql`DELETE FROM live_session WHERE updated_at < now() - interval '24 hours'`;
+            yield* sql`
+              INSERT INTO live_session (session_id, state)
+              VALUES (${sessionId}, ${JSON.stringify(session)}::jsonb)
+            `;
+          }).pipe(Effect.orDie),
+        advance: (sessionId, step) =>
+          sql
+            .withTransaction(
+              Effect.gen(function* () {
+                // Locks the row, so a second answer to the same Session waits for this one.
+                const rows = yield* sql<{ readonly state: string }>`
+                  SELECT state::text AS state FROM live_session
+                  WHERE session_id = ${sessionId}
+                    AND updated_at >= now() - interval '24 hours'
+                  FOR UPDATE
+                `;
+                const row = rows[0];
+                if (row === undefined) return yield* new SessionNotFound({ sessionId });
+                const [result, next] = yield* step(JSON.parse(row.state) as LiveSession);
+                yield* next === undefined
+                  ? sql`DELETE FROM live_session WHERE session_id = ${sessionId}`
+                  : sql`
+                      UPDATE live_session
+                      SET state = ${JSON.stringify(next)}::jsonb, updated_at = now()
+                      WHERE session_id = ${sessionId}
+                    `;
+                return result;
+              }),
+            )
+            .pipe(Effect.catchTag("SqlError", (error) => Effect.die(error))),
+      });
+    }),
+  );
+}

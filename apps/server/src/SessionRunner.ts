@@ -7,41 +7,22 @@ import {
   type MasteryChange,
   NothingInProgress,
   type Progress,
-  SessionNotFound,
+  type SessionNotFound,
   type SessionKind,
   type SessionSummary,
   type StartedSession,
   type Verdict,
 } from "@vca2/contracts";
-import { Clock, Context, type DateTime, Effect, Layer, Ref } from "effect";
+import { Clock, Context, DateTime, Effect, Layer } from "effect";
 import { Course } from "./Course.ts";
 import { progressOn } from "./CourseProgress.ts";
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
+import { type LiveSession, SessionStore } from "./SessionStore.ts";
+import { timeZoneOf } from "./timeZone.ts";
 import { Tuning } from "./Tuning.ts";
-
-interface LiveSession {
-  readonly learnerId: string;
-  /** The Learner's time zone, as last sent: it decides their local day. */
-  readonly timeZone: DateTime.TimeZone;
-  /** The Exercises still to answer, the current one first, Retries at the end. */
-  readonly queue: ReadonlyArray<PlannedExercise>;
-  /** Answers given so far, Retries included. */
-  readonly answered: number;
-  /** Retries queued so far, to give each one its own Exercise ID. */
-  readonly retries: number;
-  /**
-   * The Exercises planned when the Session started. Retries always queue
-   * after them, so the first `planned.length` answers are the first tries.
-   */
-  readonly planned: ReadonlyArray<PlannedExercise>;
-  /** First tries answered right so far. */
-  readonly firstTriesCorrect: number;
-  /** The Concepts already Mastered when the Session started. */
-  readonly masteredAtStart: ReadonlySet<string>;
-}
 
 const progressOf = (session: LiveSession): Progress => ({
   answered: session.answered,
@@ -68,9 +49,8 @@ const comebacksOf = (planned: PlannedExercise, graded: Graded): ReadonlyArray<Pl
 };
 
 /**
- * Keeps live Sessions in memory, hands out their Exercises and grades the
- * answers. Losing them on restart is fine: progress lives in the Progress
- * store.
+ * Starts Sessions, hands out their Exercises and grades the answers. Needs a
+ * Course, a Progress store and a Session store.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
@@ -93,7 +73,7 @@ export class SessionRunner extends Context.Service<
     Effect.gen(function* () {
       const course = yield* Course;
       const store = yield* ProgressStore;
-      const sessions = yield* Ref.make(new Map<string, LiveSession>());
+      const sessions = yield* SessionStore;
 
       /** Gives the Exercise's Introductions: their Concepts are no longer Unseen. */
       const deliver = (learnerId: string, planned: PlannedExercise) => {
@@ -135,11 +115,12 @@ export class SessionRunner extends Context.Service<
       /** Ends the Session: it counts toward the Daily goal of the Learner's local day. */
       const summarize = Effect.fn("SessionRunner.summarize")(function* (session: LiveSession) {
         const { masteryThreshold, dailyGoal: goal } = yield* Tuning;
-        const date = yield* today(session.timeZone);
+        const date = yield* today(timeZoneOf(session.timeZone));
         const finishedToday = yield* store.finishSession(session.learnerId, date);
         const rows = yield* store.read(session.learnerId);
         const total = session.planned.length;
         const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
+        const masteredAtStart = new Set(session.masteredAtStart);
         const named = (conceptId: string) => ({ conceptId, name: course.name(conceptId) });
         // A match pairs Exercise practices every Concept it pairs.
         const practiced = new Set(
@@ -159,8 +140,7 @@ export class SessionRunner extends Context.Service<
           ),
           newlyMastered: Array.from(practiced)
             .filter(
-              (id) =>
-                !session.masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
+              (id) => !masteredAtStart.has(id) && (masteryOf.get(id) ?? 0) >= masteryThreshold,
             )
             .map(named),
           courseProgress: yield* progressOn(course, store, session.learnerId, date),
@@ -190,19 +170,17 @@ export class SessionRunner extends Context.Service<
         const sessionId = crypto.randomUUID();
         const session: LiveSession = {
           learnerId,
-          timeZone,
+          timeZone: DateTime.zoneToString(timeZone),
           queue: planned,
           answered: 0,
           retries: 0,
           planned,
           firstTriesCorrect: 0,
-          masteredAtStart: new Set(
-            rows
-              .filter((row) => row.mastery >= tuning.masteryThreshold)
-              .map((row) => row.conceptId),
-          ),
+          masteredAtStart: rows
+            .filter((row) => row.mastery >= tuning.masteryThreshold)
+            .map((row) => row.conceptId),
         };
-        yield* Ref.update(sessions, (all) => new Map(all).set(sessionId, session));
+        yield* sessions.create(sessionId, session);
         const exercise = yield* deliver(learnerId, first);
         return { sessionId, exercise, progress: progressOf(session) };
       });
@@ -215,49 +193,30 @@ export class SessionRunner extends Context.Service<
       ) {
         const tuning = yield* Tuning;
         // Grade and advance in one step, so an answer is never counted twice.
-        const step = yield* Ref.modify(
-          sessions,
-          (
-            all,
-          ): readonly [
-            Effect.Effect<
-              {
-                readonly current: PlannedExercise;
-                readonly graded: Graded;
-                readonly session: LiveSession;
-              },
-              SessionNotFound | ExerciseNotCurrent
-            >,
-            Map<string, LiveSession>,
-          ] => {
-            const session = all.get(sessionId);
-            if (session === undefined)
-              return [Effect.fail(new SessionNotFound({ sessionId })), all];
-            const [current, ...rest] = session.queue;
-            if (current === undefined || current.exercise.id !== exerciseId) {
-              return [Effect.fail(new ExerciseNotCurrent({ exerciseId })), all];
-            }
-            const graded = grade(current, answer, tuning);
-            const wrong = graded.feedback.verdict === "wrong";
-            const firstTry = session.answered < session.planned.length;
-            const comebacks = comebacksOf(current, graded).map((planned, index) =>
-              retryOf(planned, session.retries + index + 1),
-            );
-            const next: LiveSession = {
-              ...session,
-              timeZone,
-              firstTriesCorrect: session.firstTriesCorrect + (firstTry && !wrong ? 1 : 0),
-              queue: [...rest, ...comebacks],
-              answered: session.answered + 1,
-              retries: session.retries + comebacks.length,
-            };
-            const updated = new Map(all);
-            if (next.queue.length > 0) updated.set(sessionId, next);
-            else updated.delete(sessionId);
-            return [Effect.succeed({ current, graded, session: next }), updated];
-          },
-        );
-        const { graded, session } = yield* step;
+        const { graded, session } = yield* sessions.advance(sessionId, (session) => {
+          const [current, ...rest] = session.queue;
+          if (current === undefined || current.exercise.id !== exerciseId) {
+            return Effect.fail(new ExerciseNotCurrent({ exerciseId }));
+          }
+          const graded = grade(current, answer, tuning);
+          const wrong = graded.feedback.verdict === "wrong";
+          const firstTry = session.answered < session.planned.length;
+          const comebacks = comebacksOf(current, graded).map((planned, index) =>
+            retryOf(planned, session.retries + index + 1),
+          );
+          const next: LiveSession = {
+            ...session,
+            timeZone: DateTime.zoneToString(timeZone),
+            firstTriesCorrect: session.firstTriesCorrect + (firstTry && !wrong ? 1 : 0),
+            queue: [...rest, ...comebacks],
+            answered: session.answered + 1,
+            retries: session.retries + comebacks.length,
+          };
+          return Effect.succeed([
+            { graded, session: next },
+            next.queue.length > 0 ? next : undefined,
+          ] as const);
+        });
         const masteryChanges = [];
         for (const { conceptId, verdict } of graded.scores) {
           masteryChanges.push(yield* applyToMastery(session.learnerId, conceptId, verdict));

@@ -15,6 +15,7 @@ import { TestClock } from "effect/testing";
 import { ProgressLive, SessionsLive } from "../src/app.ts";
 import { Course } from "../src/Course.ts";
 import { ProgressStore, type SeededRow } from "../src/ProgressStore.ts";
+import { SessionStore } from "../src/SessionStore.ts";
 import { Tuning, type TuningShape, defaultTuning } from "../src/Tuning.ts";
 
 /**
@@ -174,6 +175,7 @@ export const runScenario = <A, E>(
           Layer.mergeAll(
             Course.layer(fixtureCourse),
             ProgressStore.layerMemory(scenario.mastery ?? {}),
+            SessionStore.layerMemory,
           ),
         ),
       ),

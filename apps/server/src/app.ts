@@ -12,7 +12,7 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
   handlers.handle("check", () => Effect.succeed({ status: "ok" as const })),
 );
 
-/** Needs a Course and a Progress store. */
+/** Needs a Course, a Progress store and a Session store. */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
   "sessions",

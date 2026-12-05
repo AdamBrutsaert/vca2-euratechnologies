@@ -2,6 +2,7 @@ import { Migrator } from "effect/sql";
 import createMastery from "./migrations/0001_create_mastery.ts";
 import addAnswerTimes from "./migrations/0002_add_answer_times.ts";
 import createFinishedSessions from "./migrations/0003_create_finished_sessions.ts";
+import createLiveSession from "./migrations/0004_create_live_session.ts";
 
 /**
  * Runs the pending schema migrations, in id order. Add a migration as a new
@@ -13,5 +14,6 @@ export const migrate = Migrator.make({})({
     "0001_create_mastery": createMastery,
     "0002_add_answer_times": addAnswerTimes,
     "0003_create_finished_sessions": createFinishedSessions,
+    "0004_create_live_session": createLiveSession,
   }),
 });
