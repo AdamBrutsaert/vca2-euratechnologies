@@ -565,6 +565,15 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
   )
   .prefix("/sessions");
 
+/** A Concept the Learner has had an Introduction to, with the Course and Lesson it sits in. */
+export const MetConcept = Schema.Struct({
+  courseId: Schema.String,
+  lessonId: Schema.String,
+  lessonTitle: Schema.String,
+  concept: IntroducedConceptProgress,
+});
+export type MetConcept = typeof MetConcept.Type;
+
 export const ProgressGroup = HttpApiGroup.make("progress")
   .add(
     /**
@@ -587,6 +596,18 @@ export const ProgressGroup = HttpApiGroup.make("progress")
       params: { learnerId: Schema.String },
       query: { timeZone: Schema.optionalKey(TimeZone) },
       success: DailyGoal,
+      error: LearnerBelongsToAccount,
+    }),
+  )
+  .add(
+    /**
+     * Every Concept the Learner has met, across the Courses, in Course then
+     * Lesson order: what search looks in, read in one request. `learnerId` is
+     * the device's Learner ID: when signed in, it is the Account's.
+     */
+    HttpApiEndpoint.get("concepts", "/learners/:learnerId/concepts", {
+      params: { learnerId: Schema.String },
+      success: Schema.Array(MetConcept),
       error: LearnerBelongsToAccount,
     }),
   );

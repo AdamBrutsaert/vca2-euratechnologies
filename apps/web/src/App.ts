@@ -9,6 +9,7 @@ import {
   DailyGoal,
   Division,
   LeagueStatus,
+  MetConcept,
   SessionKind,
   SessionSummary,
   TipId,
@@ -36,7 +37,7 @@ import { LessonOpening, lessonOpeningSequence } from "./progress/lessonOpening.t
 import { LessonPageView } from "./progress/LessonPageView.ts";
 import { plural, playLabel, stateOf } from "./progress/lessons.ts";
 import { LessonsView, SaveLessonsView } from "./progress/lessonsView.ts";
-import { CourseWithProgress, searchConcepts } from "./search/conceptSearch.ts";
+import { searchConcepts } from "./search/conceptSearch.ts";
 import { Session } from "./session/Session.ts";
 import { MuteToggle, PlaySound, playSound, SaveMuted } from "./sound.ts";
 import { SummaryView } from "./summary/SummaryView.ts";
@@ -104,13 +105,13 @@ const LeagueState = Schema.TaggedUnion({
 });
 
 /**
- * Every Course with the Learner's progress in it, as the home page's search
- * knows them: loaded once the Learner types, and again after Concepts may have changed.
+ * Every Concept the Learner has met, as the home page's search knows them:
+ * loaded once the Learner types, and again after Concepts may have changed.
  */
 const SearchState = Schema.TaggedUnion({
   NotLoaded: {},
   Loading: {},
-  Loaded: { courses: Schema.Array(CourseWithProgress) },
+  Loaded: { concepts: Schema.Array(MetConcept) },
   FailedToLoad: {},
 });
 
@@ -231,7 +232,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   RequestedOpenLessonPage: { course: CourseListing, lessonId: Schema.String },
   /** The Lesson page goes back to its Course's Lessons, or to the Courses it was found from. */
   ClickedBackFromLessonPage: {},
-  SucceededLoadSearch: { courses: Schema.Array(CourseWithProgress) },
+  SucceededLoadSearch: { concepts: Schema.Array(MetConcept) },
   FailedLoadSearch: {},
   ClickedRetryLoadSearch: {},
   ChangedSearchQuery: { query: Schema.String },
@@ -322,7 +323,7 @@ export class LoadLeague extends Command.Service<LoadLeague>()("app/LoadLeague", 
   );
 }
 
-/** Loads every Course and the Learner's progress in each, for the Concepts search finds. */
+/** Loads every Concept the Learner has met, in one request, for search to look in. */
 export class LoadSearch extends Command.Service<LoadSearch>()("app/LoadSearch", {
   args: { learnerId: Schema.String },
   success: AppMessage,
@@ -331,22 +332,9 @@ export class LoadSearch extends Command.Service<LoadSearch>()("app/LoadSearch", 
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(Api);
       return ({ learnerId }) =>
-        client.courses.list().pipe(
-          Effect.flatMap((courses) =>
-            Effect.forEach(
-              courses,
-              (course) =>
-                client.progress
-                  .course({
-                    params: { learnerId, courseId: course.courseId },
-                    query: { timeZone: browserTimeZone() },
-                  })
-                  .pipe(Effect.map((progress) => ({ course, progress }))),
-              { concurrency: "unbounded" },
-            ),
-          ),
+        client.progress.concepts({ params: { learnerId } }).pipe(
           Effect.match({
-            onSuccess: (courses) => AppMessage.SucceededLoadSearch({ courses }),
+            onSuccess: (concepts) => AppMessage.SucceededLoadSearch({ concepts }),
             onFailure: (error) =>
               error._tag === "LearnerBelongsToAccount"
                 ? AppMessage.LostDeviceToAccount()
@@ -580,7 +568,12 @@ const conceptResults = (model: typeof AppModel.Type): ConceptResults => {
   if (search._tag === "Loaded")
     return {
       _tag: "Found",
-      found: searchConcepts(search.courses, model.searchQuery, model.pickedTags),
+      found: searchConcepts(
+        model.courses._tag === "Loaded" ? model.courses.courses : [],
+        search.concepts,
+        model.searchQuery,
+        model.pickedTags,
+      ),
     };
   return search._tag === "FailedToLoad" ? { _tag: "FailedToLoad" } : { _tag: "Loading" };
 };
@@ -1039,8 +1032,8 @@ export const AppNoDeps = Html.component({
     FailedLoadLeague: ($) => $.evolve({ league: () => LeagueState.cases.FailedToLoad.make({}) }),
     ClickedRetryLoadLeague: ($) =>
       $.evolve({ league: () => loadingLeague }).run(LoadLeague.make({})),
-    SucceededLoadSearch: ($, { courses }) =>
-      $.evolve({ search: () => SearchState.cases.Loaded.make({ courses }) }),
+    SucceededLoadSearch: ($, { concepts }) =>
+      $.evolve({ search: () => SearchState.cases.Loaded.make({ concepts }) }),
     FailedLoadSearch: ($) => $.evolve({ search: () => SearchState.cases.FailedToLoad.make({}) }),
     ClickedRetryLoadSearch: ($) =>
       $.evolve({ search: () => loadingSearch }).run(

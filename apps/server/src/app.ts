@@ -5,7 +5,7 @@ import { AchievementStore } from "./AchievementStore.ts";
 import { achievements, listingOf } from "./Achievements.ts";
 import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { Courses } from "./Course.ts";
-import { progressOn } from "./CourseProgress.ts";
+import { metConceptsOf, progressOn } from "./CourseProgress.ts";
 import { CurrentAccount, CurrentLearner } from "./CurrentLearner.ts";
 import { dailyGoalOn, today } from "./DailyGoal.ts";
 import { Leagues } from "./League.ts";
@@ -77,6 +77,12 @@ export const ProgressLive = HttpApiBuilder.group(
           const { learnerId } = yield* current.resolve(params.learnerId);
           const date = yield* today(timeZoneOf(query.timeZone));
           return yield* dailyGoalOn(store, learnerId, date);
+        }),
+      )
+      .handle("concepts", ({ params }) =>
+        Effect.gen(function* () {
+          const { learnerId } = yield* current.resolve(params.learnerId);
+          return yield* metConceptsOf(courses.list, store, learnerId);
         }),
       );
   }),

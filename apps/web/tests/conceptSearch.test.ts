@@ -1,76 +1,48 @@
-import type { ConceptProgress, CourseProgress, LessonProgress } from "@vca2/contracts";
+import type { CourseListing, MetConcept } from "@vca2/contracts";
 import { expect, test } from "vite-plus/test";
-import { type CourseWithProgress, searchConcepts } from "../src/search/conceptSearch.ts";
+import { searchConcepts } from "../src/search/conceptSearch.ts";
 
-const introduced = (conceptId: string, name: string): ConceptProgress => ({
-  conceptId,
-  status: "InProgress",
-  name,
-  fact: { _tag: "Text", text: name },
-  description: `À propos de ${name}.`,
-});
+const countries: CourseListing = {
+  courseId: "countries",
+  title: "Pays du monde",
+  tags: [{ title: "Géographie", color: "sky" }],
+  color: "sky",
+  icon: "globe",
+};
 
-const lesson = (lessonId: string, concepts: ReadonlyArray<ConceptProgress>): LessonProgress => ({
+const antiquity: CourseListing = {
+  courseId: "antiquity",
+  title: "Antiquité",
+  tags: [{ title: "Histoire", color: "amber" }],
+  color: "amber",
+  icon: "column",
+};
+
+const met = (courseId: string, lessonId: string, conceptId: string, name: string): MetConcept => ({
+  courseId,
   lessonId,
-  title: lessonId,
-  mastered: 0,
-  inProgress: 0,
-  unseen: 0,
-  prerequisites: [],
-  locked: false,
-  completed: false,
-  concepts,
+  lessonTitle: lessonId,
+  concept: {
+    conceptId,
+    status: "InProgress",
+    name,
+    fact: { _tag: "Text", text: name },
+    description: `À propos de ${name}.`,
+  },
 });
 
-const progress = (lessons: ReadonlyArray<LessonProgress>): CourseProgress => ({
-  mastered: 0,
-  inProgress: 0,
-  unseen: 0,
-  lessons,
-  dailyGoal: { finishedToday: 0, goal: 1, streak: 0 },
-  xp: 0,
-});
-
-const courses: ReadonlyArray<CourseWithProgress> = [
-  {
-    course: {
-      courseId: "countries",
-      title: "Pays du monde",
-      tags: [{ title: "Géographie", color: "sky" }],
-      color: "sky",
-      icon: "globe",
-    },
-    progress: progress([
-      lesson("europe", [
-        introduced("FR/flag", "France (drapeau)"),
-        introduced("FR/capital", "France (capitale)"),
-        introduced("FR/location", "France (localisation)"),
-        { conceptId: "DE/flag", status: "Unseen" },
-      ]),
-      lesson("americas", [
-        introduced("US/flag", "États-Unis (drapeau)"),
-        { conceptId: "BO/flag", status: "Unseen" },
-      ]),
-    ]),
-  },
-  {
-    course: {
-      courseId: "antiquity",
-      title: "Antiquité",
-      tags: [{ title: "Histoire", color: "amber" }],
-      color: "amber",
-      icon: "column",
-    },
-    progress: progress([
-      lesson("antiquity", [
-        introduced("hammurabi", "Code de Hammurabi"),
-        { conceptId: "rome", status: "Unseen" },
-      ]),
-    ]),
-  },
+const concepts: ReadonlyArray<MetConcept> = [
+  met("countries", "europe", "FR/flag", "France (drapeau)"),
+  met("countries", "europe", "FR/capital", "France (capitale)"),
+  met("countries", "europe", "FR/location", "France (localisation)"),
+  met("countries", "americas", "US/flag", "États-Unis (drapeau)"),
+  met("antiquity", "antiquity", "hammurabi", "Code de Hammurabi"),
 ];
 
-const names = (query: string) => searchConcepts(courses, query).map(({ concept }) => concept.name);
+const courses = [countries, antiquity];
+
+const names = (query: string, tags: ReadonlyArray<string> = []) =>
+  searchConcepts(courses, concepts, query, tags).map(({ concept }) => concept.name);
 
 test("a country's name finds all its Facts, whatever the case", () => {
   expect(names("FRANCE")).toEqual([
@@ -86,15 +58,9 @@ test("accents are ignored, in the query and in the name", () => {
 });
 
 test("each result says its Course, Lesson, status and Description", () => {
-  expect(searchConcepts(courses, "hammurabi")).toEqual([
+  expect(searchConcepts(courses, concepts, "hammurabi")).toEqual([
     {
-      course: {
-        courseId: "antiquity",
-        title: "Antiquité",
-        tags: [{ title: "Histoire", color: "amber" }],
-        color: "amber",
-        icon: "column",
-      },
+      course: antiquity,
       lessonId: "antiquity",
       lessonTitle: "antiquity",
       concept: {
@@ -108,16 +74,12 @@ test("each result says its Course, Lesson, status and Description", () => {
   ]);
 });
 
-test("Unseen Concepts are never offered, and a blank query offers nothing", () => {
-  expect(names("de")).toEqual(["Code de Hammurabi"]);
-  expect(searchConcepts(courses, "DE/flag")).toEqual([]);
-  expect(searchConcepts(courses, "   ")).toEqual([]);
+test("a blank query offers nothing", () => {
+  expect(names("   ")).toEqual([]);
 });
 
 test("a Concept is found whatever the Courses' titles, and the Tags picked keep only their Courses' Concepts", () => {
-  const found = (tags: ReadonlyArray<string>) =>
-    searchConcepts(courses, "ham", tags).map(({ concept }) => concept.name);
-  expect(found([])).toEqual(["Code de Hammurabi"]);
-  expect(found(["Histoire"])).toEqual(["Code de Hammurabi"]);
-  expect(found(["Géographie"])).toEqual([]);
+  expect(names("ham")).toEqual(["Code de Hammurabi"]);
+  expect(names("ham", ["Histoire"])).toEqual(["Code de Hammurabi"]);
+  expect(names("ham", ["Géographie"])).toEqual([]);
 });

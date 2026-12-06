@@ -1,12 +1,4 @@
-import { CourseListing, CourseProgress, type IntroducedConceptProgress } from "@vca2/contracts";
-import { Schema } from "effect";
-
-/** A Course with the Learner's progress in it, as search reads it. */
-export const CourseWithProgress = Schema.Struct({
-  course: CourseListing,
-  progress: CourseProgress,
-});
-export type CourseWithProgress = typeof CourseWithProgress.Type;
+import type { CourseListing, IntroducedConceptProgress, MetConcept } from "@vca2/contracts";
 
 /** A Concept the Learner has had an Introduction to, with where it sits. */
 export interface FoundConcept {
@@ -26,28 +18,27 @@ export const normalized = (text: string) =>
     .trim();
 
 /**
- * The Concepts, across every Course, whose name holds the query, ignoring
- * accents and case, in Course then Lesson order. Names say what a Concept
- * belongs to, so "france" finds each of France's Facts. Only Concepts the
- * Learner has had an Introduction to are ever offered; a blank query offers none.
- * With Tags picked, only the Courses that have every one are searched.
+ * The Concepts met whose name holds the query, ignoring accents and case, in
+ * the order given (Course then Lesson). Names say what a Concept belongs to,
+ * so "france" finds each of France's Facts. A blank query offers none. With
+ * Tags picked, only the Concepts of Courses that have every one are offered.
  */
 export const searchConcepts = (
-  courses: ReadonlyArray<CourseWithProgress>,
+  courses: ReadonlyArray<CourseListing>,
+  met: ReadonlyArray<MetConcept>,
   query: string,
   tags: ReadonlyArray<string> = [],
 ): ReadonlyArray<FoundConcept> => {
   const wanted = normalized(query);
   if (wanted === "") return [];
-  return courses.flatMap(({ course, progress }) =>
-    !tags.every((picked) => course.tags.some((tag) => tag.title === picked))
-      ? []
-      : progress.lessons.flatMap((lesson) =>
-          lesson.concepts.flatMap((concept) => {
-            if (concept.status === "Unseen" || !normalized(concept.name).includes(wanted))
-              return [];
-            return [{ course, lessonId: lesson.lessonId, lessonTitle: lesson.title, concept }];
-          }),
-        ),
+  const searched = new Map(
+    courses
+      .filter((course) => tags.every((picked) => course.tags.some((tag) => tag.title === picked)))
+      .map((course) => [course.courseId, course]),
   );
+  return met.flatMap(({ courseId, lessonId, lessonTitle, concept }) => {
+    const course = searched.get(courseId);
+    if (course === undefined || !normalized(concept.name).includes(wanted)) return [];
+    return [{ course, lessonId, lessonTitle, concept }];
+  });
 };
