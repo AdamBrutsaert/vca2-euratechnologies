@@ -287,6 +287,12 @@ export const AnswerRequest = Schema.Struct({
 });
 export type AnswerRequest = typeof AnswerRequest.Type;
 
+/** Quitting a Rumble: the Learner's time zone decides their local day, as for an answer. */
+export const QuitRequest = Schema.Struct({
+  timeZone: Schema.optionalKey(TimeZone),
+});
+export type QuitRequest = typeof QuitRequest.Type;
+
 /** How many Concepts of a group are Mastered, In progress and Unseen. */
 export const ConceptCounts = Schema.Struct({
   mastered: Schema.Int,
@@ -474,6 +480,8 @@ export const RumbleResult = Schema.Struct({
   cleared: Schema.Boolean,
   /** Whether it was a perfect Clear: no Life lost. */
   perfect: Schema.Boolean,
+  /** Whether the Learner quit it with a Life left, rather than losing the last one or Clearing it. */
+  quit: Schema.Boolean,
   /** Exercises answered right. */
   correct: Schema.Int,
   /** Its fixed number of Exercises. */
@@ -563,6 +571,13 @@ export class NoLessonCompleted extends Schema.TaggedError<NoLessonCompleted>()(
   { httpApiStatus: 409 },
 ) {}
 
+/** Only a Rumble can be quit: other kinds of Session are played to their end. */
+export class NotARumble extends Schema.TaggedError<NotARumble>()(
+  "NotARumble",
+  { sessionId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
 /** No Course has this Course ID. */
 export class CourseNotFound extends Schema.TaggedError<CourseNotFound>()(
   "CourseNotFound",
@@ -618,6 +633,19 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
       payload: AnswerRequest,
       success: AnsweredExercise,
       error: [SessionNotFound, ExerciseNotCurrent],
+    }),
+  )
+  .add(
+    /**
+     * Quits a Rumble in play. It ends just like losing its last Life: the
+     * answers given keep their Mastery changes and XP, but it isn't finished.
+     * A Session already over is gone: `SessionNotFound`.
+     */
+    HttpApiEndpoint.post("quit", "/:sessionId/quit", {
+      params: { sessionId: Schema.String },
+      payload: QuitRequest,
+      success: SessionSummary,
+      error: [SessionNotFound, NotARumble],
     }),
   )
   .prefix("/sessions");
@@ -795,6 +823,7 @@ export const tipIds = [
   "lessons",
   "locked",
   "weak-spots",
+  "rumble",
   "introduction",
   "retry",
   "recall-game",

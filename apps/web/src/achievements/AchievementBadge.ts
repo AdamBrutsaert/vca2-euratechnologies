@@ -1,7 +1,7 @@
 import type { Html } from "@effect/ui/html";
 
 type Tone = "coral" | "orange" | "amber" | "sky" | "violet" | "teal";
-type Pictogram = "flag" | "star" | "run" | "flame" | "cap" | "bolt" | "book" | "medal";
+type Pictogram = "flag" | "star" | "run" | "flame" | "cap" | "bolt" | "book" | "medal" | "heart";
 
 /** A pictogram's shapes on a 24×24 grid: filled ones, then strokes. */
 const pictograms: Record<
@@ -23,6 +23,9 @@ const pictograms: Record<
   bolt: { fill: "M13.5 2.5 4.5 13.5h6l-1.5 8 9.5-11.5h-6.2z" },
   book: {
     fill: "M11.2 6.6C9.3 5.2 6.4 4.6 3 5v13.2c3.3-.4 6.2.2 8.2 1.6zM12.8 6.6c1.9-1.4 4.8-2 8.2-1.6v13.2c-3.3-.4-6.2.2-8.2 1.6z",
+  },
+  heart: {
+    fill: "M12 20.5S3.5 15.7 3.5 9.6A4.6 4.6 0 0 1 12 7.1a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 10.9-8.5 10.9z",
   },
   medal: {
     fill: "M12 3.5a6 6 0 1 1 0 12 6 6 0 0 1 0-12z",
@@ -52,7 +55,9 @@ type KnownAchievementId =
   | "lesson-mastered"
   | "xp-100"
   | "xp-500"
-  | "mastered-50";
+  | "mastered-50"
+  | "rumble-clear"
+  | "rumble-perfect-clear";
 
 /** Each known Achievement's badge, by ID: every known ID must have one. */
 const badges: Record<KnownAchievementId, Badge> = {
@@ -66,6 +71,8 @@ const badges: Record<KnownAchievementId, Badge> = {
   "xp-100": { tone: "amber", pictogram: "bolt", count: "100" },
   "xp-500": { tone: "amber", pictogram: "bolt", count: "500" },
   "mastered-50": { tone: "teal", pictogram: "book", count: "50" },
+  "rumble-clear": { tone: "coral", pictogram: "heart" },
+  "rumble-perfect-clear": { tone: "violet", pictogram: "heart" },
 };
 
 const isKnown = (achievementId: string): achievementId is KnownAchievementId =>

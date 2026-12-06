@@ -1,5 +1,6 @@
 import type { Html } from "@effect/ui/html";
 import { Icon } from "../components/Icon.ts";
+import { tipAnchor } from "../tips/tips.ts";
 import "./LivesMeter.css";
 
 /**
@@ -9,6 +10,7 @@ import "./LivesMeter.css";
 export const LivesMeter = <M>(h: Html.H<M>, lives: number) =>
   h.div
     .class("lives-meter")
+    .attrs(tipAnchor("rumble"))
     .attr("data-empty", lives === 0 ? "" : undefined)
     .children(
       Icon(h, "heart"),

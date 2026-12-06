@@ -87,6 +87,8 @@ test("the catalogue is listed with each Achievement's state, per Learner", async
     "xp-100",
     "xp-500",
     "mastered-50",
+    "rumble-clear",
+    "rumble-perfect-clear",
   ]);
   expect(unlocked(mine)).toEqual(["first-session", "perfect-session", "run-10"]);
   expect(theirs.every((achievement) => !achievement.unlocked)).toBe(true);

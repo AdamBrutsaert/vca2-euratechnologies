@@ -10,12 +10,13 @@ test("a Tip marked seen stays seen for that Learner only, whatever the order", a
       const before = yield* seen("learner");
       yield* client.tips.markSeen({ params: { learnerId: "learner", tipId: "lessons" } });
       yield* client.tips.markSeen({ params: { learnerId: "learner", tipId: "courses" } });
+      yield* client.tips.markSeen({ params: { learnerId: "learner", tipId: "rumble" } });
       yield* client.tips.markSeen({ params: { learnerId: "learner", tipId: "lessons" } });
       return { before, after: yield* seen("learner"), other: yield* seen("other") };
     }),
   );
 
-  expect(result).toEqual({ before: [], after: ["courses", "lessons"], other: [] });
+  expect(result).toEqual({ before: [], after: ["courses", "lessons", "rumble"], other: [] });
 });
 
 test("turning Tips off marks every Tip of the catalogue seen", async () => {

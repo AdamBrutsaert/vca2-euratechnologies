@@ -8,6 +8,10 @@ export interface LearnerStats {
   readonly perfectSession: boolean;
   /** The longest Run of the Session that just ended. */
   readonly bestRun: number;
+  /** Whether the Session that just ended was a Rumble Cleared. */
+  readonly clear: boolean;
+  /** Whether the Session that just ended was a Rumble Cleared with no Life lost. */
+  readonly perfectClear: boolean;
   /** The Learner's Streak, in days. */
   readonly streak: number;
   /** Every XP the Learner has earned. */
@@ -30,6 +34,8 @@ export const statsOf = (input: {
   readonly finishedSession: boolean;
   readonly perfectSession: boolean;
   readonly bestRun: number;
+  readonly clear: boolean;
+  readonly perfectClear: boolean;
   readonly streak: number;
   readonly xp: number;
 }): LearnerStats => {
@@ -38,6 +44,8 @@ export const statsOf = (input: {
     finishedSession: input.finishedSession,
     perfectSession: input.perfectSession,
     bestRun: input.bestRun,
+    clear: input.clear,
+    perfectClear: input.perfectClear,
     streak: input.streak,
     xp: input.xp,
     masteredConcepts: input.lessons.flatMap(({ conceptIds }) => conceptIds.filter(isMastered))
@@ -117,6 +125,18 @@ export const achievements: ReadonlyArray<Achievement> = [
     title: "Tête bien pleine",
     description: "Maîtrise 50 notions, tous cours confondus.",
     earned: (stats) => stats.masteredConcepts >= 50,
+  },
+  {
+    achievementId: "rumble-clear",
+    title: "Survivant",
+    description: "Boucle ton premier Rumble, avec au moins une vie en réserve.",
+    earned: (stats) => stats.clear,
+  },
+  {
+    achievementId: "rumble-perfect-clear",
+    title: "Intouchable",
+    description: "Boucle un Rumble sans perdre une seule vie.",
+    earned: (stats) => stats.perfectClear,
   },
 ];
 
