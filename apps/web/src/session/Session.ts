@@ -34,6 +34,7 @@ import { MatchPairs } from "./MatchPairs.ts";
 import { LoloScene } from "../components/LoloScene.ts";
 import { MasteredBurst, masteredBurstDuration, masteredNames } from "./MasteredBurst.ts";
 import { PickOnMap } from "./PickOnMap.ts";
+import { LivesMeter } from "./LivesMeter.ts";
 import { milestonePitch, RunMeter } from "./RunMeter.ts";
 import { Timeline } from "./Timeline.ts";
 import { PeriodicTable } from "./PeriodicTable.ts";
@@ -86,7 +87,7 @@ export const SessionProps = Schema.Struct({
   courseId: Schema.String,
   /** The Course's colour, worn by the progress bar, Introduction cards and picked options. */
   color: CourseColor,
-  /** The Lesson a Regular Session is played in; null for Weak spots, which spans the Course. */
+  /** The Lesson a Regular Session is played in; null for Weak spots and Rumbles, which span the Course. */
   lessonId: Schema.NullOr(Schema.String),
   kind: SessionKind,
   muted: Schema.Boolean,
@@ -634,6 +635,7 @@ const SessionHeader = (
             .attr("aria-hidden", "true")
             .children(h.div.class("progress-track"))
         : ProgressBar(h, model.progress),
+      model?.progress.lives !== undefined && LivesMeter(h, model.progress.lives),
       model === null
         ? RunMeter(h, 0, null, "starting")
         : RunMeter(h, model.run, model.answered?.feedback.runMilestone ?? null, answerKey(model)),

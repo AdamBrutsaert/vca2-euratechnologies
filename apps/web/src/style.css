@@ -5227,3 +5227,19 @@ button.lesson-badge {
     }
   }
 }
+
+/* The Rumble on the Course page, until a Lesson is Completed: disabled, with why. */
+.rumble-locked {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rumble-locked > .button {
+  color: var(--color-text-secondary);
+}
+
+.rumble-locked-reason {
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+  text-align: center;
+}

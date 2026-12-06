@@ -154,7 +154,7 @@ export const AppModel = Schema.Struct({
   sessions: Schema.Int,
   /** The kind of the Session started last. */
   sessionKind: SessionKind,
-  /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
+  /** The Lesson of the Session started last; null for Weak spots and Rumbles, which span the Course. */
   lessonId: Schema.NullOr(Schema.String),
   /** The Lesson whose page shows, or showed last; a Lesson of `course`. */
   lessonPageId: Schema.NullOr(Schema.String),
@@ -239,6 +239,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ToggledTag: { tag: Schema.String },
   ClickedClearFilters: {},
   ClickedWeakSpots: {},
+  ClickedRumble: {},
   /** A Locked Lesson can't be played: touching it only explains why. */
   TouchedLockedLesson: { lessonId: Schema.String },
   ClickedPlayAgain: {},
@@ -644,6 +645,35 @@ const screenTips = (
 const loloPopupOf = (model: typeof AppModel.Type) =>
   popupsWait(model.tips) ? undefined : model.loloPopups[0];
 
+/** The id of the line explaining why the Rumble can't be started yet. */
+const rumbleLockedId = "rumble-locked-reason";
+
+/**
+ * The Rumble entry point on the Course page. Until a Lesson is Completed it
+ * stays in place, disabled but focusable, with the reason read along with it.
+ */
+const RumbleButton = (h: Html.H<typeof AppMessage.Type>, available: boolean) =>
+  available
+    ? h.button
+        .class("button button-secondary")
+        .attr("type", "button")
+        .on("click", AppMessage.ClickedRumble())
+        .children(Icon(h, "heart"), "Rumble")
+    : h.div.class("rumble-locked").children(
+        h.button
+          .class("button button-secondary")
+          .attrs({
+            type: "button",
+            "aria-disabled": "true",
+            "aria-describedby": rumbleLockedId,
+          })
+          .children(Icon(h, "lock"), "Rumble"),
+        h.p
+          .class("rumble-locked-reason")
+          .attr("id", rumbleLockedId)
+          .children("Termine une leçon pour débloquer le Rumble."),
+      );
+
 /** The Account entry point: who is signed in, or an invitation to sign in. */
 const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
   account._tag !== "Loading" &&
@@ -902,6 +932,14 @@ export const AppNoDeps = Html.component({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "WeakSpots" as const,
+        lessonId: () => null,
+        ...leaveCoursePage,
+      }).viewTransition(sessionIn),
+    ClickedRumble: ($) =>
+      $.evolve({
+        screen: () => "session" as const,
+        sessions: (n) => n + 1,
+        sessionKind: () => "Rumble" as const,
         lessonId: () => null,
         ...leaveCoursePage,
       }).viewTransition(sessionIn),
@@ -1246,18 +1284,20 @@ export const AppNoDeps = Html.component({
             model.courseProgress._tag === "Loaded" &&
               HomeCourseProgress(h, model.course, model.courseProgress.progress, model),
           ),
-          // Each Lesson has its own play button; Weak spots spans the whole Course, so it sits here,
-          // offered only when there is something In progress to drill.
-          offersWeakSpots(model.courseProgress) &&
+          // Each Lesson has its own play button; Weak spots and the Rumble span the whole Course,
+          // so they sit here: Weak spots offered only when there is something In progress to drill.
+          model.courseProgress._tag === "Loaded" &&
             h.div
               .class("page-footer")
               .children(
-                h.button
-                  .class("button button-secondary")
-                  .attr("type", "button")
-                  .attrs(tipAnchor("weak-spots"))
-                  .on("click", AppMessage.ClickedWeakSpots())
-                  .children("Points faibles"),
+                offersWeakSpots(model.courseProgress) &&
+                  h.button
+                    .class("button button-secondary")
+                    .attr("type", "button")
+                    .attrs(tipAnchor("weak-spots"))
+                    .on("click", AppMessage.ClickedWeakSpots())
+                    .children("Points faibles"),
+                RumbleButton(h, model.courseProgress.progress.rumbleAvailable),
               ),
           model.courseProgress._tag === "FailedToLoad" &&
             h.div
