@@ -66,6 +66,8 @@ test("Course progress counts Mastered, In progress and Unseen Concepts, overall 
     dailyGoal: expect.anything(),
     // Checked in xp.test.ts.
     xp: expect.anything(),
+    // Checked in rumble.test.ts.
+    rumbleAvailable: expect.anything(),
   });
 });
 

@@ -34,6 +34,7 @@ import { MatchPairs } from "./MatchPairs.ts";
 import { LoloScene } from "../components/LoloScene.ts";
 import { MasteredBurst, masteredBurstDuration, masteredNames } from "./MasteredBurst.ts";
 import { PickOnMap } from "./PickOnMap.ts";
+import { LivesMeter } from "./LivesMeter.ts";
 import { milestonePitch, RunMeter } from "./RunMeter.ts";
 import { Timeline } from "./Timeline.ts";
 import { PeriodicTable } from "./PeriodicTable.ts";
@@ -67,6 +68,8 @@ const Playing = {
   wrongInARow: Schema.Int,
   /** The Concept Mastered burst is over the feedback; it goes by itself. */
   masteredBurst: Schema.Boolean,
+  /** The Rumble is being quit: whatever else the server answers is ignored until its summary comes. */
+  quitting: Schema.Boolean,
 };
 
 export const SessionModel = Schema.TaggedUnion({
@@ -86,7 +89,7 @@ export const SessionProps = Schema.Struct({
   courseId: Schema.String,
   /** The Course's colour, worn by the progress bar, Introduction cards and picked options. */
   color: CourseColor,
-  /** The Lesson a Regular Session is played in; null for Weak spots, which spans the Course. */
+  /** The Lesson a Regular Session is played in; null for Weak spots and Rumbles, which span the Course. */
   lessonId: Schema.NullOr(Schema.String),
   kind: SessionKind,
   muted: Schema.Boolean,
@@ -115,6 +118,9 @@ export const SessionMessage = UiSchema.TaggedEnum({
   LostSession: {},
   ClickedContinue: {},
   ClickedLeave: {},
+  ClickedQuitRumble: {},
+  SucceededQuitRumble: { summary: SessionSummary },
+  FailedQuitRumble: {},
   ClickedMute: {},
 });
 
@@ -193,6 +199,27 @@ export class SubmitAnswer extends Command.Service<SubmitAnswer>()("session/Submi
   );
 }
 
+/** Quits the Rumble in play: it ends as if its last Life were lost, with its summary. */
+export class QuitRumble extends Command.Service<QuitRumble>()("session/QuitRumble", {
+  args: { sessionId: Schema.String },
+  success: SessionMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpApiClient.make(Api);
+      return ({ sessionId }) =>
+        client.sessions
+          .quit({ params: { sessionId }, payload: { timeZone: browserTimeZone() } })
+          .pipe(
+            Effect.match({
+              onSuccess: (summary) => SessionMessage.SucceededQuitRumble({ summary }),
+              onFailure: () => SessionMessage.FailedQuitRumble(),
+            }),
+          );
+    }),
+  );
+}
+
 /** The heading of whatever step is on screen; focus moves to it on each step. */
 const StepHeading = Html.ref("Session.stepHeading", "h1");
 const ContinueButton = Html.ref("Session.continue", "button");
@@ -219,18 +246,24 @@ const currentIntroduction = (model: PlayingModel): Introduction | undefined =>
 /** Whether the Exercise is a Recall Game: one Tip explains them all. */
 const isRecallGame = (model: PlayingModel) => recallGames.has(model.exercise.game._tag);
 
+/** Whether the Session is a Rumble: only a Rumble's Progress carries Lives. */
+const isRumble = (model: PlayingModel) => model.progress.lives !== undefined;
+
 /**
- * The Tips the step on screen explains: the Introduction card, or a Recall
- * Game. The app shows each the first time only.
+ * The Tips the step on screen explains: a Rumble's Lives, the Introduction
+ * card, or a Recall Game. The app shows each the first time only.
  */
 const stepTips = (model: SessionModel) =>
   model._tag !== "Playing"
     ? []
-    : currentIntroduction(model) !== undefined
-      ? [SessionEvents.ReachedTip({ tip: "introduction" })]
-      : isRecallGame(model) && model.answered === null
-        ? [SessionEvents.ReachedTip({ tip: "recall-game" })]
-        : [];
+    : [
+        ...(isRumble(model) ? [SessionEvents.ReachedTip({ tip: "rumble" })] : []),
+        ...(currentIntroduction(model) !== undefined
+          ? [SessionEvents.ReachedTip({ tip: "introduction" })]
+          : isRecallGame(model) && model.answered === null
+            ? [SessionEvents.ReachedTip({ tip: "recall-game" })]
+            : []),
+      ];
 
 /**
  * Tells one answer from the next, Retries of the same Exercise included, so
@@ -278,6 +311,7 @@ export const SessionNoDeps = Html.component({
         // A replaced Session carries on the mistakes the Learner was on.
         wrongInARow: $.model._tag === "Playing" ? $.model.wrongInARow : 0,
         masteredBurst: false,
+        quitting: false,
       });
       return $.set(model)
         .run(focusStepOf(model))
@@ -398,7 +432,7 @@ export const SessionNoDeps = Html.component({
     },
     SucceededSubmitAnswer: ($, { answered }) => {
       const model = $.model;
-      if (model._tag !== "Playing") return model;
+      if (model._tag !== "Playing" || model.quitting) return model;
       const right = answered.feedback.verdict === "correct";
       const mastered = masteredNames(answered.feedback).length > 0;
       const milestone = answered.feedback.runMilestone;
@@ -427,20 +461,22 @@ export const SessionNoDeps = Html.component({
         )
         .emit(
           ...(cue === null ? [] : [SessionEvents.ReachedLoloMoment({ cue })]),
-          // A wrong answer comes back as a Retry: the first one gets its Tip.
-          ...(right ? [] : [SessionEvents.ReachedTip({ tip: "retry" })]),
+          // A wrong answer comes back as a Retry, but for a Rumble: the first one gets its Tip.
+          ...(right || isRumble(model) ? [] : [SessionEvents.ReachedTip({ tip: "retry" })]),
         );
     },
     LostSession: ($) =>
-      // Stays on screen, so the notice lands in a live region that is already there.
-      $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
-        StartSession.make({
-          learnerId: $.props.learnerId,
-          courseId: $.props.courseId,
-          lessonId: $.props.lessonId,
-          kind: $.props.kind,
-        }),
-      ),
+      $.model._tag === "Playing" && $.model.quitting
+        ? $.model
+        : // Stays on screen, so the notice lands in a live region that is already there.
+          $.set(playing($.model, (model) => ({ ...model, replacedLostSession: true }))).run(
+            StartSession.make({
+              learnerId: $.props.learnerId,
+              courseId: $.props.courseId,
+              lessonId: $.props.lessonId,
+              kind: $.props.kind,
+            }),
+          ),
     FailedSubmitAnswer: ($) =>
       $.set(playing($.model, (model) => ({ ...model, picked: null, failedToSubmit: true }))),
     ClickedContinue: ($) => {
@@ -469,6 +505,22 @@ export const SessionNoDeps = Html.component({
     EndedMasteredBurst: ($) =>
       $.set(playing($.model, (model) => ({ ...model, masteredBurst: false }))),
     ClickedLeave: ($) => $.emit(SessionEvents.RequestedLeave()),
+    // Quitting a Rumble ends it on the server, which sums it up like one out of Lives.
+    ClickedQuitRumble: ($) => {
+      const model = $.model;
+      if (model._tag !== "Playing") return $.emit(SessionEvents.RequestedLeave());
+      if (model.quitting) return model;
+      // The last answer has ended it already: its summary is here.
+      const next = model.answered?.next;
+      if (next?._tag === "Finished")
+        return $.emit(SessionEvents.Finished({ summary: next.summary }));
+      return $.set({ ...model, quitting: true }).run(
+        QuitRumble.make({ sessionId: model.sessionId }),
+      );
+    },
+    SucceededQuitRumble: ($, { summary }) => $.emit(SessionEvents.Finished({ summary })),
+    // Its answers count already: leaving reloads the Course progress they moved.
+    FailedQuitRumble: ($) => $.emit(SessionEvents.RequestedLeave()),
     ClickedMute: ($) => $.emit(SessionEvents.ToggledMute()),
   },
   subscriptions: ({ model, props }) => [
@@ -606,11 +658,11 @@ export const SessionNoDeps = Html.component({
 });
 
 export const Session = SessionNoDeps.pipe(
-  Component.provide([StartSession.layer, SubmitAnswer.layer, PlaySound.layer]),
+  Component.provide([StartSession.layer, SubmitAnswer.layer, QuitRumble.layer, PlaySound.layer]),
 );
 
 /**
- * The way out, the Session's progress (an empty track while it starts), the
+ * The way out (for a Rumble under way, quitting it), the Session's progress (an empty track while it starts), the
  * Run meter (cold while it starts) and the sound toggle. It takes the place of
  * the Lesson's card as the Session slides in.
  */
@@ -618,15 +670,24 @@ const SessionHeader = (
   h: Html.H<typeof SessionMessage.Type>,
   props: typeof SessionProps.Type,
   model: PlayingModel | null,
-) =>
-  h.header
+) => {
+  // Once started, a Rumble is quit: it ends with its summary rather than just closing.
+  const quitsRumble = model !== null && isRumble(model);
+  return h.header
     .class("session-header")
     .style(props.lessonId === null ? {} : lessonTransition(props.lessonId))
     .children(
       h.button
         .class("icon-button")
-        .attrs({ type: "button", "aria-label": "Quitter la session" })
-        .on("click", SessionMessage.ClickedLeave())
+        .attrs({
+          type: "button",
+          "aria-label": quitsRumble ? "Quitter le Rumble" : "Quitter la session",
+        })
+        .attr("aria-disabled", quitsRumble ? (model.quitting ? "true" : "false") : undefined)
+        .on(
+          "click",
+          quitsRumble ? SessionMessage.ClickedQuitRumble() : SessionMessage.ClickedLeave(),
+        )
         .children(Icon(h, "cross")),
       model === null
         ? h.div
@@ -634,11 +695,13 @@ const SessionHeader = (
             .attr("aria-hidden", "true")
             .children(h.div.class("progress-track"))
         : ProgressBar(h, model.progress),
+      model?.progress.lives !== undefined && LivesMeter(h, model.progress.lives),
       model === null
         ? RunMeter(h, 0, null, "starting")
         : RunMeter(h, model.run, model.answered?.feedback.runMilestone ?? null, answerKey(model)),
       MuteToggle(h, props.muted, SessionMessage.ClickedMute()),
     );
+};
 
 const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => {
   const total = progress.answered + progress.remaining;

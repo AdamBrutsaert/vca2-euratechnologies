@@ -31,7 +31,7 @@ One body of knowledge, such as Pays du monde or Antiquité, labelled with one or
 _Avoid_: Curriculum, path, track, theme, period
 
 **Tag**:
-A label that groups **Courses** across the catalogue so a **Learner** can filter them, such as a field of school knowledge (Géographie, Histoire, Sciences) or something cutting across fields (Cartes, Dates). A Course has one or more, and a Tag can be on many Courses. Each Tag has its own colour, which several Tags may share. A Course's first Tag is its **main Tag** and gives the Course its colour. Tags play no part in a **Session**: **Reviews** and **Weak spots Sessions** stay within one **Course**.
+A label that groups **Courses** across the catalogue so a **Learner** can filter them, such as a field of school knowledge (Géographie, Histoire, Sciences) or something cutting across fields (Cartes, Dates). A Course has one or more, and a Tag can be on many Courses. Each Tag has its own colour, which several Tags may share. A Course's first Tag is its **main Tag** and gives the Course its colour. Tags play no part in a **Session**: **Reviews**, **Weak spots Sessions** and **Rumbles** stay within one **Course**.
 _Avoid_: Subject, category, label, matter, domain, discipline
 
 **Prerequisite**:
@@ -41,12 +41,24 @@ _Avoid_: Requirement, dependency, parent
 ### Play
 
 **Session**:
-One sitting of play inside one **Lesson**, built from the **Learner**'s state, ending with a summary. A regular Session introduces the **Lesson**'s new **Concepts**, practices its ones still being learned and mixes in **Reviews**, mostly from the same **Lesson**.
+One sitting of play inside one **Lesson**, built from the **Learner**'s state, ending with a summary. It is **finished** when it reaches its end, not when the **Learner** quits it or, in a **Rumble**, runs out of **Lives**. A regular Session introduces the **Lesson**'s new **Concepts**, practices its ones still being learned and mixes in **Reviews**, mostly from the same **Lesson**.
 _Avoid_: Lesson, round, quiz
 
 **Weak spots Session**:
 A **Session** across a whole **Course** rather than one **Lesson**, leaving out its **Locked** Lessons, made only of **In progress** **Concepts**, picked by how recently they were answered wrong and how low their **Mastery** is. It has no **Introductions** and no **Reviews**.
 _Avoid_: Mistakes session, practice session, catch-up
+
+**Rumble**:
+A **Session** across a whole **Course**, made of every **Concept** of its **Completed** **Lessons**, whatever their **Mastery** now, shuffled and each asked once before any comes back. It has a fixed number of **Exercises**, no **Introductions**, no **Reviews** and no **Retries**: a wrong answer costs one of its **Lives** instead. It ends when the **Learner** runs out of **Lives** or quits, or with a **Clear**, and only a Clear finishes it. Each Course keeps the Learner's best Rumble: the most **Exercises** answered right in one, a **Clear** beating any that is not.
+_Avoid_: Challenge, survival, blitz, marathon
+
+**Life**:
+One of the few wrong answers a **Learner** can afford in a **Rumble**. Each wrong answer costs one, and losing the last ends the Rumble.
+_Avoid_: Heart, chance, try
+
+**Clear**:
+A **Rumble** played to its last **Exercise** with at least one **Life** left. A Clear without losing a single Life is a perfect one.
+_Avoid_: Win, victory, completion
 
 **Exercise**:
 A single prompt the **Learner** answers inside a **Session**, about one or more **Concepts**.
@@ -65,7 +77,7 @@ A **Game** where the **Learner** produces the answer with no options shown, such
 _Avoid_: Hard game
 
 **Retry**:
-An **Exercise** answered wrong and queued again at the end of the same **Session**. It comes back until it is answered correctly, and the **Session** cannot end while any **Retry** is left.
+An **Exercise** answered wrong and queued again at the end of the same **Session**, except in a **Rumble**, where it costs a **Life** instead. It comes back until it is answered correctly, and the **Session** cannot end while any **Retry** is left.
 _Avoid_: Redo, mistake queue
 
 **Run**:
@@ -107,7 +119,7 @@ A **Lesson** whose **Prerequisites** are not all **Completed**. It cannot be pla
 _Avoid_: Closed, unavailable
 
 **Daily goal**:
-The number of **Sessions** of any kind a **Learner** must finish in one day, on their local calendar.
+The number of **Sessions** of any kind a **Learner** must finish in one day, on their local calendar. A **Rumble** counts only when it ends with a **Clear**.
 _Avoid_: Target, quota
 
 **Streak**:
@@ -121,7 +133,7 @@ Points a **Learner** earns by playing: for each **Exercise** answered right the 
 _Avoid_: Score, points
 
 **Achievement**:
-A one-time reward a **Learner** unlocks by reaching a milestone, such as a seven-day **Streak** or a **Lesson** **Completed**.
+A one-time reward a **Learner** unlocks by reaching a milestone, such as a seven-day **Streak**, a **Lesson** **Completed** or a first **Clear**.
 _Avoid_: Badge, trophy, medal
 
 **League**:
@@ -135,7 +147,7 @@ _Avoid_: Rank, tier, level
 ### Guidance
 
 **Tip**:
-A one-time explanation Lolo, the app's mascot, gives the first time a **Learner** meets a part of the app, such as a **Locked** **Lesson**, a **Retry** or the **Streak**. Once seen it does not come back, unless the Learner asks to see the Tips again. Unlike an **Introduction**, it teaches the app, not a **Concept**.
+A one-time explanation Lolo, the app's mascot, gives the first time a **Learner** meets a part of the app, such as a **Locked** **Lesson**, a **Retry**, the **Streak** or a first **Rumble**. Once seen it does not come back, unless the Learner asks to see the Tips again. Unlike an **Introduction**, it teaches the app, not a **Concept**.
 _Avoid_: Onboarding (for one Tip), tutorial, hint, coach mark
 
 ### People

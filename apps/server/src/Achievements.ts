@@ -1,11 +1,15 @@
-import type { AchievementListing } from "@vca2/contracts";
+import type { AchievementListing, RumbleOutcome } from "@vca2/contracts";
 
 /** What Achievements are judged on, as a Session ends: that Session included. */
 export interface LearnerStats {
+  /** Whether the Session that just ended was finished: a Rumble that isn't a Clear isn't. */
+  readonly finishedSession: boolean;
   /** Whether the Session that just ended had every Exercise right the first time. */
   readonly perfectSession: boolean;
   /** The longest Run of the Session that just ended. */
   readonly bestRun: number;
+  /** How the Session that just ended went, when it was a Rumble. */
+  readonly rumbleOutcome: RumbleOutcome | undefined;
   /** The Learner's Streak, in days. */
   readonly streak: number;
   /** Every XP the Learner has earned. */
@@ -25,15 +29,19 @@ export const statsOf = (input: {
   readonly lessons: ReadonlyArray<{ readonly conceptIds: ReadonlyArray<string> }>;
   readonly masteryOf: ReadonlyMap<string, number>;
   readonly masteryThreshold: number;
+  readonly finishedSession: boolean;
   readonly perfectSession: boolean;
   readonly bestRun: number;
+  readonly rumbleOutcome: RumbleOutcome | undefined;
   readonly streak: number;
   readonly xp: number;
 }): LearnerStats => {
   const isMastered = (id: string) => (input.masteryOf.get(id) ?? 0) >= input.masteryThreshold;
   return {
+    finishedSession: input.finishedSession,
     perfectSession: input.perfectSession,
     bestRun: input.bestRun,
+    rumbleOutcome: input.rumbleOutcome,
     streak: input.streak,
     xp: input.xp,
     masteredConcepts: input.lessons.flatMap(({ conceptIds }) => conceptIds.filter(isMastered))
@@ -58,7 +66,7 @@ export const achievements: ReadonlyArray<Achievement> = [
     achievementId: "first-session",
     title: "Premier plongeon",
     description: "Termine ta première session.",
-    earned: () => true,
+    earned: (stats) => stats.finishedSession,
   },
   {
     achievementId: "perfect-session",
@@ -113,6 +121,18 @@ export const achievements: ReadonlyArray<Achievement> = [
     title: "Tête bien pleine",
     description: "Maîtrise 50 notions, tous cours confondus.",
     earned: (stats) => stats.masteredConcepts >= 50,
+  },
+  {
+    achievementId: "rumble-clear",
+    title: "Survivant",
+    description: "Boucle ton premier Rumble, avec au moins une vie en réserve.",
+    earned: (stats) => stats.rumbleOutcome === "Clear" || stats.rumbleOutcome === "PerfectClear",
+  },
+  {
+    achievementId: "rumble-perfect-clear",
+    title: "Intouchable",
+    description: "Boucle un Rumble sans perdre une seule vie.",
+    earned: (stats) => stats.rumbleOutcome === "PerfectClear",
   },
 ];
 

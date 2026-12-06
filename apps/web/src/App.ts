@@ -31,6 +31,7 @@ import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloP
 import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { divisionNames, LeagueView } from "./league/LeagueView.ts";
 import { browserTimeZone, forgetLearnerId } from "./learner.ts";
+import { bestRumbleText } from "./session/bestRumble.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { LessonGraph } from "./progress/LessonGraph.ts";
 import { LessonOpening, lessonOpeningSequence } from "./progress/lessonOpening.ts";
@@ -154,7 +155,7 @@ export const AppModel = Schema.Struct({
   sessions: Schema.Int,
   /** The kind of the Session started last. */
   sessionKind: SessionKind,
-  /** The Lesson of the Session started last; null for Weak spots, which spans the Course. */
+  /** The Lesson of the Session started last; null for Weak spots and Rumbles, which span the Course. */
   lessonId: Schema.NullOr(Schema.String),
   /** The Lesson whose page shows, or showed last; a Lesson of `course`. */
   lessonPageId: Schema.NullOr(Schema.String),
@@ -239,6 +240,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ToggledTag: { tag: Schema.String },
   ClickedClearFilters: {},
   ClickedWeakSpots: {},
+  ClickedRumble: {},
   /** A Locked Lesson can't be played: touching it only explains why. */
   TouchedLockedLesson: { lessonId: Schema.String },
   ClickedPlayAgain: {},
@@ -644,6 +646,41 @@ const screenTips = (
 const loloPopupOf = (model: typeof AppModel.Type) =>
   popupsWait(model.tips) ? undefined : model.loloPopups[0];
 
+/** The id of the line under the Rumble entry point: why it is locked, or the best Rumble. */
+const rumbleCaptionId = "rumble-caption";
+
+/**
+ * The Rumble entry point on the Course page, with the Course's best Rumble
+ * under it once one was played. Until a Lesson is Completed it stays in
+ * place, disabled but focusable, with the reason read along with it.
+ */
+const RumbleButton = (h: Html.H<typeof AppMessage.Type>, progress: CourseProgress) => {
+  const { rumbleAvailable, bestRumble } = progress;
+  const caption = (text: string) =>
+    h.p.class("rumble-caption").attr("id", rumbleCaptionId).children(text);
+  return rumbleAvailable
+    ? h.div.class("rumble-entry").children(
+        h.button
+          .class("button button-secondary")
+          .attr("type", "button")
+          .attrs(bestRumble === undefined ? {} : { "aria-describedby": rumbleCaptionId })
+          .on("click", AppMessage.ClickedRumble())
+          .children(Icon(h, "heart"), "Rumble"),
+        bestRumble !== undefined && caption(bestRumbleText(bestRumble)),
+      )
+    : h.div.class("rumble-entry rumble-locked").children(
+        h.button
+          .class("button button-secondary")
+          .attrs({
+            type: "button",
+            "aria-disabled": "true",
+            "aria-describedby": rumbleCaptionId,
+          })
+          .children(Icon(h, "lock"), "Rumble"),
+        caption("Termine une leçon pour débloquer le Rumble."),
+      );
+};
+
 /** The Account entry point: who is signed in, or an invitation to sign in. */
 const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
   account._tag !== "Loading" &&
@@ -902,6 +939,14 @@ export const AppNoDeps = Html.component({
         screen: () => "session" as const,
         sessions: (n) => n + 1,
         sessionKind: () => "WeakSpots" as const,
+        lessonId: () => null,
+        ...leaveCoursePage,
+      }).viewTransition(sessionIn),
+    ClickedRumble: ($) =>
+      $.evolve({
+        screen: () => "session" as const,
+        sessions: (n) => n + 1,
+        sessionKind: () => "Rumble" as const,
         lessonId: () => null,
         ...leaveCoursePage,
       }).viewTransition(sessionIn),
@@ -1246,18 +1291,20 @@ export const AppNoDeps = Html.component({
             model.courseProgress._tag === "Loaded" &&
               HomeCourseProgress(h, model.course, model.courseProgress.progress, model),
           ),
-          // Each Lesson has its own play button; Weak spots spans the whole Course, so it sits here,
-          // offered only when there is something In progress to drill.
-          offersWeakSpots(model.courseProgress) &&
+          // Each Lesson has its own play button; Weak spots and the Rumble span the whole Course,
+          // so they sit here: Weak spots offered only when there is something In progress to drill.
+          model.courseProgress._tag === "Loaded" &&
             h.div
               .class("page-footer")
               .children(
-                h.button
-                  .class("button button-secondary")
-                  .attr("type", "button")
-                  .attrs(tipAnchor("weak-spots"))
-                  .on("click", AppMessage.ClickedWeakSpots())
-                  .children("Points faibles"),
+                offersWeakSpots(model.courseProgress) &&
+                  h.button
+                    .class("button button-secondary")
+                    .attr("type", "button")
+                    .attrs(tipAnchor("weak-spots"))
+                    .on("click", AppMessage.ClickedWeakSpots())
+                    .children("Points faibles"),
+                RumbleButton(h, model.courseProgress.progress),
               ),
           model.courseProgress._tag === "FailedToLoad" &&
             h.div

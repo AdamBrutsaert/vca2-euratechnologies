@@ -19,6 +19,14 @@ export const noRun: RunState = { current: 0, best: 0, bonuses: 0 };
 /** The Run of a Session, older Sessions included. */
 export const runOf = (session: LiveSession): RunState => session.run ?? noRun;
 
+/** The Lives of a Rumble in play. */
+export interface RumbleState {
+  /** The Lives left. */
+  readonly lives: number;
+  /** The Lives it started with: a Clear with all of them left is a perfect one. */
+  readonly livesAtStart: number;
+}
+
 /** A Session in play: everything needed to grade its next answer. Plain JSON, so it can be stored. */
 export interface LiveSession {
   readonly learnerId: string;
@@ -27,7 +35,7 @@ export interface LiveSession {
    * the Course catalogue: those can't be continued.
    */
   readonly courseId: string;
-  /** The Lesson a Regular Session is played in (ADR 0004); missing for Weak spots and older Sessions. */
+  /** The Lesson a Regular Session is played in (ADR 0004); missing for Weak spots, Rumbles and older Sessions. */
   readonly lessonId?: string;
   /**
    * The Learner's time zone, as last sent: it decides their local day. Its
@@ -49,6 +57,11 @@ export interface LiveSession {
   readonly firstTriesCorrect: number;
   /** The Run so far; missing from older Sessions, read it with `runOf`. */
   readonly run?: RunState;
+  /**
+   * Only in a Rumble, and what makes a Session one: it never queues Retries,
+   * and its Exercises answered right are its `firstTriesCorrect`.
+   */
+  readonly rumble?: RumbleState;
   /** The Concepts already Mastered when the Session started. */
   readonly masteredAtStart: ReadonlyArray<string>;
   /** The Lessons of the Course Completed when the Session started; missing from older Sessions. */

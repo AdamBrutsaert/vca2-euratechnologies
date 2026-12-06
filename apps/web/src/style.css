@@ -4911,11 +4911,13 @@ button.lesson-badge {
     position: static;
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     justify-content: flex-end;
     padding: 0 var(--gutter) var(--space-8);
   }
 
-  .page-footer > .button {
+  .page-footer > .button,
+  .page-footer > .rumble-entry > .button {
     min-width: 12rem;
   }
 
@@ -5226,4 +5228,33 @@ button.lesson-badge {
       scale: 0.6;
     }
   }
+}
+
+/* The Rumble on the Course page, with the best Rumble under it, or, until a Lesson is Completed, disabled with why. */
+.rumble-entry {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rumble-locked > .button {
+  color: var(--color-text-secondary);
+}
+
+.rumble-caption {
+  color: var(--color-text-secondary);
+  font: var(--text-caption);
+  text-align: center;
+}
+
+/* A Rumble that set the Course's best, on its summary. */
+.summary-rumble-best {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-gold-bg);
+  color: var(--color-on-gold);
+  font-weight: 600;
 }

@@ -234,7 +234,10 @@ export type Feedback = typeof Feedback.Type;
 /** How far through the Session the Learner is. */
 export const Progress = Schema.Struct({
   answered: Schema.Int,
+  /** Exercises still to answer; in a Rumble, what is left of its fixed length. */
   remaining: Schema.Int,
+  /** The Lives left: only in a Rumble. */
+  lives: Schema.optionalKey(Schema.Int),
 });
 export type Progress = typeof Progress.Type;
 
@@ -246,9 +249,10 @@ export const TimeZone = Schema.String;
 
 /**
  * What a Session is built from: `Regular` introduces, practises and reviews;
- * `WeakSpots` practises only In progress Concepts, the weakest first.
+ * `WeakSpots` practises only In progress Concepts, the weakest first;
+ * `Rumble` asks every Concept of the Course's Completed Lessons, with a few Lives.
  */
-export const SessionKind = Schema.Literals(["Regular", "WeakSpots"]);
+export const SessionKind = Schema.Literals(["Regular", "WeakSpots", "Rumble"]);
 export type SessionKind = typeof SessionKind.Type;
 
 export const StartSessionRequest = Schema.Struct({
@@ -261,7 +265,7 @@ export const StartSessionRequest = Schema.Struct({
   courseId: Schema.String,
   /**
    * The Lesson of the Course to play (ADR 0004): required for a `Regular`
-   * Session. A `WeakSpots` Session draws from the whole Course, whatever it says.
+   * Session. `WeakSpots` and `Rumble` Sessions draw from the whole Course, whatever it says.
    */
   lessonId: Schema.optionalKey(Schema.String),
   /** `Regular` when missing. */
@@ -282,6 +286,12 @@ export const AnswerRequest = Schema.Struct({
   timeZone: Schema.optionalKey(TimeZone),
 });
 export type AnswerRequest = typeof AnswerRequest.Type;
+
+/** Quitting a Rumble: the Learner's time zone decides their local day, as for an answer. */
+export const QuitRequest = Schema.Struct({
+  timeZone: Schema.optionalKey(TimeZone),
+});
+export type QuitRequest = typeof QuitRequest.Type;
 
 /** How many Concepts of a group are Mastered, In progress and Unseen. */
 export const ConceptCounts = Schema.Struct({
@@ -349,6 +359,21 @@ export const DailyGoal = Schema.Struct({
 export type DailyGoal = typeof DailyGoal.Type;
 
 /**
+ * A Course's best Rumble: the most Exercises answered right in one, and
+ * whether it was a Clear. A Clear always beats a Rumble that isn't one, and
+ * between two of the same kind the higher count wins.
+ */
+export const BestRumble = Schema.Struct({
+  /** Exercises answered right. */
+  correct: Schema.Int,
+  /** Whether it was a Clear. */
+  cleared: Schema.Boolean,
+  /** The fixed number of Exercises of that Rumble. */
+  length: Schema.Int,
+});
+export type BestRumble = typeof BestRumble.Type;
+
+/**
  * Where a Learner stands in the whole Course, and in each Lesson; and, across
  * Courses, on their Daily goal and XP.
  */
@@ -359,6 +384,10 @@ export const CourseProgress = Schema.Struct({
   dailyGoal: DailyGoal,
   /** Every XP the Learner has earned, in every Course; never decreases. */
   xp: Schema.Int,
+  /** Whether a Rumble can be started: a Lesson of the Course is Completed. */
+  rumbleAvailable: Schema.Boolean,
+  /** The Learner's best Rumble in the Course: missing when they have never played one. */
+  bestRumble: Schema.optionalKey(BestRumble),
 });
 export type CourseProgress = typeof CourseProgress.Type;
 
@@ -445,6 +474,30 @@ export const SessionLeagueChange = Schema.Struct({
 });
 export type SessionLeagueChange = typeof SessionLeagueChange.Type;
 
+/**
+ * How a Rumble ended: a Clear with no Life lost (`PerfectClear`), a `Clear`
+ * with some lost, its last Life lost (`OutOfLives`), or the Learner quit it
+ * with a Life left (`Quit`). Only a Clear, perfect or not, finishes a Rumble.
+ */
+export const RumbleOutcome = Schema.Literals(["PerfectClear", "Clear", "OutOfLives", "Quit"]);
+export type RumbleOutcome = typeof RumbleOutcome.Type;
+
+/** How a Rumble went, shown in its summary. */
+export const RumbleResult = Schema.Struct({
+  outcome: RumbleOutcome,
+  /** Exercises answered right. */
+  correct: Schema.Int,
+  /** Its fixed number of Exercises. */
+  length: Schema.Int,
+  /** The Course's best Rumble before this one: missing when it was the first. */
+  bestBefore: Schema.optionalKey(BestRumble),
+  /** The Course's best Rumble after this one. */
+  bestAfter: BestRumble,
+  /** Whether this Rumble set the Course's best: it beat `bestBefore`, or was the first. */
+  newBest: Schema.Boolean,
+});
+export type RumbleResult = typeof RumbleResult.Type;
+
 /** How the Session went, shown when it ends. */
 export const SessionSummary = Schema.Struct({
   /** Exercises answered right the first time they were asked; Retries don't count. */
@@ -464,18 +517,27 @@ export const SessionSummary = Schema.Struct({
   lessonsOpened: Schema.Array(LessonName),
   /** Course progress, the Daily goal and the XP total, this Session included. */
   courseProgress: CourseProgress,
-  /** Whether finishing this Session is what met today's Daily goal. */
+  /** Whether finishing this Session is what met today's Daily goal; a Rumble that isn't a Clear never does. */
   dailyGoalJustMet: Schema.Boolean,
-  /** XP this Session earned: per Exercise right the first time, plus the finishing and perfect bonuses. */
+  /**
+   * XP this Session earned: per Exercise right the first time and Run
+   * milestones, plus the finishing and perfect bonuses when it was finished.
+   */
   xpEarned: Schema.Int,
   /** The Achievements this Session unlocked, in catalogue order; each unlocks only once. */
   achievementsUnlocked: Schema.Array(AchievementListing),
   /** Where the Session moved the Account in this week's League; null when anonymous. */
   league: Schema.NullOr(SessionLeagueChange),
+  /** How the Rumble went: only for a Rumble. */
+  rumble: Schema.optionalKey(RumbleResult),
 });
 export type SessionSummary = typeof SessionSummary.Type;
 
-/** What comes after an answer: another Exercise, or the end of the Session. */
+/**
+ * What comes after an answer: another Exercise, or the end of the Session.
+ * `Finished` comes at any end, a Rumble's last Life lost included: its summary
+ * says whether the Rumble was Cleared.
+ */
 export const Next = Schema.TaggedUnion({
   NextExercise: { exercise: Exercise, progress: Progress },
   Finished: { progress: Progress, summary: SessionSummary },
@@ -504,6 +566,20 @@ export class ExerciseNotCurrent extends Schema.TaggedError<ExerciseNotCurrent>()
 export class NothingInProgress extends Schema.TaggedError<NothingInProgress>()(
   "NothingInProgress",
   { learnerId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
+/** A Rumble was asked for, but the Learner has no Completed Lesson in the Course. */
+export class NoLessonCompleted extends Schema.TaggedError<NoLessonCompleted>()(
+  "NoLessonCompleted",
+  { courseId: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
+/** Only a Rumble can be quit: other kinds of Session are played to their end. */
+export class NotARumble extends Schema.TaggedError<NotARumble>()(
+  "NotARumble",
+  { sessionId: Schema.String },
   { httpApiStatus: 409 },
 ) {}
 
@@ -551,6 +627,7 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
         LessonNotFound,
         LessonLocked,
         NothingInProgress,
+        NoLessonCompleted,
         LearnerBelongsToAccount,
       ],
     }),
@@ -561,6 +638,19 @@ export const SessionsGroup = HttpApiGroup.make("sessions")
       payload: AnswerRequest,
       success: AnsweredExercise,
       error: [SessionNotFound, ExerciseNotCurrent],
+    }),
+  )
+  .add(
+    /**
+     * Quits a Rumble in play. It ends just like losing its last Life: the
+     * answers given keep their Mastery changes and XP, but it isn't finished.
+     * A Session already over is gone: `SessionNotFound`.
+     */
+    HttpApiEndpoint.post("quit", "/:sessionId/quit", {
+      params: { sessionId: Schema.String },
+      payload: QuitRequest,
+      success: SessionSummary,
+      error: [SessionNotFound, NotARumble],
     }),
   )
   .prefix("/sessions");
@@ -738,6 +828,7 @@ export const tipIds = [
   "lessons",
   "locked",
   "weak-spots",
+  "rumble",
   "introduction",
   "retry",
   "recall-game",

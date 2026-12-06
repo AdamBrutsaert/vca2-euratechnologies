@@ -1,0 +1,39 @@
+/* A Rumble's Lives: a red Life icon and its count, which pops as a Life is lost. */
+
+.lives-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lives-meter .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-danger-border);
+  fill: currentColor;
+}
+
+.lives-meter[data-empty] .icon {
+  color: var(--color-border-control);
+  fill: none;
+}
+
+.lives-count {
+  display: inline-block;
+  min-width: 1ch;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lives-count {
+    animation: lives-pop 300ms var(--ease-out);
+  }
+}
+
+@keyframes lives-pop {
+  from {
+    scale: 1.4;
+  }
+}

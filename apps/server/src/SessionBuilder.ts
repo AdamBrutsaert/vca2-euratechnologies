@@ -211,6 +211,51 @@ export const buildWeakSpotsSession = Effect.fn("buildWeakSpotsSession")(function
   );
 });
 
+/** Whether a Rumble can be played in a Course: once any of its Lessons is `completed`. */
+export const rumbleAvailable = (completed: ReadonlySet<string>): boolean => completed.size > 0;
+
+/**
+ * Plans a Rumble: `rumbleLength` Exercises about the Concepts of the Course's
+ * `completed` Lessons, whatever their Mastery now, with no Introductions and no
+ * Reviews. The Concepts are shuffled and each is asked once before any comes
+ * back: a pool smaller than the length is shuffled again and goes round again.
+ * Recall Games are used as usual, from the Concept's Mastery; match pairs pair
+ * Concepts of the pool only.
+ */
+export const buildRumble = Effect.fn("buildRumble")(function* (
+  course: CourseShape,
+  completed: ReadonlySet<string>,
+  rows: ReadonlyArray<MasteryRow>,
+  tuning: TuningShape,
+) {
+  const pool = course.lessons
+    .filter(({ id }) => completed.has(id))
+    .flatMap(({ conceptIds }) => conceptIds);
+  const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
+  const slots: Array<Slot> = [];
+  while (pool.length > 0 && slots.length < tuning.rumbleLength) {
+    for (const conceptId of yield* Random.shuffle(pool)) {
+      if (slots.length === tuning.rumbleLength) break;
+      slots.push({
+        conceptId,
+        introduce: false,
+        review: false,
+        recall: (masteryOf.get(conceptId) ?? 0) >= tuning.recallUnlockMastery,
+      });
+    }
+  }
+  const inPool = new Set(pool);
+  return yield* planSlots(
+    course,
+    tuning,
+    course.lessons.flatMap(({ conceptIds }) => conceptIds).filter((id) => masteryOf.has(id)),
+    slots,
+    // A Rumble goes round its pool as often as its length takes: no cap per Concept.
+    exerciseCounter({ ...tuning, exercisesPerConcept: Number.POSITIVE_INFINITY }),
+    (id) => inPool.has(id),
+  );
+});
+
 /** Counts the Exercises each Concept takes part in, so none goes past `exercisesPerConcept`. */
 const exerciseCounter = (tuning: TuningShape) => {
   const uses = new Map<string, number>();

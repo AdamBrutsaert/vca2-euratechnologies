@@ -1,6 +1,13 @@
 import { Html } from "@effect/ui/html";
 import { AchievementsUnlockedView } from "../achievements/AchievementsView.ts";
-import type { ConceptName, LessonName, SessionSummary, TipId } from "@vca2/contracts";
+import type {
+  ConceptName,
+  LessonName,
+  RumbleOutcome,
+  RumbleResult,
+  SessionSummary,
+  TipId,
+} from "@vca2/contracts";
 import { Icon } from "../components/Icon.ts";
 import { Lolo } from "../components/Lolo.ts";
 import { LoloScene } from "../components/LoloScene.ts";
@@ -82,9 +89,57 @@ const SummaryLolo = <M>(h: Html.H<M>, summary: SessionSummary) =>
     ? LoloScene(h, { scene: "perfect-session" })
     : Lolo(h, { expression: "proud" });
 
+/** How each Rumble outcome reads in the summary: its title, and the line under its count. */
+const rumbleCopy: Record<RumbleOutcome, { readonly title: string; readonly detail: string }> = {
+  PerfectClear: {
+    title: "Rumble parfait !",
+    detail: "Rumble bouclé sans perdre une seule vie.",
+  },
+  Clear: {
+    title: "Rumble bouclé !",
+    detail: "Rumble bouclé avec au moins une vie en réserve.",
+  },
+  OutOfLives: {
+    title: "Plus de vies !",
+    detail:
+      "Tu as perdu toutes tes vies avant la fin : ce Rumble ne compte pas pour ton objectif du jour.",
+  },
+  Quit: {
+    title: "Rumble abandonné",
+    detail:
+      "Tu as quitté le Rumble avant la fin : tes bonnes réponses te rapportent leurs XP, mais il ne compte pas pour ton objectif du jour.",
+  },
+};
+
+/** The summary's title: how a Rumble ended, or a Session finished. */
+const titleOf = (rumble: RumbleResult | undefined) =>
+  rumble === undefined ? "Session terminée" : rumbleCopy[rumble.outcome].title;
+
+/**
+ * How a Rumble went: the right answers out of its length, and whether it was
+ * Cleared, perfectly or not. One that ran out of Lives or was quit says why it doesn't
+ * count toward the Daily goal; one that set the Course's best says so.
+ */
+const RumbleResultView = <M>(h: Html.H<M>, rumble: RumbleResult) =>
+  h.section
+    .class("summary-accuracy")
+    .attr("aria-labelledby", "summary-rumble-heading")
+    .children(
+      h.h2
+        .class("section-heading")
+        .attr("id", "summary-rumble-heading")
+        .children("Bonnes réponses"),
+      h.p
+        .class("summary-accuracy-value")
+        .children(`${rumble.correct}\u202f/\u202f${rumble.length}`),
+      h.p.class("summary-accuracy-detail").children(rumbleCopy[rumble.outcome].detail),
+      rumble.newBest &&
+        h.p.class("summary-rumble-best").children(Icon(h, "star"), "Nouveau record !"),
+    );
+
 /**
  * The end of a Session: the Daily goal (celebrated when this Session met it),
- * first-try accuracy, the XP earned, the League place, the Achievements unlocked, the Lessons
+ * first-try accuracy (for a Rumble, how it went), the XP earned, the League place, the Achievements unlocked, the Lessons
  * Completed and opened, the Concepts introduced, the Concepts newly Mastered
  * and how far the Learner is in the Course.
  */
@@ -96,25 +151,27 @@ export const SummaryView = <M>(
   const { correct, total, accuracy } = summary.firstTry;
   return h.div.class("summary-body").children(
     SummaryLolo(h, summary),
-    h.h1.ref(title).class("title").attr("tabindex", "-1").children("Session terminée"),
+    h.h1.ref(title).class("title").attr("tabindex", "-1").children(titleOf(summary.rumble)),
     summary.dailyGoalJustMet
       ? DailyGoalMetView(h, summary.courseProgress.dailyGoal).attrs(tipAnchor("streak"))
       : DailyGoalView(h, summary.courseProgress.dailyGoal),
-    h.section
-      .class("summary-accuracy")
-      .attr("aria-labelledby", "summary-accuracy-heading")
-      .children(
-        h.h2
-          .class("section-heading")
-          .attr("id", "summary-accuracy-heading")
-          .children("Réussite du premier coup"),
-        h.p.class("summary-accuracy-value").children(percent.format(accuracy / 100)),
-        h.p
-          .class("summary-accuracy-detail")
+    summary.rumble !== undefined
+      ? RumbleResultView(h, summary.rumble)
+      : h.section
+          .class("summary-accuracy")
+          .attr("aria-labelledby", "summary-accuracy-heading")
           .children(
-            `${correct} ${plural(correct, "bonne réponse", "bonnes réponses")} sur ${total}`,
+            h.h2
+              .class("section-heading")
+              .attr("id", "summary-accuracy-heading")
+              .children("Réussite du premier coup"),
+            h.p.class("summary-accuracy-value").children(percent.format(accuracy / 100)),
+            h.p
+              .class("summary-accuracy-detail")
+              .children(
+                `${correct} ${plural(correct, "bonne réponse", "bonnes réponses")} sur ${total}`,
+              ),
           ),
-      ),
     XpEarnedView(h, summary).attrs(tipAnchor("xp")),
     LeagueClimbView(h, summary),
     AchievementsUnlockedView(h, summary.achievementsUnlocked),
