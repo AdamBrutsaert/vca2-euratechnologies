@@ -73,7 +73,7 @@ for (const feature of features) {
 const missing = [...courseCodes].filter((code) => !polygonsByCode.has(code));
 if (missing.length > 0) throw new Error(`No shape for ${missing.join(", ")}`);
 
-const codes = [...polygonsByCode.keys()].sort();
+const codes = [...polygonsByCode.keys()].sort((a, b) => a.localeCompare(b));
 const sprite = [
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">`,
   // Natural Earth 1:50m Admin 0 countries, public domain. See README.md.

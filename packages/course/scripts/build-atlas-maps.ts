@@ -25,6 +25,7 @@ import {
   area,
   type Box,
   boxOfPoints,
+  emptyBox,
   type Line,
   mainBox,
   pathOf,
@@ -286,7 +287,7 @@ const buildCountry = (spec: CountryMap): Built => {
   const projected = new Map(main.map(([code, polygons]) => [code, mapPolygons(polygons, project)]));
   const [x0, y0, x1, y1] = [...projected.values()]
     .flatMap((polygons) => polygons.map((polygon) => boxOfPoints(polygon[0]!)))
-    .reduce(union);
+    .reduce((total, box) => union(total, box), emptyBox);
   const scale = countryWidth / (x1 - x0);
   const mainHeight = (y1 - y0) * scale;
   const toMain = ([x, y]: Position): Position => [(x - x0) * scale, (y - y0) * scale];
@@ -350,7 +351,10 @@ const buildCountry = (spec: CountryMap): Built => {
   }
 
   // Everything moved so the map starts at 0, 0 with a margin.
-  const content = [[0, 0, countryWidth, mainHeight] as Box, ...frames].reduce(union);
+  const content = [[0, 0, countryWidth, mainHeight] as Box, ...frames].reduce(
+    (total, box) => union(total, box),
+    emptyBox,
+  );
   const pad = margin * countryWidth;
   const shift = ([x, y]: Position): Position => [x - content[0] + pad, y - content[1] + pad];
   for (const [code, polygons] of areas) areas.set(code, mapPolygons(polygons, shift));
@@ -530,7 +534,9 @@ const framePath = (frames: ReadonlyArray<Box>) =>
     .join("");
 
 const write = (map: Built) => {
-  const codes = [...new Set([...map.areas.keys(), ...map.lines.keys()])].sort();
+  const codes = [...new Set([...map.areas.keys(), ...map.lines.keys()])].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const sprite = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${map.width} ${map.height}">`,
     // Natural Earth, public domain. See README.md.
