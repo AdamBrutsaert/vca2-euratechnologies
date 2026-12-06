@@ -1,4 +1,9 @@
-import type { ConceptProgress, ConceptProgressStatus, CourseProgress } from "@vca2/contracts";
+import type {
+  ConceptProgress,
+  ConceptProgressStatus,
+  CourseProgress,
+  MetConcept,
+} from "@vca2/contracts";
 import { Effect } from "effect";
 import type { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import type { Course, CourseShape } from "./Course.ts";
@@ -78,4 +83,34 @@ export const progressOn = Effect.fn("progressOn")(function* (
     dailyGoal,
     xp: yield* xpStore.total(learnerId),
   } satisfies CourseProgress;
+});
+
+/**
+ * Every Concept the Learner has met across `courses`, in Course then Lesson
+ * order, from one read of their Mastery rows.
+ */
+export const metConceptsOf = Effect.fn("metConceptsOf")(function* (
+  courses: ReadonlyArray<Course>,
+  store: ProgressStore["Service"],
+  learnerId: string,
+) {
+  const { masteryThreshold } = yield* Tuning;
+  const rows = yield* store.read(learnerId);
+  const none = new Set<string>();
+  return courses.flatMap((course) =>
+    lessonsProgress(course, rows, masteryThreshold, none, none).lessons.flatMap((lesson) =>
+      lesson.concepts.flatMap((concept): Array<MetConcept> =>
+        concept.status === "Unseen"
+          ? []
+          : [
+              {
+                courseId: course.id,
+                lessonId: lesson.lessonId,
+                lessonTitle: lesson.title,
+                concept,
+              },
+            ],
+      ),
+    ),
+  );
 });
