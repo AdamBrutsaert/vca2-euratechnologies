@@ -25,7 +25,7 @@ const lessonsProgress = (
   masteryThreshold: number,
   completed: ReadonlySet<string>,
   locked: ReadonlySet<string>,
-): Omit<CourseProgress, "dailyGoal" | "xp"> => {
+): Omit<CourseProgress, "dailyGoal" | "xp" | "rumbleAvailable"> => {
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
   const statusOf = (conceptId: string): ConceptProgressStatus => {
     const mastery = masteryOf.get(conceptId);
@@ -82,6 +82,7 @@ export const progressOn = Effect.fn("progressOn")(function* (
     ...lessonsProgress(course, rows, masteryThreshold, completed, locked),
     dailyGoal,
     xp: yield* xpStore.total(learnerId),
+    rumbleAvailable: completed.size > 0,
   } satisfies CourseProgress;
 });
 

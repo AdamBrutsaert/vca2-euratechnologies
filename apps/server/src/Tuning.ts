@@ -38,6 +38,10 @@ export interface TuningShape {
   readonly weakSpotsRecencyWeight: number;
   /** In a Weak spots Session, how long a wrong answer keeps weighing, fading out over that time. */
   readonly weakSpotsRecencyWindow: Duration.Duration;
+  /** Exercises in a Rumble: its fixed length. */
+  readonly rumbleLength: number;
+  /** Lives a Rumble starts with: each wrong answer costs one. */
+  readonly rumbleLives: number;
   /** Sessions a Learner must finish in one local day to meet their Daily goal. */
   readonly dailyGoal: number;
   /** XP for each Exercise answered right the first time; Retries earn nothing. */
@@ -78,6 +82,8 @@ export const defaultTuning: TuningShape = {
   typoMinLength: 5,
   weakSpotsRecencyWeight: 3,
   weakSpotsRecencyWindow: Duration.days(7),
+  rumbleLength: 30,
+  rumbleLives: 3,
   dailyGoal: 2,
   xpPerFirstTry: 1,
   xpSessionFinished: 5,

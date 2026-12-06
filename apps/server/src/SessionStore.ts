@@ -27,7 +27,7 @@ export interface LiveSession {
    * the Course catalogue: those can't be continued.
    */
   readonly courseId: string;
-  /** The Lesson a Regular Session is played in (ADR 0004); missing for Weak spots and older Sessions. */
+  /** The Lesson a Regular Session is played in (ADR 0004); missing for Weak spots, Rumbles and older Sessions. */
   readonly lessonId?: string;
   /**
    * The Learner's time zone, as last sent: it decides their local day. Its
@@ -49,6 +49,11 @@ export interface LiveSession {
   readonly firstTriesCorrect: number;
   /** The Run so far; missing from older Sessions, read it with `runOf`. */
   readonly run?: RunState;
+  /**
+   * The Lives left: only in a Rumble, which never queues Retries. Its
+   * Exercises answered right are its `firstTriesCorrect`.
+   */
+  readonly lives?: number;
   /** The Concepts already Mastered when the Session started. */
   readonly masteredAtStart: ReadonlyArray<string>;
   /** The Lessons of the Course Completed when the Session started; missing from older Sessions. */

@@ -8,6 +8,7 @@ import {
   type LessonProgress,
   LessonNotFound,
   type MasteryChange,
+  NoLessonCompleted,
   NothingInProgress,
   type Progress,
   SessionNotFound,
@@ -28,7 +29,12 @@ import { recordCompleted, recordCompletedThenLessonStates } from "./LessonStates
 import { today } from "./DailyGoal.ts";
 import { type Graded, grade } from "./Grader.ts";
 import { ProgressStore } from "./ProgressStore.ts";
-import { buildSession, buildWeakSpotsSession, type PlannedExercise } from "./SessionBuilder.ts";
+import {
+  buildRumble,
+  buildSession,
+  buildWeakSpotsSession,
+  type PlannedExercise,
+} from "./SessionBuilder.ts";
 import { type LiveSession, noRun, runOf, SessionStore, type Step } from "./SessionStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
 import { conceptStatusOf, runBonusAt, Tuning, xpOfAnswers, xpOfSession } from "./Tuning.ts";
@@ -37,6 +43,7 @@ import { XpStore } from "./XpStore.ts";
 const progressOf = (session: LiveSession): Progress => ({
   answered: session.answered,
   remaining: session.queue.length,
+  ...(session.lives === undefined ? {} : { lives: session.lives }),
 });
 
 /** The same Exercise, asked again: its Introductions have been shown already. */
@@ -62,7 +69,7 @@ const comebacksOf = (planned: PlannedExercise, graded: Graded): ReadonlyArray<Pl
 export interface SessionRequest {
   readonly learnerId: string;
   readonly courseId: string;
-  /** The Lesson a Regular Session is played in; a Weak spots Session ignores it. */
+  /** The Lesson a Regular Session is played in; Weak spots Sessions and Rumbles ignore it. */
   readonly lessonId: string | undefined;
   readonly kind: SessionKind;
   readonly timeZone: DateTime.TimeZone;
@@ -81,7 +88,7 @@ export class SessionRunner extends Context.Service<
       request: SessionRequest,
     ) => Effect.Effect<
       StartedSession,
-      CourseNotFound | LessonNotFound | LessonLocked | NothingInProgress
+      CourseNotFound | LessonNotFound | LessonLocked | NothingInProgress | NoLessonCompleted
     >;
     readonly answer: (
       sessionId: string,
@@ -142,24 +149,29 @@ export class SessionRunner extends Context.Service<
       });
 
       /**
-       * Ends the Session: it counts toward the Daily goal of the Learner's local
-       * day, earns XP, then unlocks the Achievements it earned. Saved under
-       * `learnerId`, where the Session's progress is kept now.
+       * Ends the Session and sums it up. A `finished` Session (one that reached
+       * its end: always, but for a Rumble that isn't a Clear) counts toward the
+       * Daily goal of the Learner's local day and earns the finishing XP; any
+       * Session earns its answers' XP, then unlocks the Achievements it earned.
+       * Saved under `learnerId`, where the Session's progress is kept now.
        */
-      const summarize = Effect.fn("SessionRunner.summarize")(function* (
+      const end = Effect.fn("SessionRunner.end")(function* (
         course: Course,
         session: LiveSession,
         learnerId: string,
+        finished: boolean,
       ) {
         const tuning = yield* Tuning;
         const { masteryThreshold, dailyGoal: goal } = tuning;
         const date = yield* today(timeZoneOf(session.timeZone));
-        const finishedToday = yield* store.finishSession(learnerId, date);
+        const finishedToday = finished ? yield* store.finishSession(learnerId, date) : undefined;
         const rows = yield* store.read(learnerId);
         const total = session.planned.length;
-        const perfectSession = session.firstTriesCorrect === total;
+        const perfectSession = finished && session.firstTriesCorrect === total;
         const run = runOf(session);
-        const xpEarned = xpOfSession(session.firstTriesCorrect, total, run.bonuses, tuning);
+        const xpEarned = finished
+          ? xpOfSession(session.firstTriesCorrect, total, run.bonuses, tuning)
+          : xpOfAnswers(session.firstTriesCorrect, run.bonuses, tuning);
         const placeBefore = yield* leagues.placeOf(learnerId);
         yield* xpStore.credit(learnerId, xpEarned);
         const courseProgress = yield* progressOn(
@@ -192,6 +204,7 @@ export class SessionRunner extends Context.Service<
           lessons: courses.list.flatMap((each) => each.lessons),
           masteryOf,
           masteryThreshold,
+          finishedSession: finished,
           perfectSession,
           bestRun: run.best,
           streak: courseProgress.dailyGoal.streak,
@@ -234,6 +247,16 @@ export class SessionRunner extends Context.Service<
               after: place,
             }),
           }),
+          ...(session.lives === undefined
+            ? {}
+            : {
+                rumble: {
+                  cleared: finished,
+                  perfect: finished && session.lives === tuning.rumbleLives,
+                  correct: session.firstTriesCorrect,
+                  length: total,
+                },
+              }),
         } satisfies SessionSummary;
       });
 
@@ -259,6 +282,9 @@ export class SessionRunner extends Context.Service<
           learnerId,
           rows,
         });
+        if (kind === "Rumble" && completed.size === 0) {
+          return yield* new NoLessonCompleted({ courseId: course.id });
+        }
         if (kind === "Regular" && lesson !== undefined && locked.has(lesson.id)) {
           return yield* new LessonLocked({ courseId: course.id, lessonId: lesson.id });
         }
@@ -268,15 +294,18 @@ export class SessionRunner extends Context.Service<
         );
         const inPlay = rows.filter(({ conceptId }) => !outOfPlay.has(conceptId));
         const now = yield* Clock.currentTimeMillis;
-        const planned = yield* kind === "WeakSpots" || lesson === undefined
-          ? // A Weak spots Session needs something In progress.
-            buildWeakSpotsSession(course, inPlay, tuning, now).pipe(
-              Effect.filterOrFail(
-                (planned) => planned.length > 0,
-                () => new NothingInProgress({ learnerId }),
-              ),
-            )
-          : buildSession(course, lesson, inPlay, tuning);
+        const planned = yield* kind === "Rumble"
+          ? // Completed Lessons are never Locked: their Concepts are all in play.
+            buildRumble(course, completed, rows, tuning)
+          : kind === "WeakSpots" || lesson === undefined
+            ? // A Weak spots Session needs something In progress.
+              buildWeakSpotsSession(course, inPlay, tuning, now).pipe(
+                Effect.filterOrFail(
+                  (planned) => planned.length > 0,
+                  () => new NothingInProgress({ learnerId }),
+                ),
+              )
+            : buildSession(course, lesson, inPlay, tuning);
         const first = planned[0];
         if (first === undefined) return yield* Effect.die("The Course has no Concepts");
         const sessionId = crypto.randomUUID();
@@ -291,6 +320,7 @@ export class SessionRunner extends Context.Service<
           planned,
           firstTriesCorrect: 0,
           run: noRun,
+          ...(kind === "Rumble" ? { lives: tuning.rumbleLives } : {}),
           masteredAtStart: rows
             .filter((row) => row.mastery >= tuning.masteryThreshold)
             .map((row) => row.conceptId),
@@ -330,9 +360,13 @@ export class SessionRunner extends Context.Service<
           const before = runOf(session);
           const run = wrong ? 0 : before.current + 1;
           const runBonus = wrong ? 0 : runBonusAt(run, tuning);
-          const comebacks = comebacksOf(current, graded).map((planned, index) =>
-            retryOf(planned, session.retries + index + 1),
-          );
+          // A Rumble queues no Retries: a wrong answer costs a Life instead.
+          const comebacks =
+            session.lives !== undefined
+              ? []
+              : comebacksOf(current, graded).map((planned, index) =>
+                  retryOf(planned, session.retries + index + 1),
+                );
           const next: LiveSession = {
             ...session,
             timeZone: DateTime.zoneToString(timeZone),
@@ -345,7 +379,10 @@ export class SessionRunner extends Context.Service<
             queue: [...rest, ...comebacks],
             answered: session.answered + 1,
             retries: session.retries + comebacks.length,
+            ...(session.lives === undefined ? {} : { lives: session.lives - (wrong ? 1 : 0) }),
           };
+          // A Rumble also ends with its last Life lost.
+          const over = next.queue.length === 0 || next.lives === 0;
           // Treated as gone when its Course is no longer in the catalogue.
           return courses.get(session.courseId).pipe(
             Effect.mapError(() => new SessionNotFound({ sessionId })),
@@ -359,7 +396,7 @@ export class SessionRunner extends Context.Service<
                     xpEarned: xpOfAnswers(firstTryRight ? 1 : 0, runBonus, tuning),
                     runMilestone: runBonus > 0 ? { run, bonus: runBonus } : null,
                   },
-                  next.queue.length > 0 ? next : undefined,
+                  over ? undefined : next,
                 ] as const,
             ),
           );
@@ -395,8 +432,9 @@ export class SessionRunner extends Context.Service<
         };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
-        if (upcoming === undefined) {
-          const summary = yield* summarize(course, session, learnerId);
+        if (upcoming === undefined || session.lives === 0) {
+          // Every Session reaching its end is finished; a Rumble whose last Life is lost isn't.
+          const summary = yield* end(course, session, learnerId, session.lives !== 0);
           return {
             feedback,
             next: { _tag: "Finished", progress, summary },

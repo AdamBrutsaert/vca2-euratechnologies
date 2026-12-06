@@ -2,6 +2,8 @@ import type { AchievementListing } from "@vca2/contracts";
 
 /** What Achievements are judged on, as a Session ends: that Session included. */
 export interface LearnerStats {
+  /** Whether the Session that just ended was finished: a Rumble that isn't a Clear isn't. */
+  readonly finishedSession: boolean;
   /** Whether the Session that just ended had every Exercise right the first time. */
   readonly perfectSession: boolean;
   /** The longest Run of the Session that just ended. */
@@ -25,6 +27,7 @@ export const statsOf = (input: {
   readonly lessons: ReadonlyArray<{ readonly conceptIds: ReadonlyArray<string> }>;
   readonly masteryOf: ReadonlyMap<string, number>;
   readonly masteryThreshold: number;
+  readonly finishedSession: boolean;
   readonly perfectSession: boolean;
   readonly bestRun: number;
   readonly streak: number;
@@ -32,6 +35,7 @@ export const statsOf = (input: {
 }): LearnerStats => {
   const isMastered = (id: string) => (input.masteryOf.get(id) ?? 0) >= input.masteryThreshold;
   return {
+    finishedSession: input.finishedSession,
     perfectSession: input.perfectSession,
     bestRun: input.bestRun,
     streak: input.streak,
@@ -58,7 +62,7 @@ export const achievements: ReadonlyArray<Achievement> = [
     achievementId: "first-session",
     title: "Premier plongeon",
     description: "Termine ta première session.",
-    earned: () => true,
+    earned: (stats) => stats.finishedSession,
   },
   {
     achievementId: "perfect-session",
