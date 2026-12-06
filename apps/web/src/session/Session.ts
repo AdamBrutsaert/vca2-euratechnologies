@@ -246,18 +246,24 @@ const currentIntroduction = (model: PlayingModel): Introduction | undefined =>
 /** Whether the Exercise is a Recall Game: one Tip explains them all. */
 const isRecallGame = (model: PlayingModel) => recallGames.has(model.exercise.game._tag);
 
+/** Whether the Session is a Rumble: only a Rumble's Progress carries Lives. */
+const isRumble = (model: PlayingModel) => model.progress.lives !== undefined;
+
 /**
- * The Tips the step on screen explains: the Introduction card, or a Recall
- * Game. The app shows each the first time only.
+ * The Tips the step on screen explains: a Rumble's Lives, the Introduction
+ * card, or a Recall Game. The app shows each the first time only.
  */
 const stepTips = (model: SessionModel) =>
   model._tag !== "Playing"
     ? []
-    : currentIntroduction(model) !== undefined
-      ? [SessionEvents.ReachedTip({ tip: "introduction" })]
-      : isRecallGame(model) && model.answered === null
-        ? [SessionEvents.ReachedTip({ tip: "recall-game" })]
-        : [];
+    : [
+        ...(isRumble(model) ? [SessionEvents.ReachedTip({ tip: "rumble" })] : []),
+        ...(currentIntroduction(model) !== undefined
+          ? [SessionEvents.ReachedTip({ tip: "introduction" })]
+          : isRecallGame(model) && model.answered === null
+            ? [SessionEvents.ReachedTip({ tip: "recall-game" })]
+            : []),
+      ];
 
 /**
  * Tells one answer from the next, Retries of the same Exercise included, so
@@ -455,8 +461,8 @@ export const SessionNoDeps = Html.component({
         )
         .emit(
           ...(cue === null ? [] : [SessionEvents.ReachedLoloMoment({ cue })]),
-          // A wrong answer comes back as a Retry: the first one gets its Tip.
-          ...(right ? [] : [SessionEvents.ReachedTip({ tip: "retry" })]),
+          // A wrong answer comes back as a Retry, but for a Rumble: the first one gets its Tip.
+          ...(right || isRumble(model) ? [] : [SessionEvents.ReachedTip({ tip: "retry" })]),
         );
     },
     LostSession: ($) =>

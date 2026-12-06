@@ -245,3 +245,26 @@ test("quitting a Session that isn't a Rumble is refused, and it goes on", async 
   expect(error._tag).toBe("NotARumble");
   expect(answered.next.progress.answered).toBe(1);
 });
+
+test("a first Clear and a first perfect Clear each unlock their Achievement, once", async () => {
+  const tuning = { rumbleLength: 6 };
+  const answering = (wrong: ReadonlyArray<number>) => {
+    let answers = 0;
+    return (exercise: Parameters<typeof choose>[0]) => choose(exercise, !wrong.includes(++answers));
+  };
+  const unlocked = await runScenario(
+    (client) =>
+      Effect.forEach([[1], [1], [], []], (wrong) =>
+        playSession(client, "learner", answering(wrong), { kind: "Rumble" }).pipe(
+          Effect.map((turns) =>
+            summaryOf(turns)
+              .achievementsUnlocked.map(({ achievementId }) => achievementId)
+              .filter((id) => id.startsWith("rumble-")),
+          ),
+        ),
+      ),
+    westMastered(tuning),
+  );
+
+  expect(unlocked).toEqual([["rumble-clear"], [], ["rumble-perfect-clear"], []]);
+});
