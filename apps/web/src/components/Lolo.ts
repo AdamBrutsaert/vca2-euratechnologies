@@ -41,32 +41,33 @@ export interface LoloOptions {
   readonly prop?: CourseIcon;
 }
 
-/** The axolotl's left gills; the right ones mirror them across x = 60. */
-const gills = [
-  { d: "M27 40 Q18 27 9 25", base: [27, 40] },
-  { d: "M23 52 Q13 47 3 49", base: [23, 52] },
-  { d: "M26 64 Q16 69 9 77", base: [26, 64] },
-] as const;
+type Point = readonly [x: number, y: number];
 
-const mirror = (d: string) =>
-  d.replace(
-    /(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,
-    (_, x: string, y: string) => `${120 - Number(x)} ${y}`,
-  );
+/** The axolotl's left gills, as quadratic curves; the right ones mirror them across x = 60. */
+const gills: ReadonlyArray<{ base: Point; control: Point; tip: Point }> = [
+  { base: [27, 40], control: [18, 27], tip: [9, 25] },
+  { base: [23, 52], control: [13, 47], tip: [3, 49] },
+  { base: [26, 64], control: [16, 69], tip: [9, 77] },
+];
+
+const curve = (base: Point, control: Point, tip: Point) =>
+  `M${base[0]} ${base[1]} Q${control[0]} ${control[1]} ${tip[0]} ${tip[1]}`;
+
+const mirror = ([x, y]: Point): Point => [120 - x, y];
 
 const Gills = <M>(h: Html.H<M>) =>
   h.g.class("lolo-gills").children(
-    ...gills.flatMap(({ d, base: [x, y] }, index) => [
+    ...gills.flatMap(({ base, control, tip }, index) => [
       h.g
         .class("lolo-gill")
         .attr("data-side", "left")
-        .attr("style", `transform-origin:${x}px ${y}px;--gill:${index}`)
-        .children(h.path.attr("d", d)),
+        .attr("style", `transform-origin:${base[0]}px ${base[1]}px;--gill:${index}`)
+        .children(h.path.attr("d", curve(base, control, tip))),
       h.g
         .class("lolo-gill")
         .attr("data-side", "right")
-        .attr("style", `transform-origin:${120 - x}px ${y}px;--gill:${index}`)
-        .children(h.path.attr("d", mirror(d))),
+        .attr("style", `transform-origin:${120 - base[0]}px ${base[1]}px;--gill:${index}`)
+        .children(h.path.attr("d", curve(mirror(base), mirror(control), mirror(tip)))),
     ]),
   );
 
