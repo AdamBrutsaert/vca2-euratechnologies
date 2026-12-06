@@ -31,6 +31,7 @@ import { LoloPopup, loloPopupDuration, LoloPopupState } from "./components/LoloP
 import { LoloCue, LoloLine, pickLines } from "./lolo/lines.ts";
 import { divisionNames, LeagueView } from "./league/LeagueView.ts";
 import { browserTimeZone, forgetLearnerId } from "./learner.ts";
+import { bestRumbleText } from "./session/bestRumble.ts";
 import { CourseProgressView } from "./progress/CourseProgressView.ts";
 import { LessonGraph } from "./progress/LessonGraph.ts";
 import { LessonOpening, lessonOpeningSequence } from "./progress/lessonOpening.ts";
@@ -645,34 +646,40 @@ const screenTips = (
 const loloPopupOf = (model: typeof AppModel.Type) =>
   popupsWait(model.tips) ? undefined : model.loloPopups[0];
 
-/** The id of the line explaining why the Rumble can't be started yet. */
-const rumbleLockedId = "rumble-locked-reason";
+/** The id of the line under the Rumble entry point: why it is locked, or the best Rumble. */
+const rumbleCaptionId = "rumble-caption";
 
 /**
- * The Rumble entry point on the Course page. Until a Lesson is Completed it
- * stays in place, disabled but focusable, with the reason read along with it.
+ * The Rumble entry point on the Course page, with the Course's best Rumble
+ * under it once one was played. Until a Lesson is Completed it stays in
+ * place, disabled but focusable, with the reason read along with it.
  */
-const RumbleButton = (h: Html.H<typeof AppMessage.Type>, available: boolean) =>
-  available
-    ? h.button
-        .class("button button-secondary")
-        .attr("type", "button")
-        .on("click", AppMessage.ClickedRumble())
-        .children(Icon(h, "heart"), "Rumble")
-    : h.div.class("rumble-locked").children(
+const RumbleButton = (h: Html.H<typeof AppMessage.Type>, progress: CourseProgress) => {
+  const { rumbleAvailable, bestRumble } = progress;
+  const caption = (text: string) =>
+    h.p.class("rumble-caption").attr("id", rumbleCaptionId).children(text);
+  return rumbleAvailable
+    ? h.div.class("rumble-entry").children(
+        h.button
+          .class("button button-secondary")
+          .attr("type", "button")
+          .attrs(bestRumble === undefined ? {} : { "aria-describedby": rumbleCaptionId })
+          .on("click", AppMessage.ClickedRumble())
+          .children(Icon(h, "heart"), "Rumble"),
+        bestRumble !== undefined && caption(bestRumbleText(bestRumble)),
+      )
+    : h.div.class("rumble-entry rumble-locked").children(
         h.button
           .class("button button-secondary")
           .attrs({
             type: "button",
             "aria-disabled": "true",
-            "aria-describedby": rumbleLockedId,
+            "aria-describedby": rumbleCaptionId,
           })
           .children(Icon(h, "lock"), "Rumble"),
-        h.p
-          .class("rumble-locked-reason")
-          .attr("id", rumbleLockedId)
-          .children("Termine une leçon pour débloquer le Rumble."),
+        caption("Termine une leçon pour débloquer le Rumble."),
       );
+};
 
 /** The Account entry point: who is signed in, or an invitation to sign in. */
 const AccountButton = <M>(h: Html.H<M>, account: AccountState, onClick: M) =>
@@ -1297,7 +1304,7 @@ export const AppNoDeps = Html.component({
                     .attrs(tipAnchor("weak-spots"))
                     .on("click", AppMessage.ClickedWeakSpots())
                     .children("Points faibles"),
-                RumbleButton(h, model.courseProgress.progress.rumbleAvailable),
+                RumbleButton(h, model.courseProgress.progress),
               ),
           model.courseProgress._tag === "FailedToLoad" &&
             h.div

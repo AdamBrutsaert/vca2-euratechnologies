@@ -4,6 +4,7 @@ import type { ConceptName, LessonName, RumbleResult, SessionSummary, TipId } fro
 import { Icon } from "../components/Icon.ts";
 import { Lolo } from "../components/Lolo.ts";
 import { LoloScene } from "../components/LoloScene.ts";
+import { isNewBestRumble } from "../session/bestRumble.ts";
 import { DailyGoalMetView, DailyGoalView } from "../dailyGoal/DailyGoalView.ts";
 import { CourseMeterView } from "../progress/CourseProgressView.ts";
 import { plural } from "../progress/lessons.ts";
@@ -95,7 +96,7 @@ const titleOf = (rumble: RumbleResult | undefined) =>
 /**
  * How a Rumble went: the right answers out of its length, and whether it was
  * Cleared, perfectly or not. One that ran out of Lives says why it doesn't
- * count toward the Daily goal.
+ * count toward the Daily goal; one that set the Course's best says so.
  */
 const RumbleResultView = <M>(h: Html.H<M>, rumble: RumbleResult) =>
   h.section
@@ -118,6 +119,8 @@ const RumbleResultView = <M>(h: Html.H<M>, rumble: RumbleResult) =>
               ? "Rumble bouclé avec au moins une vie en réserve."
               : "Tu as perdu toutes tes vies avant la fin : ce Rumble ne compte pas pour ton objectif du jour.",
         ),
+      isNewBestRumble(rumble) &&
+        h.p.class("summary-rumble-best").children(Icon(h, "star"), "Nouveau record !"),
     );
 
 /**
