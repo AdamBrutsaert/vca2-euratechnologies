@@ -10,6 +10,7 @@ import createLeagues from "./migrations/0008_create_leagues.ts";
 import createLeagueResults from "./migrations/0009_create_league_results.ts";
 import createLessonCompleted from "./migrations/0010_create_lesson_completed.ts";
 import createTipSeen from "./migrations/0011_create_tip_seen.ts";
+import createBestRumble from "./migrations/0012_create_best_rumble.ts";
 
 /**
  * Runs the pending schema migrations, in id order. Add a migration as a new
@@ -29,5 +30,6 @@ export const migrate = Migrator.make({})({
     "0009_create_league_results": createLeagueResults,
     "0010_create_lesson_completed": createLessonCompleted,
     "0011_create_tip_seen": createTipSeen,
+    "0012_create_best_rumble": createBestRumble,
   }),
 });

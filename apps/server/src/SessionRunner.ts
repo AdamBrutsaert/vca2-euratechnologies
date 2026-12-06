@@ -19,6 +19,7 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer, Option } from "effect";
 import { AchievementStore } from "./AchievementStore.ts";
+import { BestRumbleStore } from "./BestRumbleStore.ts";
 import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { achievements, earnedBy, listingOf, statsOf } from "./Achievements.ts";
 import { type Course, Courses } from "./Course.ts";
@@ -78,8 +79,8 @@ export interface SessionRequest {
 /**
  * Starts Sessions in a Course of the catalogue, hands out their Exercises and
  * grades the answers. Needs the Courses, a Progress store, a Session store,
- * an XP store, an Achievement store, a Lesson Completed store, the Leagues and the
- * current Learner.
+ * an XP store, an Achievement store, a Lesson Completed store, a best Rumble
+ * store, the Leagues and the current Learner.
  */
 export class SessionRunner extends Context.Service<
   SessionRunner,
@@ -107,6 +108,7 @@ export class SessionRunner extends Context.Service<
       const xpStore = yield* XpStore;
       const achievementStore = yield* AchievementStore;
       const completedStore = yield* LessonCompletedStore;
+      const bestRumbleStore = yield* BestRumbleStore;
       const leagues = yield* Leagues;
       const currentLearner = yield* CurrentLearner;
 
@@ -153,6 +155,7 @@ export class SessionRunner extends Context.Service<
        * its end: always, but for a Rumble that isn't a Clear) counts toward the
        * Daily goal of the Learner's local day and earns the finishing XP; any
        * Session earns its answers' XP, then unlocks the Achievements it earned.
+       * A Rumble, Cleared or not, is recorded toward the Course's best.
        * Saved under `learnerId`, where the Session's progress is kept now.
        */
       const end = Effect.fn("SessionRunner.end")(function* (
@@ -174,11 +177,20 @@ export class SessionRunner extends Context.Service<
           : xpOfAnswers(session.firstTriesCorrect, run.bonuses, tuning);
         const placeBefore = yield* leagues.placeOf(learnerId);
         yield* xpStore.credit(learnerId, xpEarned);
+        const bestBefore = yield* bestRumbleStore.best(learnerId, course.id);
+        if (session.lives !== undefined) {
+          yield* bestRumbleStore.record(learnerId, course.id, {
+            correct: session.firstTriesCorrect,
+            cleared: finished,
+            length: total,
+          });
+        }
         const courseProgress = yield* progressOn(
           course,
           store,
           xpStore,
           completedStore,
+          bestRumbleStore,
           learnerId,
           date,
         );
@@ -247,7 +259,7 @@ export class SessionRunner extends Context.Service<
               after: place,
             }),
           }),
-          ...(session.lives === undefined
+          ...(session.lives === undefined || courseProgress.bestRumble === undefined
             ? {}
             : {
                 rumble: {
@@ -255,6 +267,11 @@ export class SessionRunner extends Context.Service<
                   perfect: finished && session.lives === tuning.rumbleLives,
                   correct: session.firstTriesCorrect,
                   length: total,
+                  ...Option.match(bestBefore, {
+                    onNone: () => ({}),
+                    onSome: (best) => ({ bestBefore: best }),
+                  }),
+                  bestAfter: courseProgress.bestRumble,
                 },
               }),
         } satisfies SessionSummary;

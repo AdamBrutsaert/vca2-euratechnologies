@@ -14,6 +14,7 @@ import { HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 import { AccountNames } from "../src/AccountNames.ts";
 import { AccountStore } from "../src/AccountStore.ts";
+import { BestRumbleStore } from "../src/BestRumbleStore.ts";
 import {
   AchievementsLive,
   CoursesLive,
@@ -311,6 +312,7 @@ export const runScenario = <A, E>(
             ),
             LeagueStore.layerMemory,
             TipStore.layerMemory,
+            BestRumbleStore.layerMemory,
             SignedIn.layer,
           ),
         ),

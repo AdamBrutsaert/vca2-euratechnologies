@@ -2,6 +2,7 @@ import { Api, type TipId, tipIds } from "@vca2/contracts";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { AchievementStore } from "./AchievementStore.ts";
+import { BestRumbleStore } from "./BestRumbleStore.ts";
 import { achievements, listingOf } from "./Achievements.ts";
 import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { Courses } from "./Course.ts";
@@ -21,8 +22,8 @@ export const HealthLive = HttpApiBuilder.group(Api, "health", (handlers) =>
 
 /**
  * Needs the Courses, a Progress store, a Session store, an XP store, an
- * Achievement store, a Lesson Completed store, the current Learner, and what the
- * Leagues need.
+ * Achievement store, a Lesson Completed store, a best Rumble store, the current
+ * Learner, and what the Leagues need.
  */
 export const SessionsLive = HttpApiBuilder.group(
   Api,
@@ -53,7 +54,10 @@ export const SessionsLive = HttpApiBuilder.group(
   }),
 ).pipe(Layer.provide(SessionRunner.layer), Layer.provide(Leagues.layer));
 
-/** Needs the Courses, a Progress store, an XP store, a Lesson Completed store and the current Learner. */
+/**
+ * Needs the Courses, a Progress store, an XP store, a Lesson Completed store,
+ * a best Rumble store and the current Learner.
+ */
 export const ProgressLive = HttpApiBuilder.group(
   Api,
   "progress",
@@ -63,13 +67,22 @@ export const ProgressLive = HttpApiBuilder.group(
     const current = yield* CurrentLearner;
     const xpStore = yield* XpStore;
     const completedStore = yield* LessonCompletedStore;
+    const bestRumbleStore = yield* BestRumbleStore;
     return handlers
       .handle("course", ({ params, query }) =>
         Effect.gen(function* () {
           const course = yield* courses.get(params.courseId);
           const { learnerId } = yield* current.resolve(params.learnerId);
           const date = yield* today(timeZoneOf(query.timeZone));
-          return yield* progressOn(course, store, xpStore, completedStore, learnerId, date);
+          return yield* progressOn(
+            course,
+            store,
+            xpStore,
+            completedStore,
+            bestRumbleStore,
+            learnerId,
+            date,
+          );
         }),
       )
       .handle("dailyGoal", ({ params, query }) =>

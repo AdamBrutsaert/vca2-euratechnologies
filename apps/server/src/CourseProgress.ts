@@ -4,7 +4,8 @@ import type {
   CourseProgress,
   MetConcept,
 } from "@vca2/contracts";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
+import type { BestRumbleStore } from "./BestRumbleStore.ts";
 import type { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import type { Course, CourseShape } from "./Course.ts";
 import { dailyGoalOn } from "./DailyGoal.ts";
@@ -25,7 +26,7 @@ const lessonsProgress = (
   masteryThreshold: number,
   completed: ReadonlySet<string>,
   locked: ReadonlySet<string>,
-): Omit<CourseProgress, "dailyGoal" | "xp" | "rumbleAvailable"> => {
+): Omit<CourseProgress, "dailyGoal" | "xp" | "rumbleAvailable" | "bestRumble"> => {
   const masteryOf = new Map(rows.map((row) => [row.conceptId, row.mastery]));
   const statusOf = (conceptId: string): ConceptProgressStatus => {
     const mastery = masteryOf.get(conceptId);
@@ -61,12 +62,16 @@ const lessonsProgress = (
   };
 };
 
-/** The Learner's Course progress, with their Daily goal on the local date `date` and their XP total. */
+/**
+ * The Learner's Course progress, with their Daily goal on the local date
+ * `date`, their XP total and their best Rumble in the Course.
+ */
 export const progressOn = Effect.fn("progressOn")(function* (
   course: Course,
   store: ProgressStore["Service"],
   xpStore: XpStore["Service"],
   completedStore: LessonCompletedStore["Service"],
+  bestRumbleStore: BestRumbleStore["Service"],
   learnerId: string,
   date: string,
 ) {
@@ -83,6 +88,10 @@ export const progressOn = Effect.fn("progressOn")(function* (
     dailyGoal,
     xp: yield* xpStore.total(learnerId),
     rumbleAvailable: completed.size > 0,
+    ...Option.match(yield* bestRumbleStore.best(learnerId, course.id), {
+      onNone: () => ({}),
+      onSome: (bestRumble) => ({ bestRumble }),
+    }),
   } satisfies CourseProgress;
 });
 

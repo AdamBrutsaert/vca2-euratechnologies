@@ -353,6 +353,21 @@ export const DailyGoal = Schema.Struct({
 export type DailyGoal = typeof DailyGoal.Type;
 
 /**
+ * A Course's best Rumble: the most Exercises answered right in one, and
+ * whether it was a Clear. A Clear always beats a Rumble that isn't one, and
+ * between two of the same kind the higher count wins.
+ */
+export const BestRumble = Schema.Struct({
+  /** Exercises answered right. */
+  correct: Schema.Int,
+  /** Whether it was a Clear. */
+  cleared: Schema.Boolean,
+  /** The fixed number of Exercises of that Rumble. */
+  length: Schema.Int,
+});
+export type BestRumble = typeof BestRumble.Type;
+
+/**
  * Where a Learner stands in the whole Course, and in each Lesson; and, across
  * Courses, on their Daily goal and XP.
  */
@@ -365,6 +380,8 @@ export const CourseProgress = Schema.Struct({
   xp: Schema.Int,
   /** Whether a Rumble can be started: a Lesson of the Course is Completed. */
   rumbleAvailable: Schema.Boolean,
+  /** The Learner's best Rumble in the Course: missing when they have never played one. */
+  bestRumble: Schema.optionalKey(BestRumble),
 });
 export type CourseProgress = typeof CourseProgress.Type;
 
@@ -461,6 +478,10 @@ export const RumbleResult = Schema.Struct({
   correct: Schema.Int,
   /** Its fixed number of Exercises. */
   length: Schema.Int,
+  /** The Course's best Rumble before this one: missing when it was the first. */
+  bestBefore: Schema.optionalKey(BestRumble),
+  /** The Course's best Rumble after this one; differs from `bestBefore` when it is a new best. */
+  bestAfter: BestRumble,
 });
 export type RumbleResult = typeof RumbleResult.Type;
 

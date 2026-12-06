@@ -1,13 +1,17 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
+import { elementsInCatalogue } from "../src/elements.ts";
 import {
   choose,
+  type Client,
   conceptOf,
+  fixtureCatalogueCourse,
   fixtureCourse,
   fixtureCourseId,
   playSession,
   runScenario,
   type Scenario,
+  signInAs,
   type Turn,
 } from "./harness.ts";
 
@@ -124,7 +128,7 @@ test("losing the last Life ends the Rumble: its answers earn XP, but it isn't fi
 
   expect(turns).toHaveLength(6);
   const summary = summaryOf(turns);
-  expect(summary.rumble).toEqual({ cleared: false, perfect: false, correct: 3, length: 10 });
+  expect(summary.rumble).toMatchObject({ cleared: false, perfect: false, correct: 3, length: 10 });
   // Three right (+3), a Run of 3 (+2), and no finishing XP.
   expect(summary.xpEarned).toBe(5);
   expect(summary.courseProgress.xp).toBe(5);
@@ -141,13 +145,23 @@ test("a Clear finishes the Rumble: it counts toward the Daily goal and earns the
   ]);
 
   const clearedSummary = summaryOf(cleared);
-  expect(clearedSummary.rumble).toEqual({ cleared: true, perfect: false, correct: 5, length: 6 });
+  expect(clearedSummary.rumble).toMatchObject({
+    cleared: true,
+    perfect: false,
+    correct: 5,
+    length: 6,
+  });
   // Five right (+5), a Run reaching 3 (+2) and 5 (+5), and finishing (+5).
   expect(clearedSummary.xpEarned).toBe(17);
   expect(clearedSummary.courseProgress.dailyGoal.finishedToday).toBe(1);
 
   const perfectSummary = summaryOf(perfect);
-  expect(perfectSummary.rumble).toEqual({ cleared: true, perfect: true, correct: 6, length: 6 });
+  expect(perfectSummary.rumble).toMatchObject({
+    cleared: true,
+    perfect: true,
+    correct: 6,
+    length: 6,
+  });
   // Six right (+6), a Run reaching 3 (+2) and 5 (+5), finishing (+5) and perfect (+5).
   expect(perfectSummary.xpEarned).toBe(23);
 });
@@ -158,4 +172,106 @@ test("only a Rumble's summary and progress carry its Lives and result", async ()
   const { next } = turns[turns.length - 1]!.answered;
   expect(next.progress).not.toHaveProperty("lives");
   expect(summaryOf(turns)).not.toHaveProperty("rumble");
+});
+
+/** The Course's best Rumble, as Course progress returns it. */
+const bestOn = (client: Client, learnerId: string, courseId = fixtureCourseId) =>
+  client.progress
+    .course({ params: { learnerId, courseId }, query: {} })
+    .pipe(Effect.map((progress) => progress.bestRumble));
+
+test("the end of a Rumble records the Course's best, which Course progress returns; none before any Rumble", async () => {
+  const { before, turns, after } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const before = yield* bestOn(client, "learner");
+        let answers = 0;
+        const turns = yield* playSession(
+          client,
+          "learner",
+          (exercise) => choose(exercise, ![2, 3, 4].includes(++answers)),
+          { kind: "Rumble" },
+        );
+        return { before, turns, after: yield* bestOn(client, "learner") };
+      }),
+    westMastered({ rumbleLength: 10 }),
+  );
+
+  expect(before).toBeUndefined();
+  const best = { correct: 1, cleared: false, length: 10 };
+  expect(after).toEqual(best);
+  expect(summaryOf(turns).courseProgress.bestRumble).toEqual(best);
+  expect(summaryOf(turns).rumble).toMatchObject({ bestAfter: best });
+  expect(summaryOf(turns).rumble).not.toHaveProperty("bestBefore");
+});
+
+test("a better Rumble replaces the best and a worse one leaves it, as each summary's before and after say; bests are kept per Course", async () => {
+  const { rumbles, other } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const rumbles = [];
+        // Out of Lives with 3 right, then with none right, then a Clear with 5 right.
+        for (const wrong of [[4, 5, 6], [1, 2, 3], [1]]) {
+          let answers = 0;
+          const turns = yield* playSession(
+            client,
+            "learner",
+            (exercise) => choose(exercise, !wrong.includes(++answers)),
+            { kind: "Rumble" },
+          );
+          const { bestBefore, bestAfter } = summaryOf(turns).rumble!;
+          rumbles.push({ bestBefore, bestAfter });
+        }
+        return { rumbles, other: yield* bestOn(client, "learner", elementsInCatalogue.id) };
+      }),
+    {
+      ...westMastered({ rumbleLength: 6 }),
+      courses: [fixtureCatalogueCourse, elementsInCatalogue],
+    },
+  );
+
+  const three = { correct: 3, cleared: false, length: 6 };
+  const cleared = { correct: 5, cleared: true, length: 6 };
+  expect(rumbles).toEqual([
+    { bestBefore: undefined, bestAfter: three },
+    { bestBefore: three, bestAfter: three },
+    { bestBefore: three, bestAfter: cleared },
+  ]);
+  expect(other).toBeUndefined();
+});
+
+test("signing in merges each device's best Rumble into the Account's, keeping the better one, and again changes nothing", async () => {
+  const devices = { laptop: [4, 5, 6], phone: [1], tablet: [1, 2, 3] };
+  const { merged, again } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        for (const [device, wrong] of Object.entries(devices)) {
+          let answers = 0;
+          yield* playSession(
+            client,
+            device,
+            (exercise) => choose(exercise, !wrong.includes(++answers)),
+            { kind: "Rumble" },
+          );
+        }
+        yield* signInAs("ada");
+        yield* bestOn(client, "laptop"); // The Account takes over the laptop: 3 right.
+        yield* bestOn(client, "phone"); // A Clear with 5 right beats it.
+        const merged = yield* bestOn(client, "tablet"); // None right: the Clear stays.
+        return { merged, again: yield* bestOn(client, "phone") };
+      }),
+    {
+      tuning: { rumbleLength: 6 },
+      mastery: Object.fromEntries(
+        Object.keys(devices).map((device) => [
+          device,
+          west.map((conceptId) => ({ conceptId, mastery: 5 })),
+        ]),
+      ),
+      completed: Object.fromEntries(Object.keys(devices).map((device) => [device, ["west"]])),
+    },
+  );
+
+  expect(merged).toEqual({ correct: 5, cleared: true, length: 6 });
+  expect(again).toEqual(merged);
 });

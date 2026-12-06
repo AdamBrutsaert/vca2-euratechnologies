@@ -8,6 +8,7 @@ import { Courses } from "./Course.ts";
 import { recordCompleted } from "./LessonStates.ts";
 import { ProgressStore } from "./ProgressStore.ts";
 import { TipStore } from "./TipStore.ts";
+import { BestRumbleStore } from "./BestRumbleStore.ts";
 import { XpStore } from "./XpStore.ts";
 
 /**
@@ -61,7 +62,7 @@ export class CurrentLearner extends Context.Service<
 >()("server/CurrentLearner") {
   /**
    * Needs the current Account, the Courses and the Account, Progress, XP,
-   * Achievement, Lesson Completed and Tip stores.
+   * Achievement, Lesson Completed, Tip and best Rumble stores.
    */
   static readonly layer = Layer.effect(
     CurrentLearner,
@@ -73,6 +74,7 @@ export class CurrentLearner extends Context.Service<
       const achievements = yield* AchievementStore;
       const completed = yield* LessonCompletedStore;
       const tips = yield* TipStore;
+      const bestRumbles = yield* BestRumbleStore;
       const courses = yield* Courses;
 
       /**
@@ -101,6 +103,7 @@ export class CurrentLearner extends Context.Service<
           yield* xp.merge(deviceLearnerId, accountLearnerId);
           yield* achievements.merge(deviceLearnerId, accountLearnerId);
           yield* completed.merge(deviceLearnerId, accountLearnerId);
+          yield* bestRumbles.merge(deviceLearnerId, accountLearnerId);
           // The higher Mastery of both sides may complete Lessons neither had.
           const rows = yield* progress.read(accountLearnerId);
           yield* Effect.forEach(courses.list, (course) =>
