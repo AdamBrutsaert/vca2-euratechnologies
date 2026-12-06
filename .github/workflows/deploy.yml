@@ -11,6 +11,10 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+# The job only reads the repository; deploys use Cloudflare and Supabase secrets.
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
