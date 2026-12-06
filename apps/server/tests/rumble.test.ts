@@ -31,17 +31,19 @@ const westMastered = (tuning: NonNullable<Scenario["tuning"]>): Scenario => ({
   completed: { learner: ["west"] },
 });
 
-/** Plays a Rumble to its end, answering right except at the answers numbered in `wrong`, from 1. */
-const playRumble = (wrong: ReadonlyArray<number>, tuning: NonNullable<Scenario["tuning"]>) => {
+/** Answers right except at the answers numbered in `wrong`, from 1. */
+const answering = (wrong: ReadonlyArray<number>) => {
   let answers = 0;
-  return runScenario(
-    (client) =>
-      playSession(client, "learner", (exercise) => choose(exercise, !wrong.includes(++answers)), {
-        kind: "Rumble",
-      }),
-    westMastered(tuning),
-  );
+  return (exercise: Parameters<typeof choose>[0]) => choose(exercise, !wrong.includes(++answers));
 };
+
+/** Plays a Rumble to its end as `learnerId`, answering right except at the answers numbered in `wrong`. */
+const rumble = (client: Client, wrong: ReadonlyArray<number>, learnerId = "learner") =>
+  playSession(client, learnerId, answering(wrong), { kind: "Rumble" });
+
+/** Plays a Rumble to its end, answering right except at the answers numbered in `wrong`, from 1. */
+const playRumble = (wrong: ReadonlyArray<number>, tuning: NonNullable<Scenario["tuning"]>) =>
+  runScenario((client) => rumble(client, wrong), westMastered(tuning));
 
 /** The summary, from the answer that ended the Session. */
 const summaryOf = (turns: ReadonlyArray<Turn>) => {
@@ -129,13 +131,7 @@ test("losing the last Life ends the Rumble: its answers earn XP, but it isn't fi
 
   expect(turns).toHaveLength(6);
   const summary = summaryOf(turns);
-  expect(summary.rumble).toMatchObject({
-    cleared: false,
-    perfect: false,
-    quit: false,
-    correct: 3,
-    length: 10,
-  });
+  expect(summary.rumble).toMatchObject({ outcome: "OutOfLives", correct: 3, length: 10 });
   // Three right (+3), a Run of 3 (+2), and no finishing XP.
   expect(summary.xpEarned).toBe(5);
   expect(summary.courseProgress.xp).toBe(5);
@@ -152,25 +148,13 @@ test("a Clear finishes the Rumble: it counts toward the Daily goal and earns the
   ]);
 
   const clearedSummary = summaryOf(cleared);
-  expect(clearedSummary.rumble).toMatchObject({
-    cleared: true,
-    perfect: false,
-    quit: false,
-    correct: 5,
-    length: 6,
-  });
+  expect(clearedSummary.rumble).toMatchObject({ outcome: "Clear", correct: 5, length: 6 });
   // Five right (+5), a Run reaching 3 (+2) and 5 (+5), and finishing (+5).
   expect(clearedSummary.xpEarned).toBe(17);
   expect(clearedSummary.courseProgress.dailyGoal.finishedToday).toBe(1);
 
   const perfectSummary = summaryOf(perfect);
-  expect(perfectSummary.rumble).toMatchObject({
-    cleared: true,
-    perfect: true,
-    quit: false,
-    correct: 6,
-    length: 6,
-  });
+  expect(perfectSummary.rumble).toMatchObject({ outcome: "PerfectClear", correct: 6, length: 6 });
   // Six right (+6), a Run reaching 3 (+2) and 5 (+5), finishing (+5) and perfect (+5).
   expect(perfectSummary.xpEarned).toBe(23);
 });
@@ -214,13 +198,7 @@ test("quitting a Rumble ends it like losing the last Life: its answers keep thei
     westMastered({ rumbleLength: 10 }),
   );
 
-  expect(summary.rumble).toMatchObject({
-    cleared: false,
-    perfect: false,
-    quit: true,
-    correct: 1,
-    length: 10,
-  });
+  expect(summary.rumble).toMatchObject({ outcome: "Quit", correct: 1, length: 10 });
   expect(mastery).toMatchObject([{ previous: 5, mastery: 4 }]);
   // One right (+1), and no finishing XP.
   expect(summary.xpEarned).toBe(1);
@@ -252,14 +230,10 @@ test("quitting a Session that isn't a Rumble is refused, and it goes on", async 
 
 test("a first Clear and a first perfect Clear each unlock their Achievement, once", async () => {
   const tuning = { rumbleLength: 6 };
-  const answering = (wrong: ReadonlyArray<number>) => {
-    let answers = 0;
-    return (exercise: Parameters<typeof choose>[0]) => choose(exercise, !wrong.includes(++answers));
-  };
   const unlocked = await runScenario(
     (client) =>
       Effect.forEach([[1], [1], [], []], (wrong) =>
-        playSession(client, "learner", answering(wrong), { kind: "Rumble" }).pipe(
+        rumble(client, wrong).pipe(
           Effect.map((turns) =>
             summaryOf(turns)
               .achievementsUnlocked.map(({ achievementId }) => achievementId)
@@ -284,13 +258,7 @@ test("the end of a Rumble records the Course's best, which Course progress retur
     (client) =>
       Effect.gen(function* () {
         const before = yield* bestOn(client, "learner");
-        let answers = 0;
-        const turns = yield* playSession(
-          client,
-          "learner",
-          (exercise) => choose(exercise, ![2, 3, 4].includes(++answers)),
-          { kind: "Rumble" },
-        );
+        const turns = yield* rumble(client, [2, 3, 4]);
         return { before, turns, after: yield* bestOn(client, "learner") };
       }),
     westMastered({ rumbleLength: 10 }),
@@ -300,7 +268,7 @@ test("the end of a Rumble records the Course's best, which Course progress retur
   const best = { correct: 1, cleared: false, length: 10 };
   expect(after).toEqual(best);
   expect(summaryOf(turns).courseProgress.bestRumble).toEqual(best);
-  expect(summaryOf(turns).rumble).toMatchObject({ bestAfter: best });
+  expect(summaryOf(turns).rumble).toMatchObject({ bestAfter: best, newBest: true });
   expect(summaryOf(turns).rumble).not.toHaveProperty("bestBefore");
 });
 
@@ -311,15 +279,9 @@ test("a better Rumble replaces the best and a worse one leaves it, as each summa
         const rumbles = [];
         // Out of Lives with 3 right, then with none right, then a Clear with 5 right.
         for (const wrong of [[4, 5, 6], [1, 2, 3], [1]]) {
-          let answers = 0;
-          const turns = yield* playSession(
-            client,
-            "learner",
-            (exercise) => choose(exercise, !wrong.includes(++answers)),
-            { kind: "Rumble" },
-          );
-          const { bestBefore, bestAfter } = summaryOf(turns).rumble!;
-          rumbles.push({ bestBefore, bestAfter });
+          const turns = yield* rumble(client, wrong);
+          const { bestBefore, bestAfter, newBest } = summaryOf(turns).rumble!;
+          rumbles.push({ bestBefore, bestAfter, newBest });
         }
         return { rumbles, other: yield* bestOn(client, "learner", elementsInCatalogue.id) };
       }),
@@ -332,11 +294,43 @@ test("a better Rumble replaces the best and a worse one leaves it, as each summa
   const three = { correct: 3, cleared: false, length: 6 };
   const cleared = { correct: 5, cleared: true, length: 6 };
   expect(rumbles).toEqual([
-    { bestBefore: undefined, bestAfter: three },
-    { bestBefore: three, bestAfter: three },
-    { bestBefore: three, bestAfter: cleared },
+    { bestBefore: undefined, bestAfter: three, newBest: true },
+    { bestBefore: three, bestAfter: three, newBest: false },
+    { bestBefore: three, bestAfter: cleared, newBest: true },
   ]);
   expect(other).toBeUndefined();
+});
+
+test("a Clear beats a Rumble that is not one, even one with more right answers", async () => {
+  const { quit, cleared } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        // Every answer right but the last one, left unanswered: quit with 5 right.
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId, kind: "Rumble" },
+        });
+        const { sessionId } = started;
+        let current = started.exercise;
+        for (let answered = 0; answered < 5; answered++) {
+          const { next } = yield* answerExercise(client, sessionId, current, true);
+          if (next._tag !== "NextExercise") throw new Error("The Rumble ended early");
+          current = next.exercise;
+        }
+        const quit = yield* client.sessions.quit({ params: { sessionId }, payload: {} });
+        // Then a Clear with 4 right, two Lives lost.
+        const cleared = summaryOf(yield* rumble(client, [1, 2]));
+        return { quit: quit.rumble, cleared: cleared.rumble };
+      }),
+    westMastered({ rumbleLength: 6, rumbleLives: 3 }),
+  );
+
+  expect(quit).toMatchObject({ outcome: "Quit", correct: 5 });
+  expect(cleared).toMatchObject({
+    outcome: "Clear",
+    correct: 4,
+    newBest: true,
+    bestAfter: { correct: 4, cleared: true, length: 6 },
+  });
 });
 
 test("signing in merges each device's best Rumble into the Account's, keeping the better one, and again changes nothing", async () => {
@@ -345,13 +339,7 @@ test("signing in merges each device's best Rumble into the Account's, keeping th
     (client) =>
       Effect.gen(function* () {
         for (const [device, wrong] of Object.entries(devices)) {
-          let answers = 0;
-          yield* playSession(
-            client,
-            device,
-            (exercise) => choose(exercise, !wrong.includes(++answers)),
-            { kind: "Rumble" },
-          );
+          yield* rumble(client, wrong, device);
         }
         yield* signInAs("ada");
         yield* bestOn(client, "laptop"); // The Account takes over the laptop: 3 right.

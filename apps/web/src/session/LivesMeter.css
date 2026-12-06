@@ -1,4 +1,4 @@
-/* A Rumble's Lives: a red heart and its count, which pops as a Life is lost. */
+/* A Rumble's Lives: a red Life icon and its count, which pops as a Life is lost. */
 
 .lives-meter {
   display: inline-flex;

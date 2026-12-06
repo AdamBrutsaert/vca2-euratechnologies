@@ -670,24 +670,25 @@ const SessionHeader = (
   h: Html.H<typeof SessionMessage.Type>,
   props: typeof SessionProps.Type,
   model: PlayingModel | null,
-) =>
-  h.header
+) => {
+  // Once started, a Rumble is quit: it ends with its summary rather than just closing.
+  const quitsRumble = model !== null && isRumble(model);
+  return h.header
     .class("session-header")
     .style(props.lessonId === null ? {} : lessonTransition(props.lessonId))
     .children(
-      // Once started, a Rumble is quit: it ends with its summary rather than just closing.
-      props.kind === "Rumble" && model !== null
-        ? h.button
-            .class("icon-button")
-            .attrs({ type: "button", "aria-label": "Quitter le Rumble" })
-            .attr("aria-disabled", model.quitting ? "true" : "false")
-            .on("click", SessionMessage.ClickedQuitRumble())
-            .children(Icon(h, "cross"))
-        : h.button
-            .class("icon-button")
-            .attrs({ type: "button", "aria-label": "Quitter la session" })
-            .on("click", SessionMessage.ClickedLeave())
-            .children(Icon(h, "cross")),
+      h.button
+        .class("icon-button")
+        .attrs({
+          type: "button",
+          "aria-label": quitsRumble ? "Quitter le Rumble" : "Quitter la session",
+        })
+        .attr("aria-disabled", quitsRumble ? (model.quitting ? "true" : "false") : undefined)
+        .on(
+          "click",
+          quitsRumble ? SessionMessage.ClickedQuitRumble() : SessionMessage.ClickedLeave(),
+        )
+        .children(Icon(h, "cross")),
       model === null
         ? h.div
             .class("progress")
@@ -700,6 +701,7 @@ const SessionHeader = (
         : RunMeter(h, model.run, model.answered?.feedback.runMilestone ?? null, answerKey(model)),
       MuteToggle(h, props.muted, SessionMessage.ClickedMute()),
     );
+};
 
 const ProgressBar = <M>(h: Html.H<M>, progress: typeof SessionProgress.Type) => {
   const total = progress.answered + progress.remaining;

@@ -79,10 +79,7 @@ export const ProgressLive = HttpApiBuilder.group(
           const date = yield* today(timeZoneOf(query.timeZone));
           return yield* progressOn(
             course,
-            store,
-            xpStore,
-            completedStore,
-            bestRumbleStore,
+            { store, xpStore, completedStore, bestRumbleStore },
             learnerId,
             date,
           );

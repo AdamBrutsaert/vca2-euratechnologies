@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Option, Ref } from "effect";
 import { SqlClient } from "effect/sql";
 
 /** Whether `candidate` beats `best`: a Clear beats any non-Clear, then the higher count wins. */
-const beats = (candidate: BestRumble, best: BestRumble | undefined): boolean =>
+export const beats = (candidate: BestRumble, best: BestRumble | undefined): boolean =>
   best === undefined ||
   (candidate.cleared === best.cleared ? candidate.correct > best.correct : candidate.cleared);
 

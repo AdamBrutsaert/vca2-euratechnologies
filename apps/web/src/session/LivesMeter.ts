@@ -4,7 +4,7 @@ import { tipAnchor } from "../tips/tips.ts";
 import "./LivesMeter.css";
 
 /**
- * The Lives left in a Rumble, in the Session header: a heart and a count,
+ * The Lives left in a Rumble, in the Session header: a Life icon and a count,
  * which pops as a Life is lost. Red while any is left, grey at none.
  */
 export const LivesMeter = <M>(h: Html.H<M>, lives: number) =>

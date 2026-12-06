@@ -12,6 +12,7 @@ import {
   NothingInProgress,
   NotARumble,
   type Progress,
+  type RumbleOutcome,
   SessionNotFound,
   type SessionKind,
   type SessionSummary,
@@ -20,7 +21,7 @@ import {
 } from "@vca2/contracts";
 import { Clock, Context, DateTime, Effect, Layer, Option } from "effect";
 import { AchievementStore } from "./AchievementStore.ts";
-import { BestRumbleStore } from "./BestRumbleStore.ts";
+import { BestRumbleStore, beats } from "./BestRumbleStore.ts";
 import { LessonCompletedStore } from "./LessonCompletedStore.ts";
 import { achievements, earnedBy, listingOf, statsOf } from "./Achievements.ts";
 import { type Course, Courses } from "./Course.ts";
@@ -36,6 +37,7 @@ import {
   buildSession,
   buildWeakSpotsSession,
   type PlannedExercise,
+  rumbleAvailable,
 } from "./SessionBuilder.ts";
 import { type LiveSession, noRun, runOf, SessionStore, type Step } from "./SessionStore.ts";
 import { timeZoneOf } from "./timeZone.ts";
@@ -45,8 +47,21 @@ import { XpStore } from "./XpStore.ts";
 const progressOf = (session: LiveSession): Progress => ({
   answered: session.answered,
   remaining: session.queue.length,
-  ...(session.lives === undefined ? {} : { lives: session.lives }),
+  ...(session.rumble === undefined ? {} : { lives: session.rumble.lives }),
 });
+
+/**
+ * How a Session ends: it reached its end, or, for a Rumble only, its last
+ * Life was lost or the Learner quit it.
+ */
+type Ending = "ReachedEnd" | "OutOfLives" | "Quit";
+
+/** How a Rumble ended: a Clear reached its end, perfect with every Life it started with left. */
+const rumbleOutcomeOf = (
+  { lives, livesAtStart }: NonNullable<LiveSession["rumble"]>,
+  ending: Ending,
+): RumbleOutcome =>
+  ending !== "ReachedEnd" ? ending : lives === livesAtStart ? "PerfectClear" : "Clear";
 
 /** The same Exercise, asked again: its Introductions have been shown already. */
 const retryOf = (planned: PlannedExercise, retry: number): PlannedExercise => ({
@@ -156,20 +171,27 @@ export class SessionRunner extends Context.Service<
         } satisfies MasteryChange;
       });
 
+      /** The Session's Course: a Session whose Course left the catalogue is treated as gone. */
+      const courseOf = (session: LiveSession, sessionId: string) =>
+        courses
+          .get(session.courseId)
+          .pipe(Effect.mapError(() => new SessionNotFound({ sessionId })));
+
       /**
-       * Ends the Session and sums it up. A `finished` Session (one that reached
-       * its end: always, but for a Rumble that isn't a Clear) counts toward the
-       * Daily goal of the Learner's local day and earns the finishing XP; any
-       * Session earns its answers' XP, then unlocks the Achievements it earned.
-       * A Rumble, Cleared or not, is recorded toward the Course's best.
-       * Saved under `learnerId`, where the Session's progress is kept now.
+       * Ends the Session and sums it up. A finished Session (one that reached
+       * its end: a Rumble's Clear) counts toward the Daily goal of the
+       * Learner's local day and earns the finishing XP; any Session earns its
+       * answers' XP, then unlocks the Achievements it earned. A Rumble,
+       * Cleared or not, is recorded toward the Course's best. Saved under
+       * `learnerId`, where the Session's progress is kept now.
        */
       const end = Effect.fn("SessionRunner.end")(function* (
         course: Course,
         session: LiveSession,
         learnerId: string,
-        finished: boolean,
+        ending: Ending,
       ) {
+        const finished = ending === "ReachedEnd";
         const tuning = yield* Tuning;
         const { masteryThreshold, dailyGoal: goal } = tuning;
         const date = yield* today(timeZoneOf(session.timeZone));
@@ -179,15 +201,11 @@ export class SessionRunner extends Context.Service<
         const perfectSession = finished && session.firstTriesCorrect === total;
         const run = runOf(session);
         const rumble =
-          session.lives === undefined
+          session.rumble === undefined
             ? undefined
             : {
-                cleared: finished,
-                perfect: finished && session.lives === tuning.rumbleLives,
-                // Only a quit ends a Rumble unfinished with a Life left.
-                quit: !finished && session.lives > 0,
-                correct: session.firstTriesCorrect,
-                length: total,
+                outcome: rumbleOutcomeOf(session.rumble, ending),
+                record: { correct: session.firstTriesCorrect, cleared: finished, length: total },
               };
         const xpEarned = finished
           ? xpOfSession(session.firstTriesCorrect, total, run.bonuses, tuning)
@@ -196,15 +214,11 @@ export class SessionRunner extends Context.Service<
         yield* xpStore.credit(learnerId, xpEarned);
         const bestBefore = yield* bestRumbleStore.best(learnerId, course.id);
         if (rumble !== undefined) {
-          const { correct, cleared, length } = rumble;
-          yield* bestRumbleStore.record(learnerId, course.id, { correct, cleared, length });
+          yield* bestRumbleStore.record(learnerId, course.id, rumble.record);
         }
         const courseProgress = yield* progressOn(
           course,
-          store,
-          xpStore,
-          completedStore,
-          bestRumbleStore,
+          { store, xpStore, completedStore, bestRumbleStore },
           learnerId,
           date,
         );
@@ -233,8 +247,7 @@ export class SessionRunner extends Context.Service<
           finishedSession: finished,
           perfectSession,
           bestRun: run.best,
-          clear: rumble?.cleared ?? false,
-          perfectClear: rumble?.perfect ?? false,
+          rumbleOutcome: rumble?.outcome,
           streak: courseProgress.dailyGoal.streak,
           xp: courseProgress.xp,
         });
@@ -279,12 +292,15 @@ export class SessionRunner extends Context.Service<
             ? {}
             : {
                 rumble: {
-                  ...rumble,
+                  outcome: rumble.outcome,
+                  correct: rumble.record.correct,
+                  length: rumble.record.length,
                   ...Option.match(bestBefore, {
                     onNone: () => ({}),
                     onSome: (best) => ({ bestBefore: best }),
                   }),
                   bestAfter: courseProgress.bestRumble,
+                  newBest: beats(rumble.record, Option.getOrUndefined(bestBefore)),
                 },
               }),
         } satisfies SessionSummary;
@@ -312,7 +328,7 @@ export class SessionRunner extends Context.Service<
           learnerId,
           rows,
         });
-        if (kind === "Rumble" && completed.size === 0) {
+        if (kind === "Rumble" && !rumbleAvailable(completed)) {
           return yield* new NoLessonCompleted({ courseId: course.id });
         }
         if (kind === "Regular" && lesson !== undefined && locked.has(lesson.id)) {
@@ -350,7 +366,9 @@ export class SessionRunner extends Context.Service<
           planned,
           firstTriesCorrect: 0,
           run: noRun,
-          ...(kind === "Rumble" ? { lives: tuning.rumbleLives } : {}),
+          ...(kind === "Rumble"
+            ? { rumble: { lives: tuning.rumbleLives, livesAtStart: tuning.rumbleLives } }
+            : {}),
           masteredAtStart: rows
             .filter((row) => row.mastery >= tuning.masteryThreshold)
             .map((row) => row.conceptId),
@@ -392,7 +410,7 @@ export class SessionRunner extends Context.Service<
           const runBonus = wrong ? 0 : runBonusAt(run, tuning);
           // A Rumble queues no Retries: a wrong answer costs a Life instead.
           const comebacks =
-            session.lives !== undefined
+            session.rumble !== undefined
               ? []
               : comebacksOf(current, graded).map((planned, index) =>
                   retryOf(planned, session.retries + index + 1),
@@ -409,13 +427,13 @@ export class SessionRunner extends Context.Service<
             queue: [...rest, ...comebacks],
             answered: session.answered + 1,
             retries: session.retries + comebacks.length,
-            ...(session.lives === undefined ? {} : { lives: session.lives - (wrong ? 1 : 0) }),
+            ...(session.rumble === undefined
+              ? {}
+              : { rumble: { ...session.rumble, lives: session.rumble.lives - (wrong ? 1 : 0) } }),
           };
           // A Rumble also ends with its last Life lost.
-          const over = next.queue.length === 0 || next.lives === 0;
-          // Treated as gone when its Course is no longer in the catalogue.
-          return courses.get(session.courseId).pipe(
-            Effect.mapError(() => new SessionNotFound({ sessionId })),
+          const over = next.queue.length === 0 || next.rumble?.lives === 0;
+          return courseOf(session, sessionId).pipe(
             Effect.map(
               (course) =>
                 [
@@ -462,9 +480,14 @@ export class SessionRunner extends Context.Service<
         };
         const progress = progressOf(session);
         const upcoming = session.queue[0];
-        if (upcoming === undefined || session.lives === 0) {
-          // Every Session reaching its end is finished; a Rumble whose last Life is lost isn't.
-          const summary = yield* end(course, session, learnerId, session.lives !== 0);
+        const outOfLives = session.rumble?.lives === 0;
+        if (upcoming === undefined || outOfLives) {
+          const summary = yield* end(
+            course,
+            session,
+            learnerId,
+            outOfLives ? "OutOfLives" : "ReachedEnd",
+          );
           return {
             feedback,
             next: { _tag: "Finished", progress, summary },
@@ -486,11 +509,9 @@ export class SessionRunner extends Context.Service<
           { readonly course: Course; readonly session: LiveSession },
           NotARumble | SessionNotFound
         > = (session) =>
-          session.lives === undefined
+          session.rumble === undefined
             ? Effect.fail(new NotARumble({ sessionId }))
-            : courses.get(session.courseId).pipe(
-                // Treated as gone when its Course is no longer in the catalogue.
-                Effect.mapError(() => new SessionNotFound({ sessionId })),
+            : courseOf(session, sessionId).pipe(
                 Effect.map((course) => {
                   const ended = { ...session, timeZone: DateTime.zoneToString(timeZone) };
                   return [{ course, session: ended }, undefined] as const;
@@ -498,7 +519,7 @@ export class SessionRunner extends Context.Service<
               );
         const { course, session } = yield* sessions.advance(sessionId, step);
         const learnerId = yield* currentLearner.keptUnder(session.learnerId);
-        return yield* end(course, session, learnerId, false);
+        return yield* end(course, session, learnerId, "Quit");
       });
 
       return SessionRunner.of({ start, answer, quit });

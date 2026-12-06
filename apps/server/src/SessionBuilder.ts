@@ -211,6 +211,9 @@ export const buildWeakSpotsSession = Effect.fn("buildWeakSpotsSession")(function
   );
 });
 
+/** Whether a Rumble can be played in a Course: once any of its Lessons is `completed`. */
+export const rumbleAvailable = (completed: ReadonlySet<string>): boolean => completed.size > 0;
+
 /**
  * Plans a Rumble: `rumbleLength` Exercises about the Concepts of the Course's
  * `completed` Lessons, whatever their Mastery now, with no Introductions and no

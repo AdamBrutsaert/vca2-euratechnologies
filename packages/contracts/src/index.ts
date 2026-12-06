@@ -474,22 +474,27 @@ export const SessionLeagueChange = Schema.Struct({
 });
 export type SessionLeagueChange = typeof SessionLeagueChange.Type;
 
+/**
+ * How a Rumble ended: a Clear with no Life lost (`PerfectClear`), a `Clear`
+ * with some lost, its last Life lost (`OutOfLives`), or the Learner quit it
+ * with a Life left (`Quit`). Only a Clear, perfect or not, finishes a Rumble.
+ */
+export const RumbleOutcome = Schema.Literals(["PerfectClear", "Clear", "OutOfLives", "Quit"]);
+export type RumbleOutcome = typeof RumbleOutcome.Type;
+
 /** How a Rumble went, shown in its summary. */
 export const RumbleResult = Schema.Struct({
-  /** Whether it was a Clear: its last Exercise answered with a Life left. Only a Clear finishes a Rumble. */
-  cleared: Schema.Boolean,
-  /** Whether it was a perfect Clear: no Life lost. */
-  perfect: Schema.Boolean,
-  /** Whether the Learner quit it with a Life left, rather than losing the last one or Clearing it. */
-  quit: Schema.Boolean,
+  outcome: RumbleOutcome,
   /** Exercises answered right. */
   correct: Schema.Int,
   /** Its fixed number of Exercises. */
   length: Schema.Int,
   /** The Course's best Rumble before this one: missing when it was the first. */
   bestBefore: Schema.optionalKey(BestRumble),
-  /** The Course's best Rumble after this one; differs from `bestBefore` when it is a new best. */
+  /** The Course's best Rumble after this one. */
   bestAfter: BestRumble,
+  /** Whether this Rumble set the Course's best: it beat `bestBefore`, or was the first. */
+  newBest: Schema.Boolean,
 });
 export type RumbleResult = typeof RumbleResult.Type;
 
