@@ -112,6 +112,9 @@ export const area = (polygon: Polygon) => {
   return Math.abs(sum / 2);
 };
 
+/** The box around nothing, which `union` with any box leaves as that box. */
+export const emptyBox: Box = [Infinity, Infinity, -Infinity, -Infinity];
+
 /** The smallest box around both. */
 export const union = (a: Box, b: Box): Box => [
   Math.min(a[0], b[0]),
