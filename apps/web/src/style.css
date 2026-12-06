@@ -5236,14 +5236,31 @@ button.lesson-badge {
   gap: var(--space-1);
 }
 
+/* The icon sits centred beside the label, on the same line as it. */
+.rumble-entry > .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* Taller than a line of the label, it must not make the button taller than Weak spots. */
+.rumble-entry > .button > .icon {
+  margin-block: -0.25rem;
+}
+
 .rumble-locked > .button {
   color: var(--color-text-secondary);
 }
 
+/* The caption wraps to the button's width rather than widening it. */
 .rumble-caption {
+  width: 0;
+  min-width: 100%;
   color: var(--color-text-secondary);
   font: var(--text-caption);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* A Rumble that set the Course's best, on its summary. */
