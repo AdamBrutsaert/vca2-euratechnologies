@@ -169,6 +169,15 @@ export class SessionRunner extends Context.Service<
         const total = session.planned.length;
         const perfectSession = finished && session.firstTriesCorrect === total;
         const run = runOf(session);
+        const rumble =
+          session.lives === undefined
+            ? undefined
+            : {
+                cleared: finished,
+                perfect: finished && session.lives === tuning.rumbleLives,
+                correct: session.firstTriesCorrect,
+                length: total,
+              };
         const xpEarned = finished
           ? xpOfSession(session.firstTriesCorrect, total, run.bonuses, tuning)
           : xpOfAnswers(session.firstTriesCorrect, run.bonuses, tuning);
@@ -207,6 +216,8 @@ export class SessionRunner extends Context.Service<
           finishedSession: finished,
           perfectSession,
           bestRun: run.best,
+          clear: rumble?.cleared ?? false,
+          perfectClear: rumble?.perfect ?? false,
           streak: courseProgress.dailyGoal.streak,
           xp: courseProgress.xp,
         });
@@ -247,16 +258,7 @@ export class SessionRunner extends Context.Service<
               after: place,
             }),
           }),
-          ...(session.lives === undefined
-            ? {}
-            : {
-                rumble: {
-                  cleared: finished,
-                  perfect: finished && session.lives === tuning.rumbleLives,
-                  correct: session.firstTriesCorrect,
-                  length: total,
-                },
-              }),
+          ...(rumble === undefined ? {} : { rumble }),
         } satisfies SessionSummary;
       });
 

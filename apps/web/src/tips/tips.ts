@@ -12,6 +12,7 @@ export const tipLines: Record<TipId, string> = {
   lessons: `Un cours se découpe en leçons. Choisis-en une pour lancer une session${nnbsp}: quelques notions à la fois.`,
   locked: `Cette leçon est verrouillée${nnbsp}: termine d’abord celles qu’elle attend.`,
   "weak-spots": `Points faibles fait réviser les notions où tu hésites encore, les plus fragiles d’abord.`,
+  rumble: `Bienvenue dans le Rumble${nnbsp}! Chaque erreur te coûte une vie, et rien ne revient. Va au bout avec au moins une vie pour le boucler.`,
   introduction: `Nouvelle notion${nnbsp}! Regarde bien cette carte, je te la demande juste après.`,
   retry: `Pas grave${nnbsp}! Cet exercice reviendra avant la fin de la session.`,
   "recall-game": `Cette fois, pas de choix proposés${nnbsp}: c’est à toi de retrouver la réponse.`,

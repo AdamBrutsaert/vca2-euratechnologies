@@ -774,6 +774,7 @@ export const tipIds = [
   "lessons",
   "locked",
   "weak-spots",
+  "rumble",
   "introduction",
   "retry",
   "recall-game",

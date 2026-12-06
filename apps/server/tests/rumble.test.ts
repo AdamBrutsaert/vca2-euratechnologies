@@ -159,3 +159,26 @@ test("only a Rumble's summary and progress carry its Lives and result", async ()
   expect(next.progress).not.toHaveProperty("lives");
   expect(summaryOf(turns)).not.toHaveProperty("rumble");
 });
+
+test("a first Clear and a first perfect Clear each unlock their Achievement, once", async () => {
+  const tuning = { rumbleLength: 6 };
+  const answering = (wrong: ReadonlyArray<number>) => {
+    let answers = 0;
+    return (exercise: Parameters<typeof choose>[0]) => choose(exercise, !wrong.includes(++answers));
+  };
+  const unlocked = await runScenario(
+    (client) =>
+      Effect.forEach([[1], [1], [], []], (wrong) =>
+        playSession(client, "learner", answering(wrong), { kind: "Rumble" }).pipe(
+          Effect.map((turns) =>
+            summaryOf(turns)
+              .achievementsUnlocked.map(({ achievementId }) => achievementId)
+              .filter((id) => id.startsWith("rumble-")),
+          ),
+        ),
+      ),
+    westMastered(tuning),
+  );
+
+  expect(unlocked).toEqual([["rumble-clear"], [], ["rumble-perfect-clear"], []]);
+});
