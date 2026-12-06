@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
 import {
+  answerExercise,
   choose,
   conceptOf,
   fixtureCourse,
@@ -124,7 +125,13 @@ test("losing the last Life ends the Rumble: its answers earn XP, but it isn't fi
 
   expect(turns).toHaveLength(6);
   const summary = summaryOf(turns);
-  expect(summary.rumble).toEqual({ cleared: false, perfect: false, correct: 3, length: 10 });
+  expect(summary.rumble).toEqual({
+    cleared: false,
+    perfect: false,
+    quit: false,
+    correct: 3,
+    length: 10,
+  });
   // Three right (+3), a Run of 3 (+2), and no finishing XP.
   expect(summary.xpEarned).toBe(5);
   expect(summary.courseProgress.xp).toBe(5);
@@ -141,13 +148,25 @@ test("a Clear finishes the Rumble: it counts toward the Daily goal and earns the
   ]);
 
   const clearedSummary = summaryOf(cleared);
-  expect(clearedSummary.rumble).toEqual({ cleared: true, perfect: false, correct: 5, length: 6 });
+  expect(clearedSummary.rumble).toEqual({
+    cleared: true,
+    perfect: false,
+    quit: false,
+    correct: 5,
+    length: 6,
+  });
   // Five right (+5), a Run reaching 3 (+2) and 5 (+5), and finishing (+5).
   expect(clearedSummary.xpEarned).toBe(17);
   expect(clearedSummary.courseProgress.dailyGoal.finishedToday).toBe(1);
 
   const perfectSummary = summaryOf(perfect);
-  expect(perfectSummary.rumble).toEqual({ cleared: true, perfect: true, correct: 6, length: 6 });
+  expect(perfectSummary.rumble).toEqual({
+    cleared: true,
+    perfect: true,
+    quit: false,
+    correct: 6,
+    length: 6,
+  });
   // Six right (+6), a Run reaching 3 (+2) and 5 (+5), finishing (+5) and perfect (+5).
   expect(perfectSummary.xpEarned).toBe(23);
 });
@@ -158,4 +177,71 @@ test("only a Rumble's summary and progress carry its Lives and result", async ()
   const { next } = turns[turns.length - 1]!.answered;
   expect(next.progress).not.toHaveProperty("lives");
   expect(summaryOf(turns)).not.toHaveProperty("rumble");
+});
+
+test("quitting a Rumble ends it like losing the last Life: its answers keep their Mastery and earn XP, but it isn't finished", async () => {
+  const { summary, mastery, again, answerAfter } = await runScenario(
+    (client) =>
+      Effect.gen(function* () {
+        const started = yield* client.sessions.start({
+          payload: { learnerId: "learner", courseId: fixtureCourseId, kind: "Rumble" },
+        });
+        const first = yield* answerExercise(client, started.sessionId, started.exercise, true);
+        if (first.next._tag !== "NextExercise") throw new Error("The Rumble ended early");
+        const second = yield* answerExercise(client, started.sessionId, first.next.exercise, false);
+        if (second.next._tag !== "NextExercise") throw new Error("The Rumble ended early");
+        const summary = yield* client.sessions.quit({
+          params: { sessionId: started.sessionId },
+          payload: {},
+        });
+        const quitAgain = client.sessions.quit({
+          params: { sessionId: started.sessionId },
+          payload: {},
+        });
+        return {
+          summary,
+          mastery: second.feedback.masteryChanges,
+          again: yield* Effect.flip(quitAgain),
+          answerAfter: yield* Effect.flip(
+            answerExercise(client, started.sessionId, second.next.exercise, true),
+          ),
+        };
+      }),
+    westMastered({ rumbleLength: 10 }),
+  );
+
+  expect(summary.rumble).toEqual({
+    cleared: false,
+    perfect: false,
+    quit: true,
+    correct: 1,
+    length: 10,
+  });
+  expect(mastery).toMatchObject([{ previous: 5, mastery: 4 }]);
+  // One right (+1), and no finishing XP.
+  expect(summary.xpEarned).toBe(1);
+  expect(summary.courseProgress.xp).toBe(1);
+  expect(summary.courseProgress.dailyGoal.finishedToday).toBe(0);
+  expect(summary.dailyGoalJustMet).toBe(false);
+  // Once quit, the Rumble is over.
+  expect(again._tag).toBe("SessionNotFound");
+  expect(answerAfter._tag).toBe("SessionNotFound");
+});
+
+test("quitting a Session that isn't a Rumble is refused, and it goes on", async () => {
+  const { error, answered } = await runScenario((client) =>
+    Effect.gen(function* () {
+      const started = yield* client.sessions.start({
+        payload: { learnerId: "learner", courseId: fixtureCourseId, lessonId: "west" },
+      });
+      const error = yield* Effect.flip(
+        client.sessions.quit({ params: { sessionId: started.sessionId }, payload: {} }),
+      );
+      const answered = yield* answerExercise(client, started.sessionId, started.exercise, true);
+      return { error, answered };
+    }),
+  );
+
+  expect(error._tag).toBe("NotARumble");
+  expect(answered.next.progress.answered).toBe(1);
 });

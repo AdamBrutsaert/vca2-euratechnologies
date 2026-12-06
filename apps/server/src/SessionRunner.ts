@@ -10,6 +10,7 @@ import {
   type MasteryChange,
   NoLessonCompleted,
   NothingInProgress,
+  NotARumble,
   type Progress,
   SessionNotFound,
   type SessionKind,
@@ -96,6 +97,11 @@ export class SessionRunner extends Context.Service<
       answer: Answer,
       timeZone: DateTime.TimeZone,
     ) => Effect.Effect<AnsweredExercise, SessionNotFound | ExerciseNotCurrent>;
+    /** Quits a Rumble in play: it ends as if its last Life were lost. */
+    readonly quit: (
+      sessionId: string,
+      timeZone: DateTime.TimeZone,
+    ) => Effect.Effect<SessionSummary, SessionNotFound | NotARumble>;
   }
 >()("server/SessionRunner") {
   static readonly layer = Layer.effect(
@@ -253,6 +259,8 @@ export class SessionRunner extends Context.Service<
                 rumble: {
                   cleared: finished,
                   perfect: finished && session.lives === tuning.rumbleLives,
+                  // Only a quit ends a Rumble unfinished with a Life left.
+                  quit: !finished && session.lives > 0,
                   correct: session.firstTriesCorrect,
                   length: total,
                 },
@@ -447,7 +455,31 @@ export class SessionRunner extends Context.Service<
         } satisfies AnsweredExercise;
       });
 
-      return SessionRunner.of({ start, answer });
+      const quit = Effect.fn("SessionRunner.quit")(function* (
+        sessionId: string,
+        timeZone: DateTime.TimeZone,
+      ) {
+        // Ends it in the same step that reads it, so it can't be answered or quit twice.
+        const step: Step<
+          { readonly course: Course; readonly session: LiveSession },
+          NotARumble | SessionNotFound
+        > = (session) =>
+          session.lives === undefined
+            ? Effect.fail(new NotARumble({ sessionId }))
+            : courses.get(session.courseId).pipe(
+                // Treated as gone when its Course is no longer in the catalogue.
+                Effect.mapError(() => new SessionNotFound({ sessionId })),
+                Effect.map((course) => {
+                  const ended = { ...session, timeZone: DateTime.zoneToString(timeZone) };
+                  return [{ course, session: ended }, undefined] as const;
+                }),
+              );
+        const { course, session } = yield* sessions.advance(sessionId, step);
+        const learnerId = yield* currentLearner.keptUnder(session.learnerId);
+        return yield* end(course, session, learnerId, false);
+      });
+
+      return SessionRunner.of({ start, answer, quit });
     }),
   );
 }

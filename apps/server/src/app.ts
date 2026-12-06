@@ -49,6 +49,9 @@ export const SessionsLive = HttpApiBuilder.group(
           payload.answer,
           timeZoneOf(payload.timeZone),
         ),
+      )
+      .handle("quit", ({ params, payload }) =>
+        runner.quit(params.sessionId, timeZoneOf(payload.timeZone)),
       );
   }),
 ).pipe(Layer.provide(SessionRunner.layer), Layer.provide(Leagues.layer));
